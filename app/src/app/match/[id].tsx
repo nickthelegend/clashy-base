@@ -1,16 +1,15 @@
-// The replay of one clash: /match/<clash account address>. Who won (big), both players face to face, each call and
+// The replay of one clash: /match/<duel id>. Who won (big), both players face to face, each call and
 // its return, the coin's move from the opening price to the closing one, the pot and the payout after Clashy's fee,
-// when it ran, and the proof (the account and its transactions on the explorer). Every number is read from the clash
-// account on chain; a clash that is still open, still running or was cancelled says exactly that.
+// when it ran, and the proof (the duel and its transactions on Base, linked to Basescan on mainnet). Every number is
+// read from ClashyArena on chain; a clash that is still open, still running or was cancelled says exactly that.
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Image } from 'expo-image';
 import { useEffect, useMemo, useState, type ComponentRef, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, ScrollView, Share as RNShare, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PublicKey } from '@solana/web3.js';
-import { COIN_SYMBOLS, IS_LOCAL_NET, NET, P, base, readDuel, type DuelView } from '@/chain/client';
-import { reader } from '@/chain/reads';
+import { COIN_SYMBOLS, NET, addrUrl, getInfo, isZero, read, readDuel, same, type Address, type DuelView } from '@/chain/client';
+import { clashyEvents } from '@/chain/events';
 import { explorer } from '@/chain/useChain';
 import { ago, usePoll, useProfiles, type Profile } from '@/chain/social';
 import { TourScroll, TourTarget, useScreenTour, useTourScroll } from '@/tour';
@@ -28,8 +27,8 @@ const GOLD = '#FFC94A';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 const go = (to: string) => router.push(to as Href);
-const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
-const nameOf = (p: Profile | undefined, key: PublicKey) => p?.name ?? short(key.toBase58());
+const short = (s: string) => `${s.slice(0, 6)}…${s.slice(-4)}`;
+const nameOf = (p: Profile | undefined, key: Address) => p?.name ?? short(key);
 const fullTime = (ts: number) => {
   const d = new Date(ts * 1000);
   return `${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' })}`;
@@ -37,21 +36,21 @@ const fullTime = (ts: number) => {
 const length = (secs: number) => (secs >= 3600 ? `${secs / 3600 === 1 ? '1 hour' : `${(secs / 3600).toFixed(1)} hours`}` : secs >= 60 && secs % 60 === 0 && secs > 60 ? `${secs / 60} min` : `${secs} s`);
 const price = (n: number) => (n >= 1000 ? fmtUsd(n) : `$${n.toFixed(n >= 100 ? 2 : n >= 1 ? 3 : 4)}`);
 const pct = (bps: number) => `${bps >= 0 ? '+' : '−'}${Math.abs(bps / 100).toFixed(2)}%`;
-/** The explorer page of an account, on the cluster it lives on right now (the rollup while a clash is live there). */
-const explorerAddr = (key: string, onEr: boolean) => `https://explorer.solana.com/address/${key}${IS_LOCAL_NET || onEr
-  ? `?cluster=custom&customUrl=${encodeURIComponent(onEr ? NET.er : NET.base)}`
-  : /devnet/.test(NET.base) ? '?cluster=devnet' : ''}`;
-
-type Match = DuelView & { endTs: number; rakeBps: number };
-/** The clash from wherever it lives, plus the fields `readDuel` leaves out (its end time) and the program's fee. */
-async function readMatch(key: PublicKey): Promise<Match | null> {
-  const d = await readDuel(reader, key);
+type Match = DuelView & { rakeBps: number; arena: Address };
+/** The duel from ClashyArena, plus the contract's fee and its address (for the proof). */
+async function readMatch(key: string): Promise<Match | null> {
+  const [d, bps, info] = await Promise.all([readDuel(key), read('arena', 'rakeBps'), getInfo()]);
   if (!d) return null;
-  const [raw, cfg] = await Promise.all([d.onEr ? Promise.resolve(null) : reader.account.duel.fetchNullable(key), reader.account.config.fetch(P.config)]);
-  return { ...d, endTs: raw ? Number(raw.endTs) : 0, rakeBps: cfg.rakeBps };
+  return { ...d, rakeBps: Number(bps), arena: info.arena };
+}
+/** The duel's own transactions: every ClashyArena event that names this duel id, newest first (one row per tx). */
+async function duelTxs(m: Match): Promise<{ tx: string; ts: number; name: string }[]> {
+  const seen = new Set<string>();
+  return (await clashyEvents()).filter((e) => same(e.address, m.arena) && e.args.id !== undefined && BigInt(e.args.id) === m.id)
+    .reverse().filter((e) => (seen.has(e.tx) ? false : (seen.add(e.tx), true))).slice(0, 12).map((e) => ({ tx: e.tx, ts: e.ts, name: e.name }));
 }
 
-/** Pot, fee and payout in base units, the way settle_duel splits the vault (a tie splits it with no fee). */
+/** Pot, fee and payout in base units, the way ClashyArena splits the escrow (a tie splits it with no fee). */
 function money(m: Match) {
   const pot = m.stake * 2;
   const fee = m.winner === 1 || m.winner === 2 ? Math.floor((pot * m.rakeBps) / 10_000) : 0;
@@ -103,12 +102,12 @@ function Duo({ a, b, aLabel, bLabel, win }: { a?: Profile; b?: Profile | null; a
 }
 
 /** One player's side of the clash: their call, the return it made, the result. Tap for their profile. */
-function Side({ owner, p, side, lev, bps, tag }: { owner: PublicKey; p?: Profile; side: number; lev: number; bps: number | null; tag: 'win' | 'lose' | 'ko' | 'tie' | null }) {
+function Side({ owner, p, side, lev, bps, tag }: { owner: Address; p?: Profile; side: number; lev: number; bps: number | null; tag: 'win' | 'lose' | 'ko' | 'tie' | null }) {
   const up = side === 1;
   const call = side === 1 || side === 2;
   const tint = up ? C.up : C.down;
   return (
-    <Pressable onPress={() => go(`/u/${owner.toBase58()}`)} accessibilityLabel={`Open ${nameOf(p, owner)}'s profile`}
+    <Pressable onPress={() => go(`/u/${owner}`)} accessibilityLabel={`Open ${nameOf(p, owner)}'s profile`}
       style={({ pressed }) => ({ flex: 1, minWidth: 0, borderRadius: 18, padding: 12, backgroundColor: '#0B0B0E', borderWidth: 1.5, borderColor: tag === 'win' ? C.up + '88' : 'transparent', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
       <Row style={{ gap: 6 }}>
         <View style={{ height: 26, paddingHorizontal: 9, borderRadius: 13, justifyContent: 'center', backgroundColor: call ? (up ? C.upBg : C.downBg) : C.s2 }}>
@@ -162,10 +161,11 @@ function CoinPanel({ m, sym }: { m: Match; sym: string }) {
   );
 }
 
-/** The proof drawer: the clash account and its transactions, each one opening on the Solana explorer. */
+/** The proof drawer: the duel in ClashyArena and its transactions, each one opening on Basescan (mainnet only). */
 function Proof({ open, onClose, m }: { open: boolean; onClose: () => void; m: Match }) {
-  const key = m.key.toBase58();
-  const sigs = usePoll(() => (open ? base.getSignaturesForAddress(m.key, { limit: 12 }) : Promise.resolve(null)), 20_000, [open, key]);
+  const key = `#${m.key} on ClashyArena ${m.arena}`;
+  const sigs = usePoll(() => (open ? duelTxs(m) : Promise.resolve(null)), 20_000, [open, m.key]);
+  const contractUrl = addrUrl(m.arena);
   const [copied, setCopied] = useState(false);
   const copy = async () => {
     const nav = Platform.OS === 'web' ? (globalThis.navigator as Navigator | undefined) : undefined;
@@ -173,31 +173,34 @@ function Proof({ open, onClose, m }: { open: boolean; onClose: () => void; m: Ma
   };
   return (
     <Sheet open={open} onClose={onClose} title="Proof">
-      <Txt v="small" style={{ lineHeight: 18 }}>This clash is an account of the Clashy program. The stakes sat in its escrow, and the result and the payout were written by the program, not by us.</Txt>
+      <Txt v="small" style={{ lineHeight: 18 }}>This clash is duel #{m.key} in ClashyArena, Clashy's contract on Base. The stakes sat in its escrow, and the result and the payout were written by the contract, not by us.</Txt>
       <View style={{ marginTop: 14, backgroundColor: '#0D0D10', borderRadius: 16, padding: 12 }}>
-        <Label>Clash address</Label>
+        <Label>Clash</Label>
         <Text selectable style={{ ...FONT.medium, fontSize: 13.5, color: C.ink, marginTop: 4, lineHeight: 19 }}>{key}</Text>
         {Platform.OS === 'web' ? (
           <Pressable onPress={copy} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, height: 32, alignSelf: 'flex-start' }}>
-            <Copy size={15} color={C.brandSoft} /><Txt v="small" color={C.brandSoft} style={{ ...FONT.semi }}>{copied ? 'Copied' : 'Copy address'}</Txt>
+            <Copy size={15} color={C.brandSoft} /><Txt v="small" color={C.brandSoft} style={{ ...FONT.semi }}>{copied ? 'Copied' : 'Copy'}</Txt>
           </Pressable>
         ) : null}
       </View>
-      <Btn title="Open on Solana Explorer" kind="white" h={50} style={{ marginTop: 12 }} onPress={() => Linking.openURL(explorerAddr(key, m.onEr))} />
+      {contractUrl ? <Btn title="Open on Basescan" kind="white" h={50} style={{ marginTop: 12 }} onPress={() => Linking.openURL(contractUrl)} /> : null}
       <Txt v="label" style={{ marginTop: 18 }}>Transactions</Txt>
       {sigs.status === 'loading' ? <View style={{ gap: 8, marginTop: 10 }}><Bone w="100%" h={40} r={10} /><Bone w="100%" h={40} r={10} /></View>
         : sigs.status === 'error' ? <ErrorLine msg={sigs.error} onRetry={sigs.reload} />
-        : !sigs.data || sigs.data.length === 0 ? <Txt v="small" style={{ marginTop: 6 }}>No transactions found for this account on {NET.label}.</Txt>
-        : sigs.data.map((s) => (
-          <Pressable key={s.signature} onPress={() => Linking.openURL(explorer(s.signature, 'Solana'))}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, borderBottomWidth: 1, borderBottomColor: C.line, opacity: pressed ? 0.6 : 1 })}>
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: s.err ? C.down : C.up }} />
-            <Txt v="label" style={{ flex: 1, fontSize: 13 }} lines={1}>{short(s.signature)}{s.err ? ' · failed' : ''}</Txt>
-            <Txt v="small">{s.blockTime ? `${ago(s.blockTime)} ago` : ''}</Txt>
-            <Txt v="small" color={C.brandSoft}>›</Txt>
-          </Pressable>
-        ))}
-      <Txt v="small" style={{ marginTop: 10, lineHeight: 17 }}>The live seconds of a clash run on a fast rollup and are written back to Solana when it ends, so the list above is the Solana side: escrow, calls, result and payout.</Txt>
+        : !sigs.data || sigs.data.length === 0 ? <Txt v="small" style={{ marginTop: 6 }}>No transactions found for this clash on {NET.label}.</Txt>
+        : sigs.data.map((s) => {
+          const url = explorer(s.tx);
+          return (
+            <Pressable key={s.tx} onPress={() => url && Linking.openURL(url)} disabled={!url}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44, borderBottomWidth: 1, borderBottomColor: C.line, opacity: pressed ? 0.6 : 1 })}>
+              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.up }} />
+              <Txt v="label" style={{ flex: 1, fontSize: 13 }} lines={1}>{short(s.tx)}</Txt>
+              <Txt v="small">{s.ts ? `${ago(s.ts)} ago` : ''}</Txt>
+              {url ? <Txt v="small" color={C.brandSoft}>›</Txt> : null}
+            </Pressable>
+          );
+        })}
+      <Txt v="small" style={{ marginTop: 10, lineHeight: 17 }}>Every step of a clash is a Base transaction: escrow, calls, result and payout.{contractUrl ? '' : ' This test network has no public explorer, so the hashes are shown without links.'}</Txt>
     </Sheet>
   );
 }
@@ -222,7 +225,8 @@ export default function MatchReplay() {
   const insets = useSafeAreaInsets();
   const col = useDeskColumn(680);
   const { width } = useLayout();
-  const key = useMemo(() => { try { return id ? new PublicKey(id) : null; } catch { return null; } }, [id]);
+  // duel ids are whole numbers from 0
+  const key = useMemo(() => (id && /^\d{1,18}$/.test(id) ? String(BigInt(id)) : null), [id]);
   // settled and cancelled clashes never change; running ones are polled fast
   const [ms, setMs] = useState(3000);
   const match = usePoll(() => (key ? readMatch(key) : Promise.resolve(null)), ms, [id, ms]);
@@ -244,12 +248,12 @@ export default function MatchReplay() {
   const ts = useTourScroll<ComponentRef<typeof ScrollView>>();
   useScreenTour('match', !!m);
 
-  if (!key) return <Gone top={insets.top} title="No clash here" body={`"${id ?? ''}" is not a clash address. Open a result from Home or Play to see its replay.`} />;
-  if (match.status === 'ready' && !m) return <Gone top={insets.top} title="No clash at this address" body={`Nothing on ${NET.label} is a Clashy clash at ${short(key.toBase58())}. It may be on another network, or the link is wrong.`} />;
+  if (!key) return <Gone top={insets.top} title="No clash here" body={`"${id ?? ''}" is not a clash number. Open a result from Home or Play to see its replay.`} />;
+  if (match.status === 'ready' && !m) return <Gone top={insets.top} title="No clash with this number" body={`Nothing on ${NET.label} is Clashy clash #${key}. It may be on another network, or the link is wrong.`} />;
 
-  const pa = m ? names.get(m.creator.toBase58()) : undefined;
-  const hasJoiner = !!m && !m.joiner.equals(PublicKey.default);
-  const pb = m && hasJoiner ? names.get(m.joiner.toBase58()) : undefined;
+  const pa = m ? names.get(m.creator.toLowerCase()) : undefined;
+  const hasJoiner = !!m && !isZero(m.joiner);
+  const pb = m && hasJoiner ? names.get(m.joiner.toLowerCase()) : undefined;
   const sym = m ? (COIN_SYMBOLS[m.coin] ?? '?') : '?';
   const rolled = !!m && m.status >= 2 && m.status !== 6;
   const settled = m?.status === 5;
@@ -330,7 +334,7 @@ export default function MatchReplay() {
                   : m.status === 1 ? 'Matched. The coin is being rolled.'
                   : m.status === 2 ? `Rolled ${coinName(sym)}. Both calls are sealed until they lock.`
                   : m.status === 3 ? `Live on ${coinName(sym)}. The result lands here when it ends.`
-                  : 'Time is up. The result is being written to Solana.'}
+                  : 'Time is up. The result is being written to Base.'}
               </Txt>
               {settled ? (
                 <View style={{ marginTop: 14, alignItems: 'center', backgroundColor: tie ? C.s1 : C.upBg, borderRadius: 18, paddingHorizontal: 18, paddingVertical: 8 }}>
@@ -354,7 +358,7 @@ export default function MatchReplay() {
                   })}
                 </Row>
               ) : (
-                <Pressable onPress={() => go(`/u/${m.creator.toBase58()}`)} style={{ alignSelf: 'center', marginTop: 12, height: 44, justifyContent: 'center' }}>
+                <Pressable onPress={() => go(`/u/${m.creator}`)} style={{ alignSelf: 'center', marginTop: 12, height: 44, justifyContent: 'center' }}>
                   <Txt v="small" color={C.brandSoft} style={{ ...FONT.semi }}>@{names2[0]}'s profile ›</Txt>
                 </Pressable>
               )}
@@ -400,7 +404,7 @@ export default function MatchReplay() {
               <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: C.upBg, alignItems: 'center', justifyContent: 'center' }}><Shield size={17} color={C.up} /></View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Txt v="label">Proof</Txt>
-                <Txt v="small" lines={1}>{settled || m.status === 6 ? 'Settled on Solana' : m.onEr ? 'Live on the rollup' : 'On Solana'} · {short(m.key.toBase58())}</Txt>
+                <Txt v="small" lines={1}>{settled || m.status === 6 ? 'Settled on Base' : 'On Base'} · #{m.key}</Txt>
               </View>
               <Txt v="label" color={C.muted} style={{ fontSize: 20 }}>›</Txt>
             </Pressable>

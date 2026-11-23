@@ -1,13 +1,12 @@
-// End to end against a real server process: wallets sign in with real ed25519 signatures over a sign-in transaction,
-// then follow, request, accept, message and read. Nothing is mocked. Run: npm test (in server/).
+// End to end against a real server process: wallets sign in with real secp256k1 personal_sign signatures (viem
+// accounts), then follow, request, accept, message and read. Nothing is mocked. Run: npm test (in server/).
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
-import { b58decode, b58encode } from '../src/b58.ts';
+import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 
 const PORT = 18791 + Math.floor(Math.random() * 500);
 const URL_ = `http://127.0.0.1:${PORT}`;
@@ -15,34 +14,24 @@ const INDEXER = 'i'.repeat(48);
 let proc: ChildProcess;
 let dir: string;
 
-type W = { addr: string; key: KeyObject; token?: string };
+/** addr: the lower-case wallet id the server uses; account.address is the checksummed form. */
+type W = { addr: string; account: PrivateKeyAccount; token?: string };
 function wallet(): W {
-  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  const raw = publicKey.export({ format: 'der', type: 'spki' }).subarray(-32);
-  return { addr: b58encode(raw), key: privateKey };
-}
-const cu16 = (n: number) => (n < 0x80 ? [n] : [(n & 0x7f) | 0x80, n >> 7]);
-/** The sign-in transaction the app signs: a Memo with the text, the payer as signer, an all-zero blockhash. */
-function signInTx(w: W, text: string, opts: { blockhash?: number } = {}) {
-  const memo = b58decode('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
-  const data = new TextEncoder().encode(text);
-  const msg = Buffer.from([
-    1, 0, 1, ...cu16(2), ...b58decode(w.addr), ...memo, ...new Array(32).fill(opts.blockhash ?? 0),
-    ...cu16(1), 1, ...cu16(1), 0, ...cu16(data.length), ...data,
-  ]);
-  const sig = sign(null, msg, w.key);
-  return Buffer.concat([Buffer.from(cu16(1)), sig, msg]).toString('base64');
+  const account = privateKeyToAccount(generatePrivateKey());
+  return { addr: account.address.toLowerCase(), account };
 }
 async function call(method: string, path: string, w?: W, body?: unknown) {
   const r = await fetch(URL_ + path, { method, headers: { 'content-type': 'application/json', ...(w?.token ? { authorization: `Bearer ${w.token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, json: (await r.json()) as Record<string, any> };
 }
-async function signIn(w: W, tamper?: 'other' | 'sendable' | 'text') {
-  const c = await call('POST', '/v1/auth/challenge', undefined, { wallet: w.addr });
+async function signIn(w: W, tamper?: 'other' | 'text' | 'garbage') {
+  // the app sends its checksummed address; the server keys it lower-case
+  const c = await call('POST', '/v1/auth/challenge', undefined, { wallet: w.account.address });
   assert.equal(c.status, 200);
-  const signer = tamper === 'other' ? { ...wallet(), addr: w.addr } : w;
-  const tx = signInTx(signer, tamper === 'text' ? 'Sign in to something else' : c.json.message, { blockhash: tamper === 'sendable' ? 7 : 0 });
-  return call('POST', '/v1/auth/verify', undefined, { nonce: c.json.nonce, tx });
+  assert.equal(c.json.message, `Sign in to Clashy\nWallet: ${w.addr}\nNonce: ${c.json.nonce}`);
+  const signer = tamper === 'other' ? wallet().account : w.account;
+  const signature = tamper === 'garbage' ? `0x${'ab'.repeat(65)}` : await signer.signMessage({ message: tamper === 'text' ? 'Sign in to something else' : c.json.message });
+  return call('POST', '/v1/auth/verify', undefined, { nonce: c.json.nonce, signature });
 }
 
 before(async () => {
@@ -60,7 +49,7 @@ after(() => { proc.kill(); rmSync(dir, { recursive: true, force: true }); });
 const ann = wallet(), bo = wallet(), cy = wallet();
 
 test('sign-in accepts the wallet’s own signature and refuses forgeries', async () => {
-  for (const [tamper, status] of [['other', 401], ['sendable', 400], ['text', 400]] as const) {
+  for (const [tamper, status] of [['other', 401], ['text', 401], ['garbage', 400]] as const) {
     const r = await signIn(ann, tamper);
     assert.equal(r.status, status, `${tamper}: ${JSON.stringify(r.json)}`);
   }
@@ -71,9 +60,11 @@ test('sign-in accepts the wallet’s own signature and refuses forgeries', async
   }
   // a nonce works once
   const c = await call('POST', '/v1/auth/challenge', undefined, { wallet: bo.addr });
-  const tx = signInTx(bo, c.json.message);
-  assert.equal((await call('POST', '/v1/auth/verify', undefined, { nonce: c.json.nonce, tx })).status, 200);
-  assert.equal((await call('POST', '/v1/auth/verify', undefined, { nonce: c.json.nonce, tx })).status, 401);
+  const signature = await bo.account.signMessage({ message: c.json.message });
+  assert.equal((await call('POST', '/v1/auth/verify', undefined, { nonce: c.json.nonce, signature })).status, 200);
+  assert.equal((await call('POST', '/v1/auth/verify', undefined, { nonce: c.json.nonce, signature })).status, 401);
+  // not an address
+  assert.equal((await call('POST', '/v1/auth/challenge', undefined, { wallet: 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr' })).status, 400);
   // a forged token is just signed out
   assert.equal((await call('GET', '/v1/inbox', { ...ann, token: ann.token!.slice(0, -2) + 'AA' })).status, 401);
 });
@@ -116,10 +107,10 @@ test('messages: requests until you reply, unread counts and read receipts', asyn
 });
 
 test('archive: only the indexer writes; posts are public; squad history is for members only', async () => {
-  const clan = wallet().addr, refkey = wallet().addr;
+  const clan = String(1 + Math.floor(Math.random() * 1e6)), refkey = `0x${'0'.repeat(24)}${wallet().addr.slice(2)}`;
   const seq = 1_000_000 + Math.floor(Math.random() * 1e6);
   const batch = {
-    posts: [{ seq, author: ann.addr, ts: 1795000000, kind: 4, refkey, replyTo: null, text: 'SOL to 80', likes: 2, replies: 0 }],
+    posts: [{ seq, author: ann.addr, ts: 1795000000, kind: 4, refkey, replyTo: null, text: 'ETH to 5k', likes: 2, replies: 0 }],
     chat: [{ clan, ch: 0, i: 7, author: bo.addr, ts: 1795000001, kind: 0, refkey, text: 'gm squad' }],
     members: [{ clan, wallets: [bo.addr] }],
   };
@@ -127,14 +118,16 @@ test('archive: only the indexer writes; posts are public; squad history is for m
   assert.equal((await post({}, batch)).status, 401);
   assert.equal((await post({ 'x-clashy-indexer': 'i'.repeat(47) + 'j' }, batch)).status, 401);
   assert.equal((await post({ 'x-clashy-indexer': INDEXER }, { posts: [{ ...batch.posts[0], author: 'not-a-wallet' }] })).status, 400);
+  assert.equal((await post({ 'x-clashy-indexer': INDEXER }, { chat: [{ ...batch.chat[0], clan: bo.addr }] })).status, 400, 'squads are ids, not addresses');
   assert.equal((await post({ 'x-clashy-indexer': INDEXER }, batch)).status, 200);
   assert.equal((await post({ 'x-clashy-indexer': INDEXER }, { posts: [{ ...batch.posts[0], likes: 5 }] })).status, 200, 'likes update in place');
   const one = (await call('GET', `/v1/posts/${seq}`)).json;
-  assert.equal(one.text, 'SOL to 80'); assert.equal(one.likes, 5); assert.equal(one.replyTo, null);
+  assert.equal(one.text, 'ETH to 5k'); assert.equal(one.likes, 5); assert.equal(one.replyTo, null);
   const mine = (await call('GET', `/v1/posts?author=${ann.addr}`)).json.posts;
   assert.ok(mine.some((x: { seq: number }) => x.seq === seq));
   assert.equal((await call('GET', `/v1/chat/${clan}/0`, bo)).json.messages[0].text, 'gm squad');
   assert.equal((await call('GET', `/v1/chat/${clan}/0`, ann)).status, 403, 'not a member');
   assert.equal((await call('GET', `/v1/chat/${clan}/0`)).status, 401);
+  assert.equal((await call('GET', `/v1/chat/${bo.addr}/0`, bo)).status, 400);
   assert.equal((await call('GET', '/v1/posts/999999999999')).status, 404);
 });

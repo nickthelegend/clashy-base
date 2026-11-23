@@ -1,7 +1,8 @@
 // Chats, Instagram style: your squads' rooms in a strip up top, then three tabs. Messages are your direct messages,
 // newest first, with unread counts. Notifications are who followed you or accepted your request, with Follow back,
 // plus a link to game activity on your calls. Requests holds follow requests (Accept / Decline) and messages from
-// people you don't follow yet. DMs and follows live on Clashy's social server (server/); squad rooms on the rollup.
+// people you don't follow yet. DMs and follows live on Clashy's social server (server/); squad rooms on Base.
+// The social server keys wallets by lower-case address, the same keys the profile map uses.
 import { router, type Href } from 'expo-router';
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
@@ -9,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useChain } from '@/chain/useChain';
+import { same, type Address } from '@/chain/client';
 import { isTestAccount, usePoll, useProfiles, type Profile } from '@/chain/social';
 import { CHANNELS, metaOf, readChannelMetas, readMySquads, readSeen, seenOf } from '@/chain/squads';
 import { social, useInbox, type FollowState, type Note, type Thread } from '@/chain/social-api';
@@ -23,7 +25,7 @@ import { previewText } from '@/stickers';
 import { TourTarget } from '@/tour';
 
 type Tab = 'messages' | 'notifications' | 'requests';
-const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
+const short = (s: string) => `${s.slice(0, 6)}…${s.slice(-4)}`;
 export const when = (ms: number) => {
   const s = Math.max(0, (Date.now() - ms) / 1000);
   return s < 60 ? 'now' : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : s < 7 * 86400 ? `${Math.floor(s / 86400)}d` : new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -42,7 +44,7 @@ export default function Chats() {
   const inbox = useInbox();
   const profiles = useProfiles();
   const names = profiles.status === 'ready' ? profiles.data : null;
-  const nameOf = (w: string) => names?.get(w)?.name ?? short(w);
+  const nameOf = (w: string) => names?.get(w.toLowerCase())?.name ?? short(w);
   const c = inbox.data?.counts;
   const requests = (c?.followRequests ?? 0) + (c?.messageRequests ?? 0);
 
@@ -86,17 +88,17 @@ export default function Chats() {
                   threads.length === 0 ? (
                     <Pending art={ART.emptyChats} title={q ? 'No chats match' : 'No messages yet'} body={q ? 'Try another name.' : 'Message a player from their profile, or start one here.'}
                       action={q ? undefined : 'New message'} onAction={() => setComposing(true)} />
-                  ) : threads.map((t) => <ThreadRow key={t.peer} t={t} me={me.toBase58()} p={names?.get(t.peer)} name={nameOf(t.peer)} />)
+                  ) : threads.map((t) => <ThreadRow key={t.peer} t={t} me={me.toLowerCase()} p={names?.get(t.peer)} name={nameOf(t.peer)} />)
                 ) : tab === 'notifications' ? (
                   <Notifications notes={inbox.data?.notifications ?? []} names={names} nameOf={nameOf} onChange={inbox.reload} />
                 ) : (
-                  <Requests follow={inbox.data?.followRequests ?? []} msgs={(inbox.data?.threads ?? []).filter((t) => t.request)} names={names} nameOf={nameOf} me={me.toBase58()} onChange={inbox.reload} />
+                  <Requests follow={inbox.data?.followRequests ?? []} msgs={(inbox.data?.threads ?? []).filter((t) => t.request)} names={names} nameOf={nameOf} me={me.toLowerCase()} onChange={inbox.reload} />
                 )}
             {inbox.error && inbox.data ? <ErrorLine msg={inbox.error} onRetry={inbox.reload} /> : null}
           </>
         )}
       </ScrollView>
-      <NewMessage open={composing} onClose={() => setComposing(false)} names={names} me={me?.toBase58()} />
+      <NewMessage open={composing} onClose={() => setComposing(false)} names={names} me={me ?? undefined} />
     </View>
   );
 }
@@ -118,11 +120,11 @@ function UnderTabsWide({ items, value, onChange }: { items: { key: Tab; label: s
 }
 
 /** Your squads' rooms, like Instagram's notes row: one crest per squad, a dot when its #general has news. */
-function SquadStrip({ me }: { me: import('@solana/web3.js').PublicKey }) {
+function SquadStrip({ me }: { me: Address }) {
   const { openSearch } = useCreate();
-  const squads = usePoll(() => readMySquads(me), 10_000, [me.toBase58()]);
+  const squads = usePoll(() => readMySquads(me), 10_000, [me]);
   const keys = squads.status === 'ready' ? squads.data.map((s) => s.key) : [];
-  const sig = keys.map((k) => k.toBase58()).join(',');
+  const sig = keys.join(',');
   const metas = usePoll(() => readChannelMetas(keys), 6000, [sig]);
   const seen = usePoll(() => readSeen(keys), 6000, [sig]);
   if (squads.status !== 'ready') return null;
@@ -134,7 +136,7 @@ function SquadStrip({ me }: { me: import('@solana/web3.js').PublicKey }) {
           return n + (m ? Math.max(0, m.count - seenOf(seen.status === 'ready' ? seen.data : null, sq.key, ch.id)) : 0);
         }, 0);
         return (
-          <Pressable key={sq.key.toBase58()} onPress={() => router.push({ pathname: '/clan-chat', params: { clan: sq.key.toBase58(), ch: '0' } } as unknown as Href)}
+          <Pressable key={sq.key} onPress={() => router.push({ pathname: '/clan-chat', params: { clan: sq.key, ch: '0' } } as unknown as Href)}
             accessibilityRole="button" accessibilityLabel={`${sq.name} squad chat${unread ? `, ${unread} new` : ''}`} style={{ width: 72, alignItems: 'center' }}>
             <View style={{ width: 66, height: 66, borderRadius: 33, padding: 3, borderWidth: 2.5, borderColor: unread ? C.brand : '#26262E', alignItems: 'center', justifyContent: 'center' }}>
               <Image source={CRESTS[sq.crest % CRESTS.length]} style={{ width: 52, height: 52 }} contentFit="contain" />
@@ -258,14 +260,14 @@ function Requests({ follow, msgs, names, nameOf, me, onChange }: { follow: { who
 function NewMessage({ open, onClose, names, me }: { open: boolean; onClose: () => void; names: Map<string, Profile> | null; me?: string }) {
   const [q, setQ] = useState('');
   const list = useMemo(() => [...(names?.values() ?? [])]
-    .filter((p) => p.owner.toBase58() !== me && !isTestAccount(p) && (!q || p.name.toLowerCase().includes(q.toLowerCase())))
+    .filter((p) => !same(p.owner, me) && !isTestAccount(p) && (!q || p.name.toLowerCase().includes(q.toLowerCase())))
     .slice(0, 40), [names, q, me]);
   return (
     <Sheet open={open} onClose={onClose} title="New message" sub="Message any player. If they don't follow you, it lands in their requests.">
       <SearchBar value={q} onChange={setQ} placeholder="Search players" />
       <View style={{ marginTop: 8 }}>
         {!names ? <SkeletonRows n={4} /> : list.length === 0 ? <Txt v="small" style={{ textAlign: 'center', marginTop: 16 }}>No players match.</Txt> : list.map((p) => (
-          <Pressable key={p.owner.toBase58()} onPress={() => { onClose(); dm(p.owner.toBase58()); }} accessibilityRole="button" accessibilityLabel={`Message ${p.name}`}
+          <Pressable key={p.owner} onPress={() => { onClose(); dm(p.owner); }} accessibilityRole="button" accessibilityLabel={`Message ${p.name}`}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, opacity: pressed ? 0.6 : 1 })}>
             <ProfileAvatar p={p} size={42} />
             <Txt v="label" lines={1} style={{ flex: 1 }}>{p.name}</Txt>

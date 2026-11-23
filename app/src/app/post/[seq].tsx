@@ -1,23 +1,22 @@
 // One call on the public board, X-style: the call big (full time, the author's live position), the call it answers
 // above it, every reply below it oldest first, and a reply bar pinned to the bottom. Everything is read from the
-// board account on the MagicBlock rollup; the board is a ring of the newest posts, so an old call can scroll off it,
-// and then this page says so instead of inventing one.
+// calls board on Base (ClashySocial's Posted and Liked events). A call the board doesn't have is looked up in Clashy's
+// archive, and when neither has it this page says so instead of inventing one.
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Image } from 'expo-image';
 import { useMemo, useState, type ComponentRef, type ReactNode } from 'react';
 import { Pressable, ScrollView, Share as RNShare, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PublicKey } from '@solana/web3.js';
-import { BN, COIN_SYMBOLS, FEED_BOARD, P, USDC, readDuel } from '@/chain/client';
+import { COIN_SYMBOLS, USDC, readDuel, same, type Address, type Hex } from '@/chain/client';
 import { errText, useChain } from '@/chain/useChain';
-import { holdingKey, likedBy, reader, readHoldings, useBoard, usePoll, usePrices, useProfiles, type Holding, type Post, type Profile } from '@/chain/social';
+import { holdingKey, likedBy, readHoldings, useBoard, usePoll, usePrices, useProfiles, type Holding, type Post, type Profile } from '@/chain/social';
 import { stockByMint } from '@/chain/stocks';
 import { CoinToken, coinName } from '@/ui/clash';
 import { useCreate } from '@/ui/create';
 import { useArchivedPost } from '@/chain/social-api';
-import { PositionCard, PostItem, ProfileAvatar, STOCK_ART } from '@/ui/feed';
+import { FEED_BOARD, PositionCard, PostItem, ProfileAvatar, STOCK_ART } from '@/ui/feed';
 import { MarketCallCard } from '@/ui/market-call';
-import { callTarget } from '@/chain/calls';
+import { callTarget, refAddress } from '@/chain/calls';
 import { TourScroll, TourTarget, useScreenTour, useTourScroll } from '@/tour';
 import { Heart, Reply, Share } from '@/ui/icons';
 import { ART, BackBtn, Bone, Btn, ErrorLine, IconBtn, Row, SkeletonRows, Txt } from '@/ui/kit';
@@ -25,15 +24,13 @@ import { useDeskColumn } from '@/ui/layout';
 import { Lottie } from '@/ui/lottie';
 import { C, F, FONT, S, fmtUsd } from '@/ui/tokens';
 
-/** The board keeps this many of the newest posts; older ones fall off the ring. */
-const RING = 24;
 const CARD = '#111116';
 const EDGE = '#1F1F27';
 
 const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
 const go = (to: string) => router.push(to as Href);
-const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
-const nameOf = (p: Profile | undefined, key: PublicKey) => p?.name ?? short(key.toBase58());
+const short = (s: string) => `${s.slice(0, 6)}…${s.slice(-4)}`;
+const nameOf = (p: Profile | undefined, key: Address) => p?.name ?? short(key);
 const fullTime = (ts: number) => {
   const d = new Date(ts * 1000);
   return `${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} · ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
@@ -51,21 +48,22 @@ function Bar({ title, onShare }: { title: string; onShare?: () => void }) {
 }
 
 /** A shared clash result on a call: coin, the move and how the author did. Tap for the full replay. */
-function ClashLink({ duel, author }: { duel: PublicKey; author: PublicKey }) {
-  const d = usePoll(() => readDuel(reader, duel), 30_000, [duel.toBase58()]);
+function ClashLink({ duel, author }: { duel: Hex; author: Address }) {
+  const id = BigInt(duel).toString();
+  const d = usePoll(() => readDuel(id), 30_000, [id]);
   if (d.status === 'loading') return <Bone w="100%" h={74} r={18} style={{ marginTop: 12 }} />;
   if (d.status === 'error') return <ErrorLine msg={d.error} onRetry={d.reload} />;
   const v = d.data;
   if (!v) return <Txt v="small" style={{ marginTop: 10 }}>The clash this call shared is no longer on chain.</Txt>;
   const sym = COIN_SYMBOLS[v.coin] ?? '?';
-  const i = v.creator.equals(author) ? 0 : 1;
+  const i = same(v.creator, author) ? 0 : 1;
   const settled = v.status === 5;
   const won = settled && v.winner === i + 1;
   const tie = settled && v.winner === 3;
   const pot = v.stake * 2;
   const payout = (pot - Math.floor((pot * 300) / 10_000)) / USDC;
   return (
-    <Pressable onPress={() => go(`/match/${duel.toBase58()}`)} style={({ pressed }) => ({ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#0D0D10', borderRadius: 18, padding: 12, minHeight: 74, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
+    <Pressable onPress={() => go(`/match/${id}`)} style={({ pressed }) => ({ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#0D0D10', borderRadius: 18, padding: 12, minHeight: 74, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       <CoinToken sym={sym} size={46} />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt v="label" lines={1}>Clash on {coinName(sym)}</Txt>
@@ -96,12 +94,12 @@ function Focus({ post, author, holding, price, liked, liking, onLike, onReply, o
   post: Post; author?: Profile; holding?: Holding; price?: number; liked: boolean; liking: boolean;
   onLike: () => void; onReply: () => void; onShare: () => void;
 }) {
-  const stock = post.kind === 1 ? stockByMint(post.refkey.toBase58()) : undefined;
+  const stock = post.kind === 1 ? stockByMint(refAddress(post.refkey)) : undefined;
   const [pop, setPop] = useState(false);
   return (
     <View style={{ paddingTop: 12 }}>
       <TourTarget id="post-author">
-      <Pressable onPress={() => go(`/u/${post.author.toBase58()}`)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, opacity: pressed ? 0.7 : 1 })}>
+      <Pressable onPress={() => go(`/u/${post.author}`)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, opacity: pressed ? 0.7 : 1 })}>
         <ProfileAvatar p={author} size={52} />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt v="label" lines={1} style={{ fontSize: 16 }}>{nameOf(author, post.author)}</Txt>
@@ -180,7 +178,7 @@ export default function CallThread() {
   const col = useDeskColumn(680);
   const { openCall } = useCreate();
   const chain = useChain();
-  const { me, wallet, progs, onEr } = chain;
+  const { me, wallet, send } = chain;
   const board = useBoard();
   const profiles = useProfiles();
   const prices = usePrices();
@@ -189,7 +187,7 @@ export default function CallThread() {
 
   const posts = board.status === 'ready' ? board.data : [];
   const profMap: Map<string, Profile> = profiles.status === 'ready' ? profiles.data : new Map();
-  const myProfile = me ? profMap.get(me.toBase58()) : undefined;
+  const myProfile = me ? profMap.get(me.toLowerCase()) : undefined;
   const live = posts.find((p) => p.seq === seq);
   // a call that rolled off the on-chain board comes from the archive (the indexer copies every call)
   const arch = useArchivedPost(board.status === 'ready' && !live && valid ? seq : null);
@@ -199,31 +197,31 @@ export default function CallThread() {
 
   // the author's live position on every stock call in this thread
   const shown = [post, parent, ...replies].filter((p): p is Post => !!p && p.kind === 1);
-  const pairKey = shown.map((p) => `${p.author.toBase58()}:${p.refkey.toBase58()}`).join(',');
+  const pairKey = shown.map((p) => holdingKey(p.author, refAddress(p.refkey))).join(',');
   const pairs = useMemo(() => {
     const seen = new Set<string>();
-    return shown.filter((p) => { const k = holdingKey(p.author, p.refkey); if (seen.has(k)) return false; seen.add(k); return true; }).map((p) => ({ owner: p.author, mint: p.refkey }));
+    return shown.filter((p) => { const k = holdingKey(p.author, refAddress(p.refkey)); if (seen.has(k)) return false; seen.add(k); return true; }).map((p) => ({ owner: p.author, mint: refAddress(p.refkey) as string }));
   }, [pairKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const holdings = usePoll(() => readHoldings(pairs), 6000, [pairKey]);
   const holdMap: Map<string, Holding> = holdings.status === 'ready' ? holdings.data : new Map();
   const px = prices.status === 'ready' ? prices.data : {};
 
-  // likes go through the program's `like` instruction on the rollup, exactly as Home sends them
+  // likes go through ClashySocial's `like` on Base, exactly as Home sends them
   const ts = useTourScroll<ComponentRef<typeof ScrollView>>();
   useScreenTour('post', board.status === 'ready' && !!post && profiles.status !== 'loading');
 
   const like = async (p: Post) => {
-    if (!progs || !me) { wallet.login?.(); return; }
+    if (!me) { wallet.login?.(); return; }
     setLiking(p.seq); setLikeErr(undefined);
     try {
-      await onEr('Like', progs.er.methods.like(new BN(p.seq)).accountsPartial({ liker: me, board: P.board(FEED_BOARD) }));
+      await send('Like', 'social', 'like', [FEED_BOARD, BigInt(p.seq)]);
       board.reload();
     } catch (e) { setLikeErr(errText(e)); } finally { setLiking(null); }
   };
   const reply = (p: Post) => (myProfile ? openCall(p) : wallet.login?.());
   const share = (p: Post) => {
-    const a = profMap.get(p.author.toBase58());
-    const stock = p.kind === 1 ? stockByMint(p.refkey.toBase58()) : undefined;
+    const a = profMap.get(p.author.toLowerCase());
+    const stock = p.kind === 1 ? stockByMint(refAddress(p.refkey)) : undefined;
     RNShare.share({ message: `${nameOf(a, p.author)} on Clashy: "${p.text}"${stock ? ` · ${stock.symbol}` : ''}` }).catch(() => {});
   };
 
@@ -232,11 +230,11 @@ export default function CallThread() {
     const newest = posts[0]?.seq ?? -1;
     return seq > newest
       ? <Gone top={insets.top} title="Not posted yet" body={`Call #${seq} does not exist yet: the newest call on the board is #${Math.max(0, newest)}.`} />
-      : <Gone top={insets.top} title="This call scrolled off the board" body={arch.error ? `The board keeps only the ${RING} newest posts on chain, and Clashy's archive couldn't be reached: ${arch.error}` : `The board keeps only the ${RING} newest posts on chain, and Clashy's archive doesn't have call #${seq}: it was posted before the archive started.`} />;
+      : <Gone top={insets.top} title="Call not found" body={arch.error ? `Call #${seq} isn't on the board on Base, and Clashy's archive couldn't be reached: ${arch.error}` : `Call #${seq} isn't on the board on Base or in Clashy's archive.`} />;
   }
 
-  const author = post ? profMap.get(post.author.toBase58()) : undefined;
-  const stock = post && post.kind === 1 ? stockByMint(post.refkey.toBase58()) : undefined;
+  const author = post ? profMap.get(post.author.toLowerCase()) : undefined;
+  const stock = post && post.kind === 1 ? stockByMint(refAddress(post.refkey)) : undefined;
   const barH = 66 + insets.bottom;
 
   return (
@@ -267,8 +265,8 @@ export default function CallThread() {
               </Row>
             ) : null}
 
-            <Focus post={post} author={author} holding={stock ? holdMap.get(holdingKey(post.author, post.refkey)) : undefined} price={stock ? px[stock.symbol] : undefined}
-              liked={myProfile ? likedBy(post, myProfile.number) : false} liking={liking === post.seq}
+            <Focus post={post} author={author} holding={stock ? holdMap.get(holdingKey(post.author, stock.token)) : undefined} price={stock ? px[stock.symbol] : undefined}
+              liked={myProfile ? likedBy(post, myProfile.owner) : false} liking={liking === post.seq}
               onLike={() => like(post)} onReply={() => reply(post)} onShare={() => share(post)} />
             {likeErr ? <ErrorLine msg={likeErr} /> : null}
 
@@ -293,10 +291,10 @@ export default function CallThread() {
               <TourTarget id="post-noreplies" style={{ marginTop: 18 }}>
               <View style={{ alignItems: 'center', backgroundColor: CARD, borderRadius: 24, padding: 18 }}>
                 <Image source={ART.chat} style={{ width: 84, height: 84 }} contentFit="contain" />
-                <Txt v="h2" style={{ marginTop: 6 }}>{post.replies > 0 ? 'Replies scrolled off' : 'No replies yet'}</Txt>
+                <Txt v="h2" style={{ marginTop: 6 }}>{post.replies > 0 ? 'Replies not found' : 'No replies yet'}</Txt>
                 <Txt v="small" style={{ textAlign: 'center', marginTop: 4, lineHeight: 18 }}>
                   {post.replies > 0
-                    ? `${post.replies} ${post.replies === 1 ? 'reply was' : 'replies were'} posted, but the board only keeps the ${RING} newest posts.`
+                    ? `${post.replies} ${post.replies === 1 ? 'reply was' : 'replies were'} posted, but neither the board on Base nor Clashy's archive has them right now.`
                     : `Agree, fade it or ask ${nameOf(author, post.author)} why. Replies show up for everyone right away.`}
                 </Txt>
                 <Btn title={myProfile ? 'Reply' : 'Sign in to reply'} h={44} style={{ marginTop: 12, alignSelf: 'stretch' }} onPress={() => reply(post)} />

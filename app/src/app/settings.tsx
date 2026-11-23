@@ -1,5 +1,5 @@
 // Settings: one grouped page for everything about your account. Your profile up top (avatar, name, player number),
-// then Money (wallet balance, Stash balance), Play safe (your daily limit and break, as the program holds them), Squads,
+// then Money (wallet balance, Stash balance), Play safe (your daily limit and break, as the contracts hold them), Squads,
 // Help, Account (address, explorer, export key, sign out) and Legal (shown signed out too), with the app version at
 // the foot. Every value is read from the chain; rows without a real value say so instead of guessing.
 import Constants from 'expo-constants';
@@ -11,7 +11,7 @@ import { useState, type ComponentRef, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, ScrollView, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { IS_LOCAL_NET, NET } from '@/chain/client';
+import { IS_LOCAL_NET, addrUrl } from '@/chain/client';
 import { readProfile, readStash, usePoll } from '@/chain/social';
 import { readMySquads } from '@/chain/squads';
 import { short, useChain } from '@/chain/useChain';
@@ -44,7 +44,7 @@ function Group({ title, children, foot, tour }: { title: string; children: React
 }
 
 function SettingRow({ art, label, sub, value, onPress, danger, first, loading, logo }: {
-  art?: number; label: string; sub?: string; value?: string; onPress: () => void; danger?: boolean; first?: boolean; loading?: boolean; /** A real brand logo (USDC, Solana) sits smaller and round. */ logo?: boolean;
+  art?: number; label: string; sub?: string; value?: string; onPress: () => void; danger?: boolean; first?: boolean; loading?: boolean; /** A real brand logo (USDC, ETH) sits smaller and round. */ logo?: boolean;
 }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={value ? `${label}, ${value}` : label}
@@ -72,7 +72,7 @@ export default function Settings() {
   const col = useDeskColumn(640);
   const chain = useChain();
   const { wallet, me, bal } = chain;
-  const key = me?.toBase58();
+  const key = me ?? undefined;
   const prof = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 6000, [key, chain.tick]);
   const stash = usePoll(() => (me ? readStash(me) : Promise.resolve(null)), 8000, [key, chain.tick]);
   const squads = usePoll(() => (me ? readMySquads(me) : Promise.resolve([])), 10_000, [key, chain.tick]);
@@ -80,7 +80,9 @@ export default function Settings() {
 
   const go = (to: string) => () => router.push(to as Href);
   const back = () => (router.canGoBack() ? router.back() : router.replace('/' as Href));
-  const explorer = () => key && Linking.openURL(`https://explorer.solana.com/address/${key}${IS_LOCAL_NET ? `?cluster=custom&customUrl=${encodeURIComponent(NET.base)}` : ''}`);
+  // Basescan on mainnet; the local fork has no public explorer, so the row is hidden there
+  const explorerUrl = key ? addrUrl(key) : null;
+  const explorer = () => explorerUrl && Linking.openURL(explorerUrl);
   const copy = async () => {
     if (!key) return;
     try { if (Platform.OS === 'web' && navigator.clipboard) await navigator.clipboard.writeText(key); } catch { return; }
@@ -165,7 +167,7 @@ export default function Settings() {
               value={st === undefined ? undefined : st === null ? 'Not opened' : fmtUsd(st.balance)} loading={stash.status === 'loading'} onPress={go('/stash')} />
           </Group>
 
-          <Group title="Play safe" tour="set-safe" foot="Limits are enforced by the Clashy program on every stake. Lowering applies now, raising waits 24 hours, and a break can't be shortened.">
+          <Group title="Play safe" tour="set-safe" foot="Limits are enforced by Clashy's contracts on every stake. Lowering applies now, raising waits 24 hours, and a break can't be shortened.">
             <SettingRow first art={ART.limits} label="Daily stake limit"
               sub={p?.pendingAt ? `Rises to ${fmtUsd(p.pendingLimit)} on ${fmtWhen(p.pendingAt)}` : p ? `${fmtUsd(usedToday)} used today` : undefined}
               value={p ? `${fmtUsd(p.dailyLimit)} a day` : prof.status === 'ready' ? 'Pick a name first' : undefined} loading={prof.status === 'loading'} onPress={go('/stash')} />
@@ -195,7 +197,7 @@ export default function Settings() {
 
           <Group title="Account" foot="Your money stays in your own wallet. Clashy never sees your key.">
             <SettingRow first art={ART.coinsPile} label="Wallet address" sub={wallet.signer?.kind === 'privy' ? wallet.signer.label : wallet.signer?.label} value={copied ? 'Copied' : short(key!)} onPress={copy} />
-            <SettingRow art={ART.logoSOL} logo label="View on Solana Explorer" sub="Every clash, chest and payout is public" onPress={explorer} />
+            {explorerUrl ? <SettingRow art={ART.logoETH} logo label="View on Basescan" sub="Every clash, chest and payout is public" onPress={explorer} /> : null}
             {wallet.exportKey ? <SettingRow art={ART.limits} label="Export your key" sub="Opens in Privy's secure window" onPress={wallet.exportKey} /> : null}
             {wallet.logout ? <SettingRow label="Sign out" danger onPress={wallet.logout} /> : null}
           </Group>
@@ -212,7 +214,7 @@ export default function Settings() {
 
       <View style={{ alignItems: 'center', marginTop: 30, gap: 4 }}>
         <Txt v="label" color={C.dim} style={{ ...FONT.semi, fontSize: 13 }}>Clashy {VERSION}</Txt>
-        <Txt v="small" color={C.dim} style={{ fontSize: 11.5 }}>{IS_LOCAL_NET ? 'Test network · test USDC' : 'Solana · USDC'} · network fees paid by Clashy</Txt>
+        <Txt v="small" color={C.dim} style={{ fontSize: 11.5 }}>{IS_LOCAL_NET ? 'Test network · test USDC' : 'Base · USDC'} · network fees paid by Clashy</Txt>
       </View>
       </TourScroll>
     </ScrollView>

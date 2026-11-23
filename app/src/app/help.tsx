@@ -1,6 +1,6 @@
 // How Clashy works: a plain-words help center. One section per part of the game (Clash, Royale, Squads, the Stash,
 // the Weekly Cup, fees, playing safe, your money), each with its clay art, the key facts and tap-to-open questions.
-// The fee rate is read live from the program's config account, and the play-safe section shows your own limit and
+// The fee rate is read live from ClashyArena on Base (rakeBps), and the play-safe section shows your own limit and
 // break when you are signed in. Open a section directly with /help?topic=fees (or /help#fees on web).
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import { Image } from 'expo-image';
@@ -9,8 +9,8 @@ import { Linking, Platform, Pressable, ScrollView, Text, View, type LayoutChange
 import Animated, { FadeIn, FadeInDown, FadeOut, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import { IS_LOCAL_NET, NET, P, PROGRAM_ID, REAL_MONEY } from '@/chain/client';
-import { readProfile, reader, usePoll } from '@/chain/social';
+import { REAL_MONEY, addrUrl, getInfo, read } from '@/chain/client';
+import { readProfile, usePoll } from '@/chain/social';
 import { useWallet } from '@/chain/wallet';
 import { TourScroll, TourTarget, useScreenTour, useTourScroll } from '@/tour';
 import { ClayLoop, type ClayName } from '@/ui/clay';
@@ -35,12 +35,11 @@ const toTopic = (s?: string | string[]) => {
   return v ? ALIAS[v] ?? null : null;
 };
 
-/** The program's fee in basis points, from its config account (set once at launch, readable by anyone). */
+/** The fee in basis points, from ClashyArena (Royale and squad wars read the same rate from it; readable by anyone). */
 async function readRakeBps(): Promise<number> {
-  const c = await reader.account.config.fetch(P.config);
-  return c.rakeBps;
+  return Number(await read('arena', 'rakeBps'));
 }
-/** Exactly as the program splits a pot: fee = floor(pot × bps / 10 000) in USDC base units. */
+/** Exactly as the contracts split a pot: fee = floor(pot × bps / 10 000) in USDC base units. */
 const split = (potUsdc: number, bps: number) => {
   const base = Math.round(potUsdc * 1e6);
   const fee = Math.floor((base * bps) / 10_000);
@@ -146,9 +145,10 @@ export default function Help() {
   const col = useDeskColumn(720);
   const params = useLocalSearchParams<{ topic?: string }>();
   const wallet = useWallet();
-  const me = wallet.signer?.publicKey ?? null;
+  const me = wallet.signer?.address ?? null;
   const rake = usePoll(readRakeBps, 60_000);
-  const prof = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 10_000, [me?.toBase58()]);
+  const dep = usePoll(getInfo, 600_000);
+  const prof = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 10_000, [me]);
 
   const hash = Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.hash : '';
   const initial = toTopic(params.topic) ?? toTopic(hash);
@@ -177,7 +177,9 @@ export default function Help() {
   const now = Date.now() / 1000;
   const usedToday = p && p.day === Math.floor(now / 86_400) ? p.stakedToday : 0;
   const onBreak = !!p && p.breakUntil > now;
-  const explorer = () => Linking.openURL(`https://explorer.solana.com/address/${PROGRAM_ID.toBase58()}${IS_LOCAL_NET ? `?cluster=custom&customUrl=${encodeURIComponent(NET.base)}` : ''}`);
+  // Basescan on mainnet; the local fork has no public explorer, so the link is hidden there
+  const explorerUrl = dep.status === 'ready' ? addrUrl(dep.data.arena) : null;
+  const explorer = () => explorerUrl && Linking.openURL(explorerUrl);
   const ts = useTourScroll(scroll);
   // the Fees card grows a line once the live rate is read, so the tour waits for it
   useScreenTour('help', rake.status !== 'loading');
@@ -215,7 +217,7 @@ export default function Help() {
         lead="1 v 1. Same coin, two sealed calls. Whoever calls it best takes the pot."
         facts={[{ text: '$5 · $10 · $25' }, { text: 'Stocks · 1 hour', color: '#FFC94A' }, { text: 'Crypto · 60 s', color: C.brandSoft }, { text: 'Ties refund', color: C.up }]}
         faqs={[
-          { q: 'How does a clash work?', a: <A>Pick a stake (<B>$5, $10 or $25</B>) and a market: a real stock over <B>1 hour</B> (NVIDIA, Tesla, Apple, the S&P 500 or Alphabet) or crypto over <B>60 seconds</B> (SOL, BTC or ETH). A rival puts in the same stake, the coin is picked at random for both of you, and you each call it up or down. Best call wins the pot.</A> },
+          { q: 'How does a clash work?', a: <A>Pick a stake (<B>$5, $10 or $25</B>) and a market: a real stock over <B>1 hour</B> (NVIDIA, Apple, Amazon, Alphabet or Meta) or crypto over <B>60 seconds</B> (BTC, ETH or VVV). A rival puts in the same stake, the coin is picked at random for both of you, and you each call it up or down. Best call wins the pot.</A> },
           { q: 'Can my rival see my call?', a: <A>No. Your call is sealed until you have both locked in, so nobody can wait and copy you. No leverage either: it is your call against theirs.</A> },
           { q: 'What does the winner get?', a: <A>Both stakes minus the {rate} fee. On a $10 clash the pot is $20 and the winner gets <B color={C.up}>{fmtUsd(ten.rest)}</B> back: their own $10 plus {fmtUsd(ten.rest - 10)}.</A> },
           { q: 'What if it is a tie?', a: <A>You both get your full stake back. No fee is taken on a tie.</A> },
@@ -244,12 +246,12 @@ export default function Help() {
 
       <Section id="stash" focus={focus === 'stash'} onLayout={onLayout} title="Stash" tint={C.up} loop="stash" still={ART.stash}
         lead="A savings jar only you can open. Save the change, keep part of every win, own real stocks."
-        facts={[{ text: 'Only you can open it' }, { text: 'No lockups', color: C.up }, { text: 'Real stocks via Orca', color: '#FFC94A' }]}
+        facts={[{ text: 'Only you can open it' }, { text: 'No lockups', color: C.up }, { text: 'Real stocks via Uniswap', color: '#FFC94A' }]}
         faqs={[
           { q: 'What is the Stash?', a: <A>Your own savings jar, kept apart from the money you play with. Nobody else can take money out of it, Clashy included. Set a goal and watch it fill.</A> },
           { q: 'How do round-ups work?', a: <A>When you pay someone from Clashy, the change up to your round-up step (say, the next $1) goes into your Stash in the same payment. Small amounts, saved without thinking about it.</A> },
           { q: 'Can I save part of my wins?', a: <A>Yes. Pick a share of every win and it moves into your Stash the moment you win.</A> },
-          { q: 'Are the stocks real?', a: <A>Yes: real tokenized shares (NVIDIA, Tesla, Apple, the S&P 500, Alphabet) bought and sold through Orca at the pool price, landing in your own wallet. What you paid is kept on record so you always see your real profit. Prices move, so stocks can lose value too.</A> },
+          { q: 'Are the stocks real?', a: <A>Yes: real tokenized shares (NVIDIA, Apple, Amazon, Alphabet, Meta, Microsoft) bought and sold through Uniswap on Base at the pool price, held in your Stash and yours to move to your own wallet any time. What you paid is kept on record so you always see your real profit. Prices move, so stocks can lose value too.</A> },
           { q: 'Is my money locked?', a: <A>Never. Take money out of the Stash whenever you want, with no lockups and no fees.</A> },
         ]} />
 
@@ -269,13 +271,13 @@ export default function Help() {
           <View>
             <PotTable bps={r} />
             {rake.status === 'error' ? <ErrorLine msg={`Showing the launch rate of 3%. ${rake.error}`} onRetry={rake.reload} />
-              : <Txt v="small" style={{ fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{bps === null ? 'Reading the live rate…' : `Rate read live from the Clashy program: ${pct(bps)}. Fees are rounded down to the cent's fraction, in your favour.`}</Txt>}
+              : <Txt v="small" style={{ fontSize: 11.5, marginTop: 8, lineHeight: 16 }}>{bps === null ? 'Reading the live rate…' : `Rate read live from Clashy's contracts on Base: ${pct(bps)}. Fees are rounded down to the cent's fraction, in your favour.`}</Txt>}
           </View>
         )}
         faqs={[
           { q: 'What does Clashy charge?', a: <A>{rate} of the pot when a clash, a Royale or a squad war pays out. That is it. Ties, refunds and cancelled games are free.</A> },
-          { q: 'Do I pay network fees?', a: <A>Never. Clashy pays every network fee and account cost for you, so your wallet only ever needs USDC. You never have to buy SOL.</A> },
-          { q: 'Does it cost anything to add or take out money?', a: <A>No deposit or withdraw fees from Clashy. Sending USDC out, saving to the Stash and taking it back are all free. Buying or selling stocks trades at the Orca pool price, which includes the pool's own small trading fee; Clashy adds nothing on top.</A> },
+          { q: 'Do I pay network fees?', a: <A>Never. Clashy pays every network fee for you, so your wallet only ever needs USDC. You never have to buy ETH.</A> },
+          { q: 'Does it cost anything to add or take out money?', a: <A>No deposit or withdraw fees from Clashy. Sending USDC out, saving to the Stash and taking it back are all free. Buying or selling stocks trades at the Uniswap pool price, which includes the pool's own small trading fee; Clashy adds nothing on top.</A> },
         ]} />
 
       <Section id="safe" focus={focus === 'safe'} onLayout={onLayout} title="Play safe" tint={C.brand} loop="limits" still={ART.limits}
@@ -305,7 +307,7 @@ export default function Help() {
           </View>
         ) : undefined}
         faqs={[
-          { q: 'How does the daily limit work?', a: <A>It is the most you can put into games in one day (UTC). It starts at <B>$50</B>. The Clashy program checks it on every single stake, so no app, ours included, can go past it.</A> },
+          { q: 'How does the daily limit work?', a: <A>It is the most you can put into games in one day (UTC). It starts at <B>$50</B>. Clashy's contracts check it on every single stake, so no app, ours included, can go past it.</A> },
           { q: 'Why does raising my limit take 24 hours?', a: <A>So a bad moment cannot turn into a bad day. Lowering your limit applies instantly; raising it only kicks in 24 hours later, and you can still lower it while you wait.</A> },
           { q: 'What is a break?', a: <A>Pick 1, 7 or 30 days with no clashes and no Royales. A break <B>cannot be shortened</B>, only extended, not even by you. Your Stash, savings and stocks stay open the whole time.</A> },
           { q: 'How much should I play with?', a: <A>Only money you can afford to lose. Stakes are real USDC and you can lose them. If it stops being fun, take a break, and talk to someone you trust.</A> },
@@ -315,20 +317,20 @@ export default function Help() {
         lead="Your own wallet, your own key. Clashy can't move your money; only the game rules can."
         facts={[{ text: 'Your own wallet' }, { text: 'USDC only', color: '#5AC8FA' }, { text: 'Clashy never sees your key', color: C.up }]}
         faqs={[
-          { q: 'Where is my money?', a: <A>In your own wallet on Solana, made for you when you sign in with email or Google. No seed phrase to write down, and it only ever needs USDC.</A> },
-          { q: 'What happens to my stake during a game?', a: <A>It waits in the Clashy program's escrow until the game settles, then goes straight to the winner, or back to you on a tie or refund. Nobody can take it out early, Clashy included.</A> },
+          { q: 'Where is my money?', a: <A>In your own wallet on Base, made for you when you sign in with email or Google. No seed phrase to write down, and it only ever needs USDC.</A> },
+          { q: 'What happens to my stake during a game?', a: <A>It waits in Clashy's contract escrow until the game settles, then goes straight to the winner, or back to you on a tie or refund. Nobody can take it out early, Clashy included.</A> },
           { q: 'Can Clashy see or use my key?', a: <A>No. Your key lives with Privy, the wallet provider, and signs inside its own secure window. You can export it any time from Settings and use your wallet anywhere else.</A> },
-          { q: 'Can I check all this myself?', a: <A>Yes. Every stake, payout and fee is a public Solana transaction. Your wallet page links each one to Solana Explorer.</A> },
+          { q: 'Can I check all this myself?', a: <A>Yes. Every stake, payout and fee is a public Base transaction. Your wallet page links each one to Basescan.</A> },
         ]} />
 
       <TourTarget id="help-chain" style={{ marginTop: 18 }}>
-      <Pressable onPress={explorer} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14, backgroundColor: '#0E0E12', opacity: pressed ? 0.7 : 1 })}>
+      <Pressable onPress={explorer} disabled={!explorerUrl} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14, backgroundColor: '#0E0E12', opacity: pressed ? 0.7 : 1 })}>
         <Image source={ART.levelStar} style={{ width: 40, height: 40 }} contentFit="contain" />
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt v="label">Every rule here runs on chain</Txt>
-          <Txt v="small" style={{ marginTop: 2 }}>See the Clashy program on Solana Explorer</Txt>
+          <Txt v="small" style={{ marginTop: 2 }}>{explorerUrl ? "See Clashy's contracts on Basescan" : "Clashy's contracts on Base (this test network has no public explorer)"}</Txt>
         </View>
-        <Txt v="label" color={C.muted}>›</Txt>
+        {explorerUrl ? <Txt v="label" color={C.muted}>›</Txt> : null}
       </Pressable>
       </TourTarget>
       </TourScroll>

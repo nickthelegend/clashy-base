@@ -1,5 +1,5 @@
 // Discover squads (fomo Clans style): every squad on chain ranked by combined real P&L (the chest's realised trading
-// score plus members' stock positions marked to the crank's prices), the top three in a carousel, your best squad
+// score plus members' stock positions marked to the Pyth prices on Base), the top three in a carousel, your best squad
 // pinned, a search, and a drawer per squad with its banner, level, members, chest and a Join button. Starting a squad
 // opens its own drawer. Squads run by chain-test accounts stay off this public board.
 import { router, type Href } from 'expo-router';
@@ -8,7 +8,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import type { PublicKey } from '@solana/web3.js';
 import { isTestAccount, usePoll, usePrices, useProfiles } from '@/chain/social';
 import { fmtPnl, pnlColor, readMySquads, readSquadBoard, saveSelected, type SquadRank } from '@/chain/squads';
 import { useChain } from '@/chain/useChain';
@@ -33,26 +32,26 @@ export default function DiscoverSquads() {
   const px = useRef<Record<string, number>>({});
   if (prices.status === 'ready') px.current = prices.data;
   const board = usePoll(() => (pricesReady ? readSquadBoard(px.current) : Promise.resolve(null)), 8000, [pricesReady, chain.tick]);
-  const mine = usePoll(() => (me ? readMySquads(me) : Promise.resolve([])), 6000, [me?.toBase58(), chain.tick]);
+  const mine = usePoll(() => (me ? readMySquads(me) : Promise.resolve([])), 6000, [me, chain.tick]);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<SquadRank | null>(null);
   const [creating, setCreating] = useState(false);
 
   const prof = profiles.status === 'ready' ? profiles.data : new Map();
-  const mySet = useMemo(() => new Set(mine.status === 'ready' ? mine.data.map((s) => s.key.toBase58()) : []), [mine]);
+  const mySet = useMemo(() => new Set(mine.status === 'ready' ? mine.data.map((s) => s.key) : []), [mine]);
   // public board: hide squads whose captain is a chain-test account, unless you are in them
   const rows = board.status === 'ready' && board.data && profiles.status === 'ready'
-    ? board.data.filter((s) => mySet.has(s.key.toBase58()) || !isTestAccount(prof.get(s.captain.toBase58()))) : [];
-  const rankOf = (k: PublicKey) => rows.findIndex((r) => r.key.equals(k)) + 1;
+    ? board.data.filter((s) => mySet.has(s.key) || !isTestAccount(prof.get(s.captain.toLowerCase()))) : [];
+  const rankOf = (k: string) => rows.findIndex((r) => r.key === k) + 1;
   const list = q.trim() ? rows.filter((r) => r.name.toLowerCase().includes(q.trim().toLowerCase())) : rows;
   const top = rows.slice(0, 3);
-  const myBest = rows.find((r) => mySet.has(r.key.toBase58()));
+  const myBest = rows.find((r) => mySet.has(r.key));
   const n = mySet.size;
-  const goTo = (k: PublicKey) => { saveSelected(k); setOpen(null); router.dismissTo({ pathname: '/clans', params: { clan: k.toBase58() } } as unknown as Href); };
+  const goTo = (k: string) => { saveSelected(k); setOpen(null); router.dismissTo({ pathname: '/clans', params: { clan: k } } as unknown as Href); };
   const loading = board.status === 'loading' || (board.status === 'ready' && !board.data) || profiles.status === 'loading';
   const ts = useTourScroll<ComponentRef<typeof ScrollView>>();
   useScreenTour('discover', !loading && open === null && !creating);
-  const rankRows = list.map((s) => <RankRow key={s.key.toBase58()} s={s} rank={rankOf(s.key)} mine={mySet.has(s.key.toBase58())} onPress={() => setOpen(s)} />);
+  const rankRows = list.map((s) => <RankRow key={s.key} s={s} rank={rankOf(s.key)} mine={mySet.has(s.key)} onPress={() => setOpen(s)} />);
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -72,7 +71,7 @@ export default function DiscoverSquads() {
           <Pressable onPress={() => n && router.dismissTo('/clans' as Href)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}>
             {mine.status === 'ready' && mine.data.length ? (
               <Row>{mine.data.slice(0, 4).map((s, i) => (
-                <View key={s.key.toBase58()} style={{ marginLeft: i ? -8 : 0, width: 26, height: 26, borderRadius: 9, backgroundColor: CARD, borderWidth: 2, borderColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
+                <View key={s.key} style={{ marginLeft: i ? -8 : 0, width: 26, height: 26, borderRadius: 9, backgroundColor: CARD, borderWidth: 2, borderColor: C.bg, alignItems: 'center', justifyContent: 'center' }}>
                   <Image source={crestSrc(s.crest)} style={{ width: 22, height: 22 }} contentFit="contain" />
                 </View>
               ))}</Row>
@@ -96,7 +95,7 @@ export default function DiscoverSquads() {
                 <Txt v="small" style={{ fontSize: 12 }}>by combined P&L</Txt>
               </Row>
               <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: 10, gap: 8 }}>
-                {[1, 0, 2].map((i) => <Podium key={i} s={top[i]} place={i} mine={!!top[i] && mySet.has(top[i].key.toBase58())} onPress={() => (top[i] ? setOpen(top[i]) : me ? setCreating(true) : chain.wallet.login?.())} />)}
+                {[1, 0, 2].map((i) => <Podium key={i} s={top[i]} place={i} mine={!!top[i] && mySet.has(top[i].key)} onPress={() => (top[i] ? setOpen(top[i]) : me ? setCreating(true) : chain.wallet.login?.())} />)}
               </View>
             </LinearGradient>
             </TourTarget>
@@ -131,12 +130,12 @@ export default function DiscoverSquads() {
           <TourTarget id="disc-create" style={{ marginTop: 18 }}>
             <SheetTile art={<Image source={ART.crestCreate} style={{ width: 50, height: 50 }} contentFit="contain" />} title="Start your own squad" line="Name it, pick a crest, you're the captain" accent={GOLD} onPress={() => (me ? setCreating(true) : chain.wallet.login?.())} />
           </TourTarget>
-          <Txt v="small" style={{ fontSize: 11.5, lineHeight: 16, marginTop: 4 }}>P&L = the chest's trading score plus members' stock positions at live prices, read from the Clashy program.</Txt>
+          <Txt v="small" style={{ fontSize: 11.5, lineHeight: 16, marginTop: 4 }}>P&L = the chest's trading score plus members' stock positions at live prices, read from Clashy's contracts on Base.</Txt>
         </View>
         </TourScroll>
       </ScrollView>
 
-      <SquadSheet squad={open} rank={open ? rankOf(open.key) : 0} mine={!!open && mySet.has(open.key.toBase58())} profiles={prof} chain={chain} onClose={() => setOpen(null)} onOpen={goTo} />
+      <SquadSheet squad={open} rank={open ? rankOf(open.key) : 0} mine={!!open && mySet.has(open.key)} profiles={prof} chain={chain} onClose={() => setOpen(null)} onOpen={goTo} />
       <CreateSquadSheet open={creating} onClose={() => setCreating(false)} chain={chain} onCreated={(k) => { setCreating(false); goTo(k); }} />
     </View>
   );

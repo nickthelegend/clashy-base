@@ -2,7 +2,7 @@
 // pump.fun's: the box on top, then Hot markets / Top players / Trades as swipeable cards, what you searched and what you opened recently, and keyboard hints.
 // Typing searches players, squads, stocks, every Practice market (perps and memecoins too) and the trades players
 // posted on them. Every number is live:
-// hot-market sparklines are the prices Clashy's own crank recorded, players and squads are read from chain. Recent
+// hot-market sparklines are the prices Clashy's relay recorded from Pyth on Base, players and squads are read from chain. Recent
 // searches and views are kept on this device only.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
@@ -16,6 +16,7 @@ import { callTarget, tradeShownPct } from '@/chain/calls';
 import { useClansOnchain, useLeaderboardOnchain, type ClanRow } from '@/chain/reads';
 import { isTestAccount, useBoard, usePoll, useProfiles, type Post, type Profile } from '@/chain/social';
 import { STOCKS } from '@/chain/stocks';
+import { same } from '@/chain/client';
 import { VENUES } from '@/chain/venues';
 import { ProfileAvatar, STOCK_ART } from './feed';
 import { Search as SearchIcon } from './icons';
@@ -48,9 +49,9 @@ const score = (hay: string, q: string) => {
   return h.includes(q) ? 1 : -1;
 };
 
-/* ---------- hot markets: the eight markets the crank prices on chain, with what it recorded ---------- */
+/* ---------- hot markets: the markets the relay prices on Base, with what it recorded ---------- */
 const COIN_ART: Record<string, 'SOL' | 'BTC' | 'ETH'> = { SOL: 'SOL', BTC: 'BTC', ETH: 'ETH' };
-const COIN_NAME: Record<string, string> = { SOL: 'Solana', BTC: 'Bitcoin', ETH: 'Ethereum' };
+const COIN_NAME: Record<string, string> = { BTC: 'Bitcoin', ETH: 'Ethereum', VVV: 'Venice' };
 const COIN_HREF: Record<string, string> = { SOL: `/practice/${MINT.SOL}`, BTC: `/practice/${MINT.CBBTC}`, ETH: `/practice/${MINT.ETH}` };
 type Hot = { sym: string; name: string; href: string; series: number[]; last: number; change: number; spanH: number; m: Viewed['pic'] & { kind: 'market' } };
 function hotFrom(h: PriceHistory): Hot[] {
@@ -63,7 +64,7 @@ function hotFrom(h: PriceHistory): Hot[] {
     const last = series[series.length - 1];
     const stock = STOCKS.find((s) => s.symbol === sym);
     out.push({
-      sym, name: stock?.name ?? COIN_NAME[sym] ?? sym, href: stock ? `/stock/${sym}` : COIN_HREF[sym] ?? `/practice/phoenix-${sym}`,
+      sym, name: stock?.name ?? COIN_NAME[sym] ?? sym, href: stock ? `/stock/${sym}` : COIN_HREF[sym] ?? `/practice/veranta-${sym}`,
       series, last, change: (last / series[0] - 1) * 100, spanH: (pts[pts.length - 1].t - pts[0].t) / 3600,
       m: { kind: 'market', m: { kind: stock ? 'stock' : 'crypto', stockSym: stock ? sym : undefined, art: COIN_ART[sym], symbol: sym } },
     });
@@ -127,7 +128,7 @@ function TradeCard({ post, names, onOpen }: { post: Post; names: Map<string, Pro
   const m = useMarket(target?.kind === 'market' ? target.id : null);
   const { prices } = usePrices(m && !tr.exit ? [m.mint] : [], 20_000);
   const { pct } = tradeShownPct(tr, m ? prices[m.mint]?.usdPrice : undefined);
-  const author = names.get(post.author.toBase58());
+  const author = names.get(post.author.toLowerCase());
   const spot = m && m.kind !== 'perp' && tr.lev === 1;
   const what = spot ? (tr.exit ? 'Sold' : 'Holding') : `${tr.side === 'long' ? 'Long' : 'Short'} ${tr.lev}x`;
   return (
@@ -178,10 +179,10 @@ function SearchBody({ onClose, minH, tab0 }: { onClose: () => void; minH: number
   const board = useBoard();
   const names = profiles.status === 'ready' ? profiles.data : new Map<string, Profile>();
   // calls that carry the author's Practice trade, newest first
-  const trades = useMemo(() => (board.status === 'ready' ? board.data : []).filter((p) => p.trade && p.replyTo === null && !isTestAccount(names.get(p.author.toBase58()))).slice(0, 20), [board, names]);
+  const trades = useMemo(() => (board.status === 'ready' ? board.data : []).filter((p) => p.trade && p.replyTo === null && !isTestAccount(names.get(p.author.toLowerCase()))).slice(0, 20), [board, names]);
   const hot = useMemo(() => (hist.status === 'ready' ? hotFrom(hist.data) : []), [hist]);
-  const top = (ranks.status === 'ready' ? ranks.data : []).filter((r) => names.has(r.owner.toBase58()) && !isTestAccount(names.get(r.owner.toBase58()))).slice(0, 10);
-  const squads = useMemo(() => ((clans.status === 'ready' ? clans.data : []) as ClanRow[]).filter((c) => c.name && !isTestAccount(names.get(c.captain.toBase58())))
+  const top = (ranks.status === 'ready' ? ranks.data : []).filter((r) => names.has(r.owner.toLowerCase()) && !isTestAccount(names.get(r.owner.toLowerCase()))).slice(0, 10);
+  const squads = useMemo(() => ((clans.status === 'ready' ? clans.data : []) as ClanRow[]).filter((c) => c.name && !isTestAccount(names.get(c.captain.toLowerCase())))
     .sort((a, b) => b.score - a.score || b.members - a.members).slice(0, 12), [clans, names]);
   const query = q.trim().toLowerCase().replace(/^[@$]/, '');
 
@@ -192,14 +193,14 @@ function SearchBody({ onClose, minH, tab0 }: { onClose: () => void; minH: number
     const out: Hit[] = [];
     for (const p of names.values()) {
       if (isTestAccount(p) || !p.name) continue;
-      const s = Math.max(score(p.name, query), p.owner.toBase58().toLowerCase() === query ? 3 : -1);
-      const r = (ranks.status === 'ready' ? ranks.data : []).find((x) => x.owner.equals(p.owner));
-      if (s >= 0) out.push({ key: `u:${p.owner.toBase58()}`, href: `/u/${p.owner.toBase58()}`, title: p.name, sub: r ? `Player · ${rankFor(r.rp).label} · ${r.wins}W ${r.losses}L` : 'Player', right: r ? `${r.rp} pts` : undefined, pic: { kind: 'player', owner: p.owner.toBase58() }, s: s + 0.3 });
+      const s = Math.max(score(p.name, query), p.owner.toLowerCase() === query ? 3 : -1);
+      const r = (ranks.status === 'ready' ? ranks.data : []).find((x) => same(x.owner, p.owner));
+      if (s >= 0) out.push({ key: `u:${p.owner}`, href: `/u/${p.owner}`, title: p.name, sub: r ? `Player · ${rankFor(r.rp).label} · ${r.wins}W ${r.losses}L` : 'Player', right: r ? `${r.rp} pts` : undefined, pic: { kind: 'player', owner: p.owner }, s: s + 0.3 });
     }
     for (const c of (clans.status === 'ready' ? clans.data : []) as ClanRow[]) {
-      if (!c.name || isTestAccount(names.get(c.captain.toBase58()))) continue;
+      if (!c.name || isTestAccount(names.get(c.captain.toLowerCase()))) continue;
       const s = score(c.name, query);
-      if (s >= 0) out.push({ key: `s:${c.key.toBase58()}`, href: `/squad/${c.key.toBase58()}`, title: c.name, sub: `Squad · ${c.members} member${c.members === 1 ? '' : 's'}`, pic: { kind: 'squad', crest: c.crest }, s: s + 0.2 });
+      if (s >= 0) out.push({ key: `s:${c.key}`, href: `/squad/${c.key}`, title: c.name, sub: `Squad · ${c.members} member${c.members === 1 ? '' : 's'}`, pic: { kind: 'squad', crest: c.crest }, s: s + 0.2 });
     }
     const seen = new Set<string>();
     for (const st of STOCKS) {
@@ -209,9 +210,9 @@ function SearchBody({ onClose, minH, tab0 }: { onClose: () => void; minH: number
     if (cat) {
       for (const m of [...cat.perps, ...cat.crypto, ...cat.memes, ...cat.stocks]) {
         if (m.kind === 'stock' && seen.has(m.symbol)) continue;
-        const s = Math.max(score(m.symbol, query), score(m.name, query), m.venueSym ? score(m.venueSym, query) : -1, m.mint === q.trim() ? 3 : -1);
+        const s = Math.max(score(m.symbol, query), score(m.name, query), m.venueSym ? score(m.venueSym, query) : -1, m.mint.toLowerCase() === q.trim().toLowerCase() ? 3 : -1);
         if (s < 0) continue;
-        const where = m.kind === 'perp' ? `${VENUES[m.venue ?? 'jupiter'].name} perp · up to ${m.maxLev}x` : m.kind === 'meme' ? 'pump.fun memecoin' : m.kind === 'stock' ? 'tokenized stock' : 'crypto';
+        const where = m.kind === 'perp' ? `${VENUES[m.venue ?? 'veranta'].name} perp · up to ${m.maxLev}x` : m.kind === 'meme' ? 'Base memecoin' : m.kind === 'stock' ? 'tokenized stock' : 'crypto';
         out.push({ key: `p:${m.id}`, href: `/practice/${m.id}`, title: m.kind === 'perp' ? m.symbol : m.name, sub: `${m.kind === 'perp' ? m.name : m.symbol} · ${where}`, right: m.price !== undefined ? fmtPrice(m.price) : undefined, pic: { kind: 'market', m: { kind: m.kind, icon: m.icon, stockSym: m.stockSym, art: m.art, symbol: m.venueSym ?? m.symbol } }, s });
       }
     }
@@ -222,7 +223,7 @@ function SearchBody({ onClose, minH, tab0 }: { onClose: () => void; minH: number
         const m = t?.kind === 'market' ? findIn(cat, t.id) : undefined;
         const tr = p.trade!;
         if (!m) continue;
-        const who = names.get(p.author.toBase58())?.name ?? '';
+        const who = names.get(p.author.toLowerCase())?.name ?? '';
         const s = Math.max(score(m.symbol, query), score(m.name, query), m.venueSym ? score(m.venueSym, query) : -1, who ? score(who, query) : -1);
         if (s < 0) continue;
         const spot = m.kind !== 'perp' && tr.lev === 1;
@@ -270,7 +271,7 @@ function SearchBody({ onClose, minH, tab0 }: { onClose: () => void; minH: number
             <View style={{ alignItems: 'center', paddingVertical: 36 }}>
               <Image source={ART.emptySearch} style={{ width: 110, height: 110 }} contentFit="contain" />
               <Txt v="label" style={{ marginTop: 6 }}>{profiles.status === 'loading' || !cat ? 'Searching…' : `Nothing called "${q.trim()}"`}</Txt>
-              <Txt v="small" style={{ marginTop: 4, textAlign: 'center' }}>Try a player's name, a squad, or a ticker like NVDA, SOL or BONK.</Txt>
+              <Txt v="small" style={{ marginTop: 4, textAlign: 'center' }}>Try a player's name, a squad, or a ticker like NVDA, ETH or VVV.</Txt>
             </View>
           )}
         </Animated.View>
@@ -320,13 +321,13 @@ function SearchBody({ onClose, minH, tab0 }: { onClose: () => void; minH: number
                     <Txt v="small">{board.status === 'loading' ? 'Reading the calls…' : 'No trades posted yet. Open one in Practice and tap Share to post it with your call.'}</Txt>
                   </View>
                 ) : trades.map((p) => (
-                  <TradeCard key={p.seq} post={p} names={names} onOpen={(m) => open({ key: `t:${p.seq}`, href: `/trade/${p.seq}`, title: `${names.get(p.author.toBase58())?.name ?? 'A player'}'s trade`, sub: m ? m.symbol : 'Trade', pic: m ? { kind: 'market', m: { kind: m.kind, icon: m.icon, stockSym: m.stockSym, art: m.art, symbol: m.venueSym ?? m.symbol } } : { kind: 'player', owner: p.author.toBase58() } })} />
+                  <TradeCard key={p.seq} post={p} names={names} onOpen={(m) => open({ key: `t:${p.seq}`, href: `/trade/${p.seq}`, title: `${names.get(p.author.toLowerCase())?.name ?? 'A player'}'s trade`, sub: m ? m.symbol : 'Trade', pic: m ? { kind: 'market', m: { kind: m.kind, icon: m.icon, stockSym: m.stockSym, art: m.art, symbol: m.venueSym ?? m.symbol } } : { kind: 'player', owner: p.author } })} />
                 ))
             ) : tab === 'squads' ? (
               clans.status === 'error' ? <View style={{ height: 150, justifyContent: 'center' }}><Txt v="small">{clans.error}</Txt></View>
                 : !squads.length ? <View style={{ height: 150, justifyContent: 'center', maxWidth: 300 }}><Txt v="small">{clans.status === 'loading' ? 'Reading squads on chain…' : 'No squads yet. Start the first one.'}</Txt></View>
                   : squads.map((c, i) => (
-                    <Pressable key={c.key.toBase58()} onPress={() => open({ key: `s:${c.key.toBase58()}`, href: `/squad/${c.key.toBase58()}`, title: c.name, sub: `Squad · ${c.members} members`, pic: { kind: 'squad', crest: c.crest } })}
+                    <Pressable key={c.key} onPress={() => open({ key: `s:${c.key}`, href: `/squad/${c.key}`, title: c.name, sub: `Squad · ${c.members} members`, pic: { kind: 'squad', crest: c.crest } })}
                       accessibilityRole="button" accessibilityLabel={`${c.name} squad`}
                       style={({ pressed }) => ({ width: 150, alignItems: 'center', borderRadius: 16, backgroundColor: pressed ? '#202027' : '#1A1A20', paddingVertical: 12, paddingHorizontal: 8, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                       <Txt v="small" color={i === 0 ? '#FFD66B' : i === 1 ? '#D9DEE8' : i === 2 ? '#E7A36B' : C.muted} style={{ ...FONT.semi }}>#{i + 1}</Txt>
@@ -339,8 +340,8 @@ function SearchBody({ onClose, minH, tab0 }: { onClose: () => void; minH: number
             ) : !top.length ? (
               <View style={{ height: 150, justifyContent: 'center' }}><Txt v="small">{ranks.status === 'loading' || profiles.status === 'loading' ? 'Reading the leaderboard…' : 'Win a clash to get on the board.'}</Txt></View>
             ) : top.map((r, i) => {
-              const p = names.get(r.owner.toBase58());
-              const owner = r.owner.toBase58();
+              const p = names.get(r.owner.toLowerCase());
+              const owner = r.owner;
               return (
                 <Pressable key={owner} onPress={() => open({ key: `u:${owner}`, href: `/u/${owner}`, title: p?.name ?? 'Player', sub: `${r.rp} pts`, pic: { kind: 'player', owner } })} accessibilityRole="button" accessibilityLabel={p?.name}
                   style={({ pressed }) => ({ width: 140, alignItems: 'center', borderRadius: 16, backgroundColor: pressed ? '#202027' : '#1A1A20', paddingVertical: 14, paddingHorizontal: 8, transform: [{ scale: pressed ? 0.98 : 1 }] })}>

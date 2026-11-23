@@ -2,7 +2,7 @@
   "name": "clashy-server",
   "private": true,
   "version": "2.0.0",
-  "description": "Clashy's social server: DMs, follows, follow requests, notifications and bios for wallets that sign in with Solana",
+  "description": "Clashy's social server: DMs, follows, follow requests, notifications and bios for wallets that sign in with Base",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -13,6 +13,7 @@
     "test": "node --test --test-concurrency=1 test/api.test.ts"
   },
   "dependencies": {
-    "postgres": "3.4.7"
+    "postgres": "3.4.7",
+    "viem": "2.38.6"
   }
 }

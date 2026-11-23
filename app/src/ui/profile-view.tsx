@@ -1,6 +1,6 @@
 // A player's profile: game-profile header (banner, big avatar, badges) over a trader's track record (net worth, a
 // real P&L line from settled duels plus open stock P&L) and four tabs (positions, calls, clashes, trophies).
-// Every number is read from the Clashy program, the token accounts or the crank's price feeds; nothing is invented.
+// Every number is read from Clashy's contracts on Base, the token balances or the Pyth-on-Base prices; nothing is invented.
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -10,8 +10,7 @@ import { Platform, Pressable, ScrollView, Share as RNShare, View, type LayoutCha
 import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
-import { PublicKey } from '@solana/web3.js';
-import { COIN_SYMBOLS, readPlayer, usdcBalance } from '@/chain/client';
+import { COIN_SYMBOLS, readPlayer, same, usdcBalance, type Address } from '@/chain/client';
 import { duelPnl, duelPnlSince, pnlSeries, readPostsBy, type PnlPoint, type Range } from '@/chain/history';
 import { readClans, useLeaderboardOnchain, useMyDuels, type DuelRow } from '@/chain/reads';
 import { ago, readPortfolio, readProfile, readStash, usePoll, usePrices, useProfiles, type Post, type Profile } from '@/chain/social';
@@ -19,7 +18,7 @@ import { errText, useChain } from '@/chain/useChain';
 import { ClayLoop } from './clay';
 import { ProfileAvatar, PositionCard, STOCK_ART } from './feed';
 import { MarketCallCard } from './market-call';
-import { callTarget } from '@/chain/calls';
+import { callTarget, refAddress } from '@/chain/calls';
 import { Back, Chat as ChatI, Gear, Heart, Reply, Share, Swords, WalletI } from './icons';
 import { useWallet } from '@/chain/wallet';
 import { social, useSocialProfile, type FollowState } from '@/chain/social-api';
@@ -33,16 +32,16 @@ import { TourScroll, TourTarget, useTourScroll } from '@/tour';
 const CARD = '#15151B';
 const HAIR = '#23232B';
 const GOLD = '#FFC94A';
-const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
+const short = (s: string) => `${s.slice(0, 6)}…${s.slice(-4)}`;
 const signed = (n: number) => `${n >= 0 ? '+' : '−'}${fmtUsd(Math.abs(n))}`;
 const tone = (n: number) => (Math.abs(n) < 0.005 ? C.muted : n > 0 ? C.up : C.down);
 
 type Tab = 'positions' | 'calls' | 'clashes' | 'trophies';
 
-export function ProfileView({ owner, isMe, onBack }: { owner: PublicKey; isMe: boolean; onBack?: () => void }) {
+export function ProfileView({ owner, isMe, onBack }: { owner: Address; isMe: boolean; onBack?: () => void }) {
   const insets = useSafeAreaInsets();
   const col = useDeskColumn();
-  const id = owner.toBase58();
+  const id: string = owner;
   const [tab, setTab] = useState<Tab>('positions');
   const [range, setRange] = useState<Range>('all');
   const wallet = useWallet();
@@ -85,17 +84,17 @@ export function ProfileView({ owner, isMe, onBack }: { owner: PublicKey; isMe: b
   const games = Math.max(decided, history.length);
   const wins = r ? r.wins : history.filter((d) => d.won).length;
   const lb = board.status === 'ready' ? board.data : [];
-  const place = lb.findIndex((x) => x.owner.equals(owner));
+  const place = lb.findIndex((x) => same(x.owner, owner));
   const top = lb[0]?.owner;
   const clanList = clans.status === 'ready' ? clans.data : [];
-  const clan = r ? clanList.find((c) => c.key.equals(r.clan)) : undefined;
+  const clan = r ? clanList.find((c) => c.id === r.clan) : undefined;
   const earned: Record<string, boolean> = {
     top10: place >= 0 && place < 10,
     streak: (r?.bestStreak ?? 0) >= 9,
     500: games >= 500,
-    captain: !!clan && clan.captain.equals(owner),
+    captain: !!clan && same(clan.captain, owner),
     'first-ko': history.some((d) => d.won && d.koRival),
-    'giant-slayer': !!top && history.some((d) => d.won && d.rival.equals(top)),
+    'giant-slayer': !!top && history.some((d) => d.won && same(d.rival, top)),
   };
   const how: Record<string, string> = {
     top10: 'Reach the top 10 on the leaderboard', streak: 'Win 9 clashes in a row', 500: 'Play 500 clashes', captain: 'Captain a squad',
@@ -327,7 +326,7 @@ export function ProfileView({ owner, isMe, onBack }: { owner: PublicKey; isMe: b
           duels.status === 'loading' ? <SkeletonRows n={3} /> : duels.status === 'error' ? <ErrorLine msg={duels.error} /> : history.length === 0 ? (
             <Pending art={ART.duels} title="No clashes yet" body={isMe ? 'Open or join a clash. Every settled one lands here with what you won or lost.' : `${handle} has not settled a clash yet.`}
               action={isMe ? 'Start a clash' : undefined} onAction={() => router.push('/clash' as never)} />
-          ) : history.map((d) => <ClashRow key={d.key.toBase58()} d={d} rival={pmap.get(d.rival.toBase58())} />)
+          ) : history.map((d) => <ClashRow key={d.key} d={d} rival={pmap.get(d.rival.toLowerCase())} />)
         ) : (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 }}>
             {BADGES.map((b) => {
@@ -465,13 +464,13 @@ function ClashRow({ d, rival }: { d: DuelRow; rival?: Profile }) {
   const res = d.won === null ? 'Dead heat' : d.won ? (d.koRival ? 'Won by KO' : 'Won') : 'Lost';
   const col = d.won === null ? C.muted : d.won ? C.up : C.down;
   return (
-    <Pressable onPress={() => router.push(`/u/${d.rival.toBase58()}` as never)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: C.line, opacity: pressed ? 0.7 : 1 })}>
+    <Pressable onPress={() => router.push(`/u/${d.rival}` as never)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, borderBottomWidth: 1, borderBottomColor: C.line, opacity: pressed ? 0.7 : 1 })}>
       <View>
         <ProfileAvatar p={rival} size={44} />
         <View style={{ position: 'absolute', right: -3, bottom: -3, width: 18, height: 18, borderRadius: 9, backgroundColor: col, borderWidth: 2.5, borderColor: C.bg }} />
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Txt v="label" lines={1}>vs {rival ? `@${rival.name}` : short(d.rival.toBase58())}</Txt>
+        <Txt v="label" lines={1}>vs {rival ? `@${rival.name}` : short(d.rival)}</Txt>
         <Txt v="small" lines={1} style={{ marginTop: 2 }}><Txt v="small" color={col} style={{ ...FONT.semi }}>{res}</Txt> · {COIN_SYMBOLS[d.coin] ?? '?'} · {ago(d.endTs)} ago</Txt>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
@@ -483,10 +482,10 @@ function ClashRow({ d, rival }: { d: DuelRow; rival?: Profile }) {
 }
 
 type Pos = Awaited<ReturnType<typeof readPortfolio>>[number];
-function CallCard({ post, positions, prices, duels, owner }: { post: Post; positions: Pos[]; prices: Record<string, number>; duels: DuelRow[]; owner: PublicKey }) {
-  const pos = post.kind === 1 ? positions.find((x) => x.stock.mint === post.refkey.toBase58()) : undefined;
+function CallCard({ post, positions, prices, duels, owner }: { post: Post; positions: Pos[]; prices: Record<string, number>; duels: DuelRow[]; owner: Address }) {
+  const pos = post.kind === 1 ? positions.find((x) => same(x.stock.token, refAddress(post.refkey))) : undefined;
   const stock = post.kind === 1 ? (pos?.stock ?? undefined) : undefined;
-  const duel = post.kind === 2 ? duels.find((d) => d.key.equals(post.refkey)) : undefined;
+  const duel = post.kind === 2 ? duels.find((d) => d.key === BigInt(post.refkey).toString()) : undefined;
   const target = callTarget(post);
   const tag = post.replyTo !== null ? { t: 'Reply', c: C.muted } : target ? { t: 'Call', c: C.brandSoft } : post.kind === 2 ? { t: 'Clash', c: C.opp } : { t: 'Post', c: C.muted };
   return (
@@ -511,7 +510,7 @@ function CallCard({ post, positions, prices, duels, owner }: { post: Post; posit
           <Image source={ART.tileDuel} style={{ width: 40, height: 40 }} contentFit="contain" />
           <View style={{ flex: 1, minWidth: 0 }}>
             <Txt v="label" lines={1}>Clash on {COIN_SYMBOLS[duel.coin] ?? '?'}</Txt>
-            <Txt v="small" lines={1}>{duel.won === null ? 'Dead heat' : duel.won ? 'Won' : 'Lost'} · settled on Solana</Txt>
+            <Txt v="small" lines={1}>{duel.won === null ? 'Dead heat' : duel.won ? 'Won' : 'Lost'} · settled on Base</Txt>
           </View>
           <Txt v="label" color={duel.won === null ? C.muted : duel.won ? C.up : C.down}>{duel.won === null ? '±$0.00' : signed(duelPnl(duel))}</Txt>
         </Row>

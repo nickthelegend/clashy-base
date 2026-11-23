@@ -1,18 +1,17 @@
-// Squads, laid out like a Discord server list. The rail holds every squad you are in (one Member account each), with
+// Squads, laid out like a Discord server list. The rail holds every squad you are in (your ClashyClans memberships), with
 // an unread badge from chat activity, then Discover (✦) and Start a squad (+). The selected squad shows its server:
 // banner, members and who is in a clash right now, level and XP (from wars won, members and chest), quick tiles, and
 // channel groups: CHALLENGES (members' open duels, the Weekly Cup), PORTFOLIO (the chest and its votes), LOBBY
-// (members with live presence from duels on the rollup) and CHAT (#general, #trades on the MagicBlock rollup).
-// Every number is read from program accounts; nothing is invented.
+// (members with live presence from duels on Base) and CHAT (#general, #trades on ClashySocial).
+// Every number is read from Clashy's contracts on Base; nothing is invented.
 import { router, useFocusEffect, useLocalSearchParams, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, Share as RNShare, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { PublicKey } from '@solana/web3.js';
-import { COIN_SYMBOLS, P } from '@/chain/client';
+import { COIN_SYMBOLS, read, same, type Address } from '@/chain/client';
 import { useClansOnchain, useFeed } from '@/chain/reads';
-import { readClanServer, reader, usePoll, usePrices, useProfiles, isTestAccount } from '@/chain/social';
+import { readClanServer, usePoll, usePrices, useProfiles, isTestAccount } from '@/chain/social';
 import {
   CHANNELS, fmtPnl, loadSelected, metaOf, pnlColor, readChannelMetas, readMySquads, readSeen, readStockPnl, saveSelected, seenOf,
 } from '@/chain/squads';
@@ -54,9 +53,9 @@ export default function Squads() {
   const [leaveErr, setLeaveErr] = useState<string>();
   const [leaving, setLeaving] = useState(false);
 
-  const mine = usePoll(() => (me ? readMySquads(me) : Promise.resolve([])), 6000, [me?.toBase58(), chain.tick]);
+  const mine = usePoll(() => (me ? readMySquads(me) : Promise.resolve([])), 6000, [me, chain.tick]);
   const squads = mine.status === 'ready' ? mine.data : [];
-  const keysSig = squads.map((s) => s.key.toBase58()).join(',');
+  const keysSig = squads.map((s) => s.key).join(',');
 
   useFocusEffect(useCallback(() => {
     loadSelected().then((v) => { if (v) setSel(v); });
@@ -64,19 +63,19 @@ export default function Squads() {
   }, [])); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (params.clan) setSel(params.clan); }, [params.clan]);
 
-  const current = squads.find((s) => s.key.toBase58() === sel) ?? squads[0] ?? null;
+  const current = squads.find((s) => s.key === sel) ?? squads[0] ?? null;
   const clanKey = current?.key ?? null;
-  const pick = (k: PublicKey) => { setSel(k.toBase58()); saveSelected(k); };
+  const pick = (k: string) => { setSel(k); saveSelected(k); };
 
-  const server = usePoll(() => (clanKey ? readClanServer(clanKey) : Promise.resolve(null)), 5000, [clanKey?.toBase58(), chain.tick]);
+  const server = usePoll(() => (clanKey ? readClanServer(clanKey) : Promise.resolve(null)), 5000, [clanKey, chain.tick]);
   const metas = usePoll(() => readChannelMetas(squads.map((s) => s.key)), 4000, [keysSig]);
   const seen = usePoll(() => readSeen(squads.map((s) => s.key)), 2500, [keysSig]);
   const profiles = useProfiles();
   const prices = usePrices();
   const feed = useFeed();
   const prof = profiles.status === 'ready' ? profiles.data : new Map();
-  const s = server.status === 'ready' && server.data && clanKey && server.data.key.equals(clanKey) ? server.data : null;
-  const memberSig = s ? s.members.map((m) => m.toBase58()).join(',') : '';
+  const s = server.status === 'ready' && server.data && clanKey && server.data.key === clanKey ? server.data : null;
+  const memberSig = s ? s.members.map((m) => m.toLowerCase()).join(',') : '';
   const pricesReady = prices.status === 'ready';
   const px = useRef<Record<string, number>>({});
   if (prices.status === 'ready') px.current = prices.data;
@@ -87,25 +86,25 @@ export default function Squads() {
 
   const m = metas.status === 'ready' ? metas.data : null;
   const sn = seen.status === 'ready' ? seen.data : null;
-  const unreadOf = (k: PublicKey) => CHANNELS.reduce((a, c) => a + Math.max(0, (metaOf(m, k, c.id)?.count ?? 0) - seenOf(sn, k, c.id)), 0);
+  const unreadOf = (k: string) => CHANNELS.reduce((a, c) => a + Math.max(0, (metaOf(m, k, c.id)?.count ?? 0) - seenOf(sn, k, c.id)), 0);
 
-  const inSquad = useMemo(() => new Set(s?.members.map((x) => x.toBase58()) ?? []), [memberSig]); // eslint-disable-line react-hooks/exhaustive-deps
+  const inSquad = useMemo(() => new Set(s?.members.map((x) => x.toLowerCase()) ?? []), [memberSig]); // eslint-disable-line react-hooks/exhaustive-deps
   const f = feed.status === 'ready' ? feed.data : null;
-  const openDuels = f ? f.open.filter((d) => inSquad.has(d.creator.toBase58())) : [];
-  const liveDuels = f ? f.live.filter((d) => inSquad.has(d.creator.toBase58()) || inSquad.has(d.joiner.toBase58())) : [];
-  const busyIn = new Set(liveDuels.flatMap((d) => [d.creator.toBase58(), d.joiner.toBase58()]).filter((k) => inSquad.has(k)));
-  const nameOf = (k: PublicKey) => prof.get(k.toBase58())?.name ?? short(k.toBase58());
+  const openDuels = f ? f.open.filter((d) => inSquad.has(d.creator.toLowerCase())) : [];
+  const liveDuels = f ? f.live.filter((d) => inSquad.has(d.creator.toLowerCase()) || inSquad.has(d.joiner.toLowerCase())) : [];
+  const busyIn = new Set(liveDuels.flatMap((d) => [d.creator.toLowerCase(), d.joiner.toLowerCase()]).filter((k) => inSquad.has(k)));
+  const nameOf = (k: Address) => prof.get(k.toLowerCase())?.name ?? short(k);
 
-  const openChat = (id: number) => clanKey && router.push({ pathname: '/clan-chat', params: { clan: clanKey.toBase58(), ch: String(id) } } as unknown as Href);
-  const openChest = () => clanKey && router.push({ pathname: '/onchain-clan', params: { clan: clanKey.toBase58() } } as unknown as Href);
+  const openChat = (id: number) => clanKey && router.push({ pathname: '/clan-chat', params: { clan: clanKey, ch: String(id) } } as unknown as Href);
+  const openChest = () => clanKey && router.push({ pathname: '/onchain-clan', params: { clan: clanKey } } as unknown as Href);
   const invite = () => s && RNShare.share({ message: `Join my squad "${s.name}" on Clashy: open Squads, tap ✦ Discover and find ${s.name}.` }).catch(() => {});
   const leave = async () => {
-    if (!s || !me || !chain.progs) return;
+    if (!s || !me || !chain.sponsor) return;
     setLeaving(true); setLeaveErr(undefined);
     try {
-      const mem = await reader.account.member.fetch(P.member(s.key, me));
-      if (Number(mem.shares) > 0) throw new Error('Cash out your chest shares first: Chest → Cash out, then leave.');
-      await chain.onBase(`Leave ${s.name}`, () => chain.progs!.base.methods.leaveClan().accountsPartial({ wallet: me, clan: s.key, member: P.member(s.key, me), rentPayer: mem.rentPayer }).rpc());
+      const [, , shares] = (await read('clans', 'members', [s.id, me])) as [boolean, bigint, bigint, number];
+      if (shares > 0n) throw new Error('Cash out your chest shares first: Chest → Cash out, then leave.');
+      await chain.send(`Leave ${s.name}`, 'clans', 'leaveClan', [s.id]);
       setMenu(false); setSel(null); mine.reload();
     } catch (e) { setLeaveErr(errText(e)); } finally { setLeaving(false); }
   };
@@ -122,7 +121,7 @@ export default function Squads() {
             <TourTarget id="squads-rail" style={{ alignItems: 'center', alignSelf: 'stretch' }}>
             {loading ? [0, 1].map((i) => <Bone key={i} w={48} h={48} r={24} style={{ marginVertical: 3 }} />) : null}
             {squads.map((q) => (
-              <RailIcon key={q.key.toBase58()} crest={q.crest} label={q.name} selected={!!clanKey && q.key.equals(clanKey)} unread={unreadOf(q.key)} onPress={() => pick(q.key)} />
+              <RailIcon key={q.key} crest={q.crest} label={q.name} selected={!!clanKey && q.key === clanKey} unread={unreadOf(q.key)} onPress={() => pick(q.key)} />
             ))}
             {squads.length ? <View style={{ width: 30, height: 2, borderRadius: 1, backgroundColor: '#24242C', marginVertical: 8 }} /> : null}
             <RailButton glyph="✦" label="Find other squads" onPress={() => openSearch('squads')} />
@@ -191,21 +190,21 @@ export default function Squads() {
               </TourTarget>
 
               <Group title={`Lobby — ${s ? s.members.length : current.members}`} right={busyIn.size ? <Txt v="small" color={C.up} style={{ fontSize: 11, ...FONT.semi }}>{busyIn.size} clashing</Txt> : null} />
-              {!s ? <SkeletonRows n={2} /> : [...s.members].sort((a, b) => Number(busyIn.has(b.toBase58())) - Number(busyIn.has(a.toBase58())) || Number(s.captain.equals(b)) - Number(s.captain.equals(a))).map((mk) => {
-                const p = prof.get(mk.toBase58());
-                const duel = liveDuels.find((d) => d.creator.equals(mk) || d.joiner.equals(mk));
-                const open = openDuels.find((d) => d.creator.equals(mk));
-                const isMe = !!me && mk.equals(me);
+              {!s ? <SkeletonRows n={2} /> : [...s.members].sort((a, b) => Number(busyIn.has(b.toLowerCase())) - Number(busyIn.has(a.toLowerCase())) || Number(same(s.captain, b)) - Number(same(s.captain, a))).map((mk) => {
+                const p = prof.get(mk.toLowerCase());
+                const duel = liveDuels.find((d) => same(d.creator, mk) || same(d.joiner, mk));
+                const open = openDuels.find((d) => same(d.creator, mk));
+                const isMe = !!me && same(mk, me);
                 return (
-                  <Row key={mk.toBase58()} style={{ gap: 10, paddingVertical: 6, paddingHorizontal: 8, minHeight: 46 }}>
+                  <Row key={mk} style={{ gap: 10, paddingVertical: 6, paddingHorizontal: 8, minHeight: 46 }}>
                     <View style={{ opacity: duel || isMe ? 1 : 0.75 }}>
                       <ProfileAvatar p={p} size={34} />
                       <View style={{ position: 'absolute', right: -2, bottom: -2, width: 13, height: 13, borderRadius: 7, backgroundColor: duel ? C.up : open ? GOLD : '#3A3A44', borderWidth: 2.5, borderColor: C.bg }} />
                     </View>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Row style={{ gap: 6 }}>
-                        <Txt v="label" lines={1} color={s.captain.equals(mk) ? GOLD : C.ink} style={{ fontSize: 14, flexShrink: 1 }}>{p?.name ?? short(mk.toBase58())}</Txt>
-                        {s.captain.equals(mk) ? <Image source={ART.crown} style={{ width: 15, height: 15 }} contentFit="contain" /> : null}
+                        <Txt v="label" lines={1} color={same(s.captain, mk) ? GOLD : C.ink} style={{ fontSize: 14, flexShrink: 1 }}>{p?.name ?? short(mk)}</Txt>
+                        {same(s.captain, mk) ? <Image source={ART.crown} style={{ width: 15, height: 15 }} contentFit="contain" /> : null}
                         {isMe ? <Txt v="small" color={C.dim} style={{ fontSize: 11 }}>you</Txt> : null}
                       </Row>
                       {duel ? <Txt v="small" lines={1} style={{ fontSize: 12 }} color={C.up}>in a clash on {COIN_SYMBOLS[duel.coin] ?? 'a coin'} · {duel.stake.toFixed(0)} USDC</Txt>
@@ -239,7 +238,7 @@ export default function Squads() {
       <Sheet open={menu} onClose={() => { setMenu(false); setLeaveErr(undefined); }} title={current?.name}>
         <SheetTile art={<Image source={ART.invite} style={{ width: 48, height: 48 }} contentFit="contain" />} title="Invite friends" line="Share the squad's name; they join from Discover" onPress={() => { setMenu(false); setTimeout(invite, 260); }} />
         <SheetTile art={<Image source={ART.stash} style={{ width: 48, height: 48 }} contentFit="contain" />} title="Chest and wars" line="Deposit, vote on trades, declare a war" accent={C.up} onPress={() => { setMenu(false); setTimeout(openChest, 260); }} />
-        <SheetTile art={<Image source={ART.chat} style={{ width: 48, height: 48 }} contentFit="contain" />} title="Open #general" line="Live chat on the MagicBlock rollup" accent={C.opp} onPress={() => { setMenu(false); setTimeout(() => openChat(0), 260); }} />
+        <SheetTile art={<Image source={ART.chat} style={{ width: 48, height: 48 }} contentFit="contain" />} title="Open #general" line="Live chat on Base" accent={C.opp} onPress={() => { setMenu(false); setTimeout(() => openChat(0), 260); }} />
         {leaveErr ? <ErrorLine msg={leaveErr} /> : null}
         <Btn title={leaving ? 'Leaving…' : `Leave ${current?.name ?? 'squad'}`} kind="ghost" h={48} style={{ marginTop: 4 }} disabled={leaving} onPress={leave} />
       </Sheet>
@@ -253,7 +252,7 @@ function EmptySquads({ signedOut, onLogin, onCreate }: { signedOut: boolean; onL
   const clans = useClansOnchain();
   const profiles = useProfiles();
   const prof = profiles.status === 'ready' ? profiles.data : null;
-  const top = clans.status === 'ready' && prof ? clans.data.filter((c) => !isTestAccount(prof.get(c.captain.toBase58()))).slice(0, 3) : [];
+  const top = clans.status === 'ready' && prof ? clans.data.filter((c) => !isTestAccount(prof.get(c.captain.toLowerCase()))).slice(0, 3) : [];
   return (
     <View>
       <View style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: CARD }}>
@@ -273,7 +272,7 @@ function EmptySquads({ signedOut, onLogin, onCreate }: { signedOut: boolean; onL
         <>
           <Group title="POPULAR RIGHT NOW" />
           {top.map((c) => (
-            <Pressable key={c.key.toBase58()} onPress={() => router.push('/squads/discover' as Href)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 14, backgroundColor: pressed ? '#1A1A21' : 'transparent' })}>
+            <Pressable key={c.key} onPress={() => router.push('/squads/discover' as Href)} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 8, borderRadius: 14, backgroundColor: pressed ? '#1A1A21' : 'transparent' })}>
               <Image source={crestSrc(c.crest)} style={{ width: 42, height: 42 }} contentFit="contain" />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Txt v="label" lines={1}>{c.name}</Txt>

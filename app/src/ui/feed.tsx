@@ -5,12 +5,11 @@ import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Share as RNShare, TextInput, View } from 'react-native';
-import { ComputeBudgetProgram, PublicKey } from '@solana/web3.js';
-import { BN, COIN_SYMBOLS, NO_REPLY, P, USDC, readDuel, usdcAta, FEED_BOARD } from '@/chain/client';
+import { COIN_SYMBOLS, USDC, ZERO, readDuel, same, type Address, type Hex } from '@/chain/client';
 import { errText, type useChain } from '@/chain/useChain';
-import { ago, holdingKey, likedBy, reader, usePoll, type Holding, type Post, type Profile } from '@/chain/social';
-import { STOCKS, createStockAtaIx, minSharesFor, stockByMint, swapAccounts, type Stock } from '@/chain/stocks';
-import { CALL_PERP, CALL_TOKEN, callTarget, perpRefkey, tradeTag, type TradeTag } from '@/chain/calls';
+import { ago, holdingKey, likedBy, usePoll, type Holding, type Post, type Profile } from '@/chain/social';
+import { STOCKS, minSharesFor, stockByMint, type Stock } from '@/chain/stocks';
+import { CALL_PERP, CALL_TOKEN, addressRef, callTarget, perpRefkey, refValue, tradeTag, type TradeTag } from '@/chain/calls';
 import { resolveMarket, signedUsd, useCatalog, usePractice, usePrices, type Market } from '@/chain/practice';
 import type { CallShare } from './create';
 import { MarketCallCard, TradeStrip } from './market-call';
@@ -20,13 +19,19 @@ import { Heart, More, Reply, Share } from './icons';
 import { Lottie } from './lottie';
 import { C, F, FONT, fmtUsd } from './tokens';
 
-export const STOCK_ART: Record<string, number> = { NVDA: ART.stockNVDA, TSLA: ART.stockTSLA, AAPL: ART.stockAAPL, SPY: ART.stockSPY, GOOGL: ART.stockGOOGL };
+export const STOCK_ART: Record<string, number> = {
+  NVDA: ART.stockNVDA, TSLA: ART.stockTSLA, AAPL: ART.stockAAPL, SPY: ART.stockSPY, GOOGL: ART.stockGOOGL,
+  AMZN: ART.logoAMZN, META: ART.logoMETA, MSFT: ART.logoMSFT,
+};
 type Chain = ReturnType<typeof useChain>;
+/** ClashySocial's calls feed is board 1; a post that replies to nothing passes type(uint64).max. */
+export const FEED_BOARD = 1;
+export const NO_REPLY = 18446744073709551615n;
 
 export const ProfileAvatar = ({ p, size = 40 }: { p?: Profile; size?: number }) => (
   <Image source={AVATARS[(p?.avatar ?? 0) % AVATARS.length]} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#000' }} contentFit="cover" />
 );
-const nameOf = (p: Profile | undefined, key: PublicKey) => p?.name ?? `${key.toBase58().slice(0, 4)}…${key.toBase58().slice(-4)}`;
+const nameOf = (p: Profile | undefined, key: Address) => p?.name ?? `${key.slice(0, 6)}…${key.slice(-4)}`;
 
 /** The author's live position in the called stock: value at the live price and profit against what they paid. */
 export function PositionCard({ stock, holding, price }: { stock: Stock; holding?: Holding; price?: number }) {
@@ -60,21 +65,22 @@ export function PositionCard({ stock, holding, price }: { stock: Stock; holding?
 }
 
 
-/** A shared duel result: coin, both calls and the payout, read from the settled duel account. */
-function DuelCard({ duel, author }: { duel: PublicKey; author: PublicKey }) {
-  const d = usePoll(() => readDuel(reader, duel), 30000, [duel.toBase58()]);
+/** A shared duel result: coin, both calls and the payout, read from the settled duel on ClashyArena. */
+function DuelCard({ duel, author }: { duel: Hex; author: Address }) {
+  const id = BigInt(duel).toString();
+  const d = usePoll(() => readDuel(id), 30000, [id]);
   const v = d.status === 'ready' ? d.data : null;
   if (!v || v.status !== 5) return null;
-  const i = v.creator.equals(author) ? 0 : 1;
+  const i = same(v.creator, author) ? 0 : 1;
   const won = v.winner === i + 1;
   const pot = (v.stake * 2 - Math.floor((v.stake * 2 * 300) / 10_000)) / USDC;
   const sym = COIN_SYMBOLS[v.coin] ?? '?';
   return (
-    <Pressable onPress={() => router.push(`/match/${duel.toBase58()}` as Href)} style={({ pressed }) => ({ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? '#141419' : '#0D0D10', borderRadius: 14, padding: 12 })}>
+    <Pressable onPress={() => router.push(`/match/${id}` as Href)} style={({ pressed }) => ({ marginTop: 10, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? '#141419' : '#0D0D10', borderRadius: 14, padding: 12 })}>
       <Image source={ART.tileDuel} style={{ width: 44, height: 44 }} contentFit="contain" />
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt v="label" lines={1}>Clash on {sym}</Txt>
-        <Txt v="small" lines={1}>{v.entryPrice.toFixed(2)} → {v.exitPrice.toFixed(2)} · settled on Solana</Txt>
+        <Txt v="small" lines={1}>{v.entryPrice.toFixed(2)} → {v.exitPrice.toFixed(2)} · settled on Base</Txt>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
         <Txt v="small" style={{ fontSize: 11 }}>{won ? 'Won' : v.winner === 3 ? 'Draw' : 'Lost'}</Txt>
@@ -90,16 +96,16 @@ type ItemProps = {
 };
 
 export function PostItem({ post, profiles, holdings, prices, me, onReply, onLike, liking, threadBelow, reply }: ItemProps) {
-  const author = profiles.get(post.author.toBase58());
+  const author = profiles.get(post.author.toLowerCase());
   const target = callTarget(post);
   const stock = target?.kind === 'stock' ? stockByMint(target.mint) : undefined;
-  const liked = me ? likedBy(post, me.number) : false;
+  const liked = me ? likedBy(post, me.owner) : false;
   const [pop, setPop] = useState(false);
   const share = () => RNShare.share({ message: `${nameOf(author, post.author)} on Clashy: "${post.text}"${stock ? ` · ${stock.symbol}` : ''}` }).catch(() => {});
   return (
     <View style={{ flexDirection: 'row', gap: 12, paddingTop: reply ? 6 : 14, paddingBottom: threadBelow ? 0 : 12 }}>
       <View style={{ alignItems: 'center' }}>
-        <Pressable onPress={() => router.push(`/u/${post.author.toBase58()}` as Href)}><ProfileAvatar p={author} size={reply ? 34 : 42} /></Pressable>
+        <Pressable onPress={() => router.push(`/u/${post.author}` as Href)}><ProfileAvatar p={author} size={reply ? 34 : 42} /></Pressable>
         {threadBelow ? <View style={{ width: 2, flex: 1, backgroundColor: C.s2, marginTop: 6, borderRadius: 1 }} /> : null}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
@@ -111,7 +117,7 @@ export function PostItem({ post, profiles, holdings, prices, me, onReply, onLike
           <More size={16} color={C.dim} />
         </Row>
         <Pressable onPress={() => router.push(`/post/${post.seq}` as Href)}><Txt v="body" style={{ marginTop: 3, fontSize: 15, lineHeight: 21 }}>{post.text}</Txt></Pressable>
-        {stock ? <PositionCard stock={stock} holding={holdings.get(holdingKey(post.author, post.refkey))} price={prices[stock.symbol]} /> : null}
+        {stock ? <PositionCard stock={stock} holding={holdings.get(holdingKey(post.author, stock.token))} price={prices[stock.symbol]} /> : null}
         {target?.kind === 'market' ? <MarketCallCard id={target.id} trade={post.trade} seq={post.seq} /> : null}
         {post.kind === 2 ? <DuelCard duel={post.refkey} author={post.author} /> : null}
         <Row style={{ marginTop: 10, gap: 22 }}>
@@ -195,10 +201,10 @@ export function Composer({ chain, me, replyTo, start, onCancelReply, onPosted, s
   const [err, setErr] = useState<string>();
   const [step, setStep] = useState<string | null>(null);
   const stock = sym ? STOCKS.find((s) => s.symbol === sym)! : null;
-  const held = useMemo(() => (stock && chain.me ? myHoldings.get(holdingKey(chain.me, new PublicKey(stock.mint))) : undefined), [stock, chain.me, myHoldings]);
+  const held = useMemo(() => (stock && chain.me ? myHoldings.get(holdingKey(chain.me, stock.token)) : undefined), [stock, chain.me, myHoldings]);
   const post = async () => {
-    const { me: owner, progs, sponsor, onBase, onEr } = chain;
-    if (!owner || !progs || !sponsor) return;
+    const { me: owner, sponsor, send } = chain;
+    if (!owner || !sponsor) return;
     setErr(undefined);
     try {
       const words = text.trim();
@@ -209,21 +215,18 @@ export function Composer({ chain, me, replyTo, start, onCancelReply, onPosted, s
         setStep(`Buying ${back} USDC of ${stock.symbol}…`);
         const raw = back * USDC;
         const need = Math.max(0, raw - Math.round((stashBalance ?? 0) * USDC));
-        const pre = [ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }), createStockAtaIx(sponsor, owner, stock)];
-        if (need > 0) pre.push(await progs.base.methods.stashSave(new BN(need), 0).accountsPartial({ owner, ownerUsdc: usdcAta(owner) }).instruction());
+        // short in the Stash: move the rest in from the wallet first (ClashyStash.save, with a USDC permit for exactly that)
+        if (need > 0) await send(`Save ${(need / USDC).toFixed(2)} USDC to the Stash`, 'stash', 'save', [BigInt(need), 0], { usdc: BigInt(need) });
         const min = await minSharesFor(stock, raw);
-        const sw = await swapAccounts(owner, stock, true);
-        await onBase(`Buy ${back} USDC of ${stock.symbol} from the Stash`, () => progs.base.methods.stashInvest(new BN(raw), new BN(min))
-          .accountsPartial({ owner, payer: sponsor, holding: P.holding(owner, new PublicKey(stock.mint)), sw })
-          .preInstructions(pre).rpc());
+        await send(`Buy ${back} USDC of ${stock.symbol} from the Stash`, 'stash', 'invest', [stock.token, BigInt(raw), BigInt(min)]);
       }
       setStep(replyTo ? 'Replying…' : 'Posting…');
       // a Stash stock (kind 1), any token by mint (3), a perp by its market id (4), or a plain post
-      const [kind, refkey, label] = stock ? [1, new PublicKey(stock.mint), stock.symbol]
+      const [kind, refkey, label]: [number, Hex, string] = stock ? [1, addressRef(stock.token), stock.symbol]
         : mkt?.kind === 'perp' ? [CALL_PERP, perpRefkey(mkt.id), mkt.symbol]
-          : mkt ? [CALL_TOKEN, new PublicKey(mkt.mint), mkt.symbol] : [0, PublicKey.default, ''];
-      await onEr(replyTo ? 'Reply' : label ? `Call ${label}` : 'Post', progs.er.methods.post(body, replyTo ? 0 : kind, replyTo ? PublicKey.default : refkey, replyTo ? new BN(replyTo.seq) : NO_REPLY)
-        .accountsPartial({ author: owner, board: P.board(FEED_BOARD) }));
+          : mkt ? [CALL_TOKEN, addressRef(mkt.mint), mkt.symbol] : [0, addressRef(ZERO), ''];
+      await send(replyTo ? 'Reply' : label ? `Call ${label}` : 'Post', 'social', 'post',
+        [FEED_BOARD, body, replyTo ? 0 : kind, replyTo ? 0n : refValue(refkey), replyTo ? BigInt(replyTo.seq) : NO_REPLY]);
       setText(''); setSym(null); setMkt(null); setBack(0); setPicked(false); setTrade(null); onCancelReply(); onPosted();
     } catch (e) { setErr(errText(e)); } finally { setStep(null); }
   };
@@ -288,7 +291,7 @@ export function Composer({ chain, me, replyTo, start, onCancelReply, onPosted, s
                   <MarketLogo m={m} size={30} />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Txt v="label" lines={1} style={{ fontSize: 14 }}>{m.kind === 'perp' ? m.symbol : m.name}</Txt>
-                    <Txt v="small" lines={1} style={{ fontSize: 12 }}>{m.kind === 'perp' ? `${m.name} · ${m.venue === 'jupiter' ? 'Jupiter' : m.venue === 'phoenix' ? 'Phoenix' : 'Pacifica'} perp` : m.kind === 'meme' ? `${m.symbol} · pump.fun` : m.symbol}</Txt>
+                    <Txt v="small" lines={1} style={{ fontSize: 12 }}>{m.kind === 'perp' ? `${m.name} · Veranta perp` : m.kind === 'meme' ? `${m.symbol} · Base token` : m.symbol}</Txt>
                   </View>
                 </Pressable>
               ))}
@@ -332,7 +335,7 @@ export function Composer({ chain, me, replyTo, start, onCancelReply, onPosted, s
               </Pressable>
             ))}
           </Row>
-          {back > 0 ? <Txt v="small" style={{ marginTop: 6 }}>Stash has {stashBalance === null ? '…' : `${stashBalance.toFixed(2)} USDC`}{stashBalance !== null && stashBalance < back ? `; ${(back - stashBalance).toFixed(2)} moves in from your wallet first` : ''}. Real {stock.symbol} xStock through Orca, into your own wallet.</Txt> : null}
+          {back > 0 ? <Txt v="small" style={{ marginTop: 6 }}>Stash has {stashBalance === null ? '…' : `${stashBalance.toFixed(2)} USDC`}{stashBalance !== null && stashBalance < back ? `; ${(back - stashBalance).toFixed(2)} moves in from your wallet first` : ''}. Real {stock.symbol} stock token through Uniswap on Base, into your Stash.</Txt> : null}
         </View>
       ) : null}
       {err ? <ErrorLine msg={err} /> : null}

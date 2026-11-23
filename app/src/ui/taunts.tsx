@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from 'react-native-reanimated';
-import type { PublicKey } from '@solana/web3.js';
+import type { Address } from '@/chain/client';
 import { social, useSocial, type Dm } from '@/chain/social-api';
 import { useChain } from '@/chain/useChain';
 import { PACKS, rememberSticker, stickerBody, stickerById, stickerOf, useStickerMemory, type Sticker } from '@/stickers';
@@ -17,10 +17,11 @@ import { C, FONT } from './tokens';
 
 const QUICK = ['clashy/06', 'clashy/07', 'clashy/05', 'clashy/11', 'perps/03', 'clashy/10'];
 
-export function Taunts({ rival, since, rivalName }: { rival: PublicKey | null; since: number; rivalName: string }) {
+export function Taunts({ rival, since, rivalName }: { rival: Address | null; since: number; rivalName: string }) {
   const chain = useChain();
-  const me = chain.me?.toBase58();
-  const id = rival?.toBase58();
+  // the social server keys wallets lower-case
+  const me = chain.me?.toLowerCase();
+  const id = rival?.toLowerCase();
   const thread = useSocial<{ messages: Dm[] }>(me && id ? `/v1/dm/${id}` : null, 2000);
   const mem = useStickerMemory();
   const [float, setFloat] = useState<{ k: number; s: Sticker; mine: boolean; x: number }[]>([]);

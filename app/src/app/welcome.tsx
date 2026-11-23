@@ -20,9 +20,9 @@ export const ONBOARDED_KEY = 'clashy:onboarded';
 // fit: the three onboarding clips are 9:16 and fill the card; the square and wide clips sit whole on its black, never cropped.
 const SLIDES: { loop: ClayName; fill?: boolean; title: string; body: string }[] = [
   { loop: 'hero', title: 'Trade against people, not the house.', body: 'Clash a rival 1v1 on the same coin: long or short, with leverage. When the bell rings, the better trade takes the pot.' },
-  { loop: 'ko', title: 'Real perps. Real order books.', body: 'Trade Jupiter, Phoenix and Pacifica perps on their live prices and books. Get liquidated and you are knocked out.' },
+  { loop: 'ko', title: 'Real perps. Real order books.', body: "Trade Veranta perps on their live prices and Coinbase's real order books. Get liquidated and you are knocked out." },
   { loop: 'war', title: 'Squad up and go to war.', body: 'Pool a USDC chest with your crew, vote on trades together, and take on rival squads in wars and Royale.' },
-  { loop: 'onInvest', fill: true, title: 'Stack real stocks on the side.', body: 'Save USDC in your Stash and buy tokenized NVIDIA, Apple or the S&P 500 from $5. The shares are yours.' },
+  { loop: 'onInvest', fill: true, title: 'Stack real stocks on the side.', body: 'Save USDC in your Stash and buy tokenized NVIDIA, Apple or Amazon from $5. The shares are yours.' },
 ];
 
 function NameStep({ onDone }: { onDone: () => void }) {
@@ -30,13 +30,13 @@ function NameStep({ onDone }: { onDone: () => void }) {
   const { wallet, me, hasProfile, busy, err, sponsor } = chain;
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState(0);
-  useEffect(() => { if (me && hasProfile) onDone(); }, [me?.toBase58(), hasProfile]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (me && hasProfile) onDone(); }, [me, hasProfile]); // eslint-disable-line react-hooks/exhaustive-deps
   if (wallet.status === 'out') {
     return (
       <View style={{ alignItems: 'center', paddingHorizontal: S.gutter }}>
         <ClayLoop name="stash" size={200} style={{ borderRadius: 32 }} />
         <Txt v="title" style={{ marginTop: 20, fontSize: 30, textAlign: 'center' }}>Sign in</Txt>
-        <Txt v="body" color="#B9B9C2" style={{ marginTop: 8, textAlign: 'center', maxWidth: 320 }}>Email or Google. You get a wallet that holds USDC only: no seed phrase, no SOL. Every fee is on Clashy.</Txt>
+        <Txt v="body" color="#B9B9C2" style={{ marginTop: 8, textAlign: 'center', maxWidth: 320 }}>Email or Google. You get a wallet that holds USDC only: no seed phrase, no ETH. Every fee is on Clashy.</Txt>
         <Btn title="Sign in" kind="white" style={{ marginTop: 22, alignSelf: 'stretch' }} onPress={() => wallet.login?.()} />
         <Txt v="small" style={{ marginTop: 12, textAlign: 'center', fontSize: 12, lineHeight: 17, maxWidth: 320 }}>
           By continuing you confirm you're 18 or older and agree to the{' '}
@@ -71,7 +71,7 @@ function NameStep({ onDone }: { onDone: () => void }) {
       {err ? <ErrorLine msg={err} /> : null}
       <Btn title={busy === 'join' ? 'Setting you up…' : !sponsor ? 'Connecting…' : name.length < 3 ? 'At least 3 characters' : `Join as @${name}`} kind="white" style={{ marginTop: 20 }}
         disabled={!!busy || name.length < 3 || !sponsor || !me} onPress={chain.join(name, avatar)} />
-      <Txt v="small" style={{ marginTop: 10, textAlign: 'center' }}>Creates your player, your name and your Stash on Solana. Clashy pays the fees.</Txt>
+      <Txt v="small" style={{ marginTop: 10, textAlign: 'center' }}>Creates your player, your name and your Stash on Base. Clashy pays the fees.</Txt>
     </ScrollView>
   );
 }

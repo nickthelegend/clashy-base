@@ -1,5 +1,5 @@
 // Play: every game, real USDC first, then Practice on paper money. Clash is the hero; Royale, the squad war and the Weekly Cup
-// sit under it, then what is happening on chain right now (open challenges, clashes live on the rollup, results).
+// sit under it, then what is happening on chain right now (open challenges, clashes live on Base, results).
 import type React from 'react';
 import { router, type Href } from 'expo-router';
 import { Image } from 'expo-image';
@@ -44,12 +44,12 @@ function Head({ title, right, onRight }: { title: string; right?: string; onRigh
 
 /** A versus row for a clash: both faces, the coin, the stake and how it ended (or that it is live). */
 function VersusRow({ d, names, live }: { d: FeedDuel; names: Map<string, Profile>; live?: boolean }) {
-  const a = names.get(d.creator.toBase58()), b = names.get(d.joiner.toBase58());
-  const sym = COIN_SYMBOLS[d.coin] ?? 'SOL';
+  const a = names.get(d.creator.toLowerCase()), b = names.get(d.joiner.toLowerCase());
+  const sym = COIN_SYMBOLS[d.coin] ?? 'ETH';
   const won = d.winner === 1 ? a : d.winner === 2 ? b : null;
   const pot = d.stake * 2 * 0.97;
   return (
-    <Pressable onPress={() => router.push(`/match/${d.key.toBase58()}` as Href)}
+    <Pressable onPress={() => router.push(`/match/${d.key}` as Href)}
       style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#111116', borderRadius: 20, padding: 12, marginBottom: 8, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
       <View style={{ width: 74, height: 46 }}>
         <View style={{ position: 'absolute', left: 0, top: 0, borderRadius: 24, borderWidth: 2, borderColor: d.winner === 1 ? C.up : '#111116' }}><ProfileAvatar p={a} size={42} /></View>
@@ -79,11 +79,11 @@ export default function Play() {
   const board = useLeaderboardOnchain();
   const names = profiles.status === 'ready' ? profiles.data : new Map<string, Profile>();
   const waiting = counts.status === 'ready' ? counts.data.openDuels : null;
-  const real = (d: FeedDuel) => !isTestAccount(names.get(d.creator.toBase58())) && !isTestAccount(names.get(d.joiner.toBase58()));
+  const real = (d: FeedDuel) => !isTestAccount(names.get(d.creator.toLowerCase())) && !isTestAccount(names.get(d.joiner.toLowerCase()));
   const live = feed.status === 'ready' ? feed.data.live.filter(real) : [];
   const settled = feed.status === 'ready' ? feed.data.settled.filter((d) => real(d) && d.ts > 0).slice(0, 6) : [];
   const ts = useTourScroll<React.ComponentRef<typeof ScrollView>>();
-  const top = board.status === 'ready' ? board.data.filter((p) => names.has(p.owner.toBase58()) && !isTestAccount(names.get(p.owner.toBase58()))).slice(0, 3) : [];
+  const top = board.status === 'ready' ? board.data.filter((p) => names.has(p.owner.toLowerCase()) && !isTestAccount(names.get(p.owner.toLowerCase()))).slice(0, 3) : [];
 
   return (
     <ScrollView ref={ts.ref} onScroll={ts.onScroll} scrollEventThrottle={16} style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: insets.top + 10, paddingHorizontal: S.gutter, paddingBottom: 120, maxWidth: 560, width: '100%', alignSelf: 'center' }}>
@@ -157,7 +157,7 @@ export default function Play() {
       </Row>
       <Row style={{ gap: 10, marginTop: 10, alignItems: 'stretch' }}>
         <TourTarget id="arena-perps" style={{ flex: 1 }}>
-        <GameTile title="Perps clash" sub="Long or short · up to 50×" line="60 s · liquidated means out" art={<Row><Image source={ART.logoSOL} style={{ width: 52, height: 52 }} /><Image source={ART.logoBTC} style={{ width: 52, height: 52, marginLeft: -16 }} /><Image source={ART.logoETH} style={{ width: 52, height: 52, marginLeft: -16 }} /></Row>} tint="#B79BFF" onPress={go('/clash?mode=perps')} />
+        <GameTile title="Perps clash" sub="Long or short · up to 50×" line="60 s · liquidated means out" art={<Row><Image source={ART.logoETH} style={{ width: 52, height: 52 }} /><Image source={ART.logoBTC} style={{ width: 52, height: 52, marginLeft: -16 }} /><Image source={ART.logoETH} style={{ width: 52, height: 52, marginLeft: -16 }} /></Row>} tint="#B79BFF" onPress={go('/clash?mode=perps')} />
         </TourTarget>
         <TourTarget id="arena-practice" style={{ flex: 1 }}>
         <GameTile title="Practice clash" sub="vs Clashy Bot · free" line="Practice money, live prices" art={<BotPic size={56} />} tint={C.brandSoft} onPress={go('/practice/clash')} />
@@ -181,7 +181,7 @@ export default function Play() {
       <Head title="Live now" />
       <TourTarget id="arena-live">
       {feed.status === 'loading' ? <SkeletonRows n={2} /> : feed.status === 'error' ? <ErrorLine msg={feed.error} /> : live.length ? (
-        live.slice(0, 4).map((d) => <VersusRow key={d.key.toBase58()} d={d} names={names} live />)
+        live.slice(0, 4).map((d) => <VersusRow key={d.key} d={d} names={names} live />)
       ) : (
         <Pressable onPress={go('/clash')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 20, padding: 14, backgroundColor: '#0E0E12' }}>
           <Image source={ART.radar} style={{ width: 44, height: 44 }} contentFit="contain" />
@@ -195,9 +195,9 @@ export default function Play() {
         <TourTarget id="arena-top">
         <Row style={{ gap: 8 }}>
           {top.map((p, i) => {
-            const prof = names.get(p.owner.toBase58());
+            const prof = names.get(p.owner.toLowerCase());
             return (
-              <Pressable key={p.owner.toBase58()} onPress={() => router.push(`/u/${p.owner.toBase58()}` as Href)} style={({ pressed }) => ({ flex: 1, alignItems: 'center', borderRadius: 22, paddingVertical: 14, backgroundColor: i === 0 ? '#1B1708' : C.s1, borderWidth: 1, borderColor: i === 0 ? '#4A3B10' : 'transparent', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+              <Pressable key={p.owner} onPress={() => router.push(`/u/${p.owner}` as Href)} style={({ pressed }) => ({ flex: 1, alignItems: 'center', borderRadius: 22, paddingVertical: 14, backgroundColor: i === 0 ? '#1B1708' : C.s1, borderWidth: 1, borderColor: i === 0 ? '#4A3B10' : 'transparent', transform: [{ scale: pressed ? 0.96 : 1 }] })}>
                 <Text style={{ ...FONT.semi, fontSize: 15, color: i === 0 ? '#FFD66B' : C.muted }}>#{i + 1}</Text>
                 <View style={{ marginTop: 6 }}><ProfileAvatar p={prof} size={52} /></View>
                 <Txt v="label" lines={1} style={{ marginTop: 8, maxWidth: '90%' }}>{prof?.name}</Txt>
@@ -210,11 +210,11 @@ export default function Play() {
       ) : <Txt v="small">Win a clash to get on the board.</Txt>}
 
       <Head title="Recent results" />
-      {feed.status === 'ready' && settled.length ? settled.map((d) => <VersusRow key={d.key.toBase58()} d={d} names={names} />) : feed.status === 'ready' ? <Txt v="small">No settled clashes yet.</Txt> : null}
+      {feed.status === 'ready' && settled.length ? settled.map((d) => <VersusRow key={d.key} d={d} names={names} />) : feed.status === 'ready' ? <Txt v="small">No settled clashes yet.</Txt> : null}
 
       <Row style={{ gap: 8, justifyContent: 'center', marginTop: 18 }}>
         <Badge text="Real USDC" color={C.up} />
-        <Txt v="small">Every fee paid by Clashy · settled on Solana</Txt>
+        <Txt v="small">Every fee paid by Clashy · settled on Base</Txt>
       </Row>
       </TourScroll>
     </ScrollView>

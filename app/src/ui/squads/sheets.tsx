@@ -1,12 +1,11 @@
 // Squad drawers: start a squad (name + crest, createClan) and a squad's card from Discover (banner, level, members,
-// chest, P&L, Join). Both write through the sponsor relay with the player's own wallet signing; errors are shown as
-// the program reports them.
+// chest, P&L, Join). Both write through Clashy's relay with the player's own wallet signing (ClashyClans on Base);
+// errors are shown as the contract reports them.
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
-import { PublicKey } from '@solana/web3.js';
-import { P, USDC_MINT, base } from '@/chain/client';
+import { eventFrom, read } from '@/chain/client';
 import { saveSelected, fmtPnl, pnlColor, type SquadRank } from '@/chain/squads';
 import type { Profile } from '@/chain/social';
 import { errText, short, type useChain } from '@/chain/useChain';
@@ -29,15 +28,16 @@ function useAction() {
   return { busy, err, setErr, run };
 }
 
-/** join_clan and create_clan need the player account; make it first if this wallet has none (sponsored). */
-async function ensurePlayer(chain: Chain) {
-  const { me, progs, sponsor, onBase } = chain;
-  if (!me || !progs || !sponsor) throw new Error("Clashy's payment relay is offline, so nothing can be sent right now. Try again in a minute.");
-  if (!(await base.getAccountInfo(P.player(me)))) await onBase('Create player account', () => progs.base.methods.initPlayer().accountsPartial({ owner: me, payer: sponsor }).rpc());
-  return { me, progs, sponsor };
+/** Every squad write goes through Clashy's relay: say so when it is offline. (On Base there is no player account to make first.) */
+function ready(chain: Chain) {
+  const { me, sponsor } = chain;
+  if (!me || !sponsor) throw new Error("Clashy's payment relay is offline, so nothing can be sent right now. Try again in a minute.");
+  return { me };
 }
+/** A squad name as ClashyClans keys it: bytes24, zero-padded UTF-8. */
+const name24 = (n: string) => `0x${[...new TextEncoder().encode(n)].map((b) => b.toString(16).padStart(2, '0')).join('').padEnd(48, '0')}` as const;
 
-export function CreateSquadSheet({ open, onClose, chain, onCreated }: { open: boolean; onClose: () => void; chain: Chain; onCreated: (clan: PublicKey) => void }) {
+export function CreateSquadSheet({ open, onClose, chain, onCreated }: { open: boolean; onClose: () => void; chain: Chain; onCreated: (clan: string) => void }) {
   const { width } = useWindowDimensions();
   const [name, setName] = useState('');
   const [crest, setCrest] = useState(0);
@@ -50,11 +50,10 @@ export function CreateSquadSheet({ open, onClose, chain, onCreated }: { open: bo
     const n = name.trim();
     if (!n) throw new Error('Give your squad a name');
     if (bytes > 24) throw new Error('Squad names are at most 24 bytes');
-    const clan = P.clan(n);
-    if (await base.getAccountInfo(clan)) throw new Error(`“${n}” is taken on chain`);
-    const { me, progs, sponsor } = await ensurePlayer(chain);
-    await chain.onBase(`Create squad ${n}`, () => progs.base.methods.createClan(n, crest)
-      .accountsPartial({ founder: me, payer: sponsor, clan, chest: P.chest(clan), member: P.member(clan, me), usdcMint: USDC_MINT }).rpc());
+    if (Number(await read('clans', 'clanByName', [name24(n)])) !== 0) throw new Error(`“${n}” is taken on chain`);
+    ready(chain);
+    const hash = await chain.send(`Create squad ${n}`, 'clans', 'createClan', [n, crest]);
+    const clan = String((await eventFrom(hash, 'clans', 'ClanCreated')).clan);
     await saveSelected(clan);
     setName('');
     onCreated(clan);
@@ -85,7 +84,7 @@ export function CreateSquadSheet({ open, onClose, chain, onCreated }: { open: bo
       </View>
       {a.err ? <ErrorLine msg={a.err} /> : null}
       <Btn title={a.busy ? 'Creating on chain…' : 'Create squad'} h={54} style={{ marginTop: 16 }} disabled={a.busy || !name.trim() || bytes > 24} onPress={create} />
-      <Txt v="small" style={{ textAlign: 'center', marginTop: 8, fontSize: 11.5 }}>Free: Clashy's relay pays the fee and rent.</Txt>
+      <Txt v="small" style={{ textAlign: 'center', marginTop: 8, fontSize: 11.5 }}>Free: Clashy's relay pays the fee.</Txt>
     </Sheet>
   );
 }
@@ -98,21 +97,21 @@ const Stat = ({ k, v, color = C.ink }: { k: string; v: string; color?: string })
 );
 
 export function SquadSheet({ squad, rank, mine, profiles, chain, onClose, onOpen }: {
-  squad: SquadRank | null; rank: number; mine: boolean; profiles: Map<string, Profile>; chain: Chain; onClose: () => void; onOpen: (clan: PublicKey) => void;
+  squad: SquadRank | null; rank: number; mine: boolean; profiles: Map<string, Profile>; chain: Chain; onClose: () => void; onOpen: (clan: string) => void;
 }) {
   const a = useAction();
-  useEffect(() => { a.setErr(undefined); }, [squad?.key.toBase58()]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { a.setErr(undefined); }, [squad?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   const s = squad;
   const join = () => a.run(async () => {
     if (!s) return;
     if (!chain.me) { chain.wallet.login?.(); return; }
-    const { me, progs, sponsor } = await ensurePlayer(chain);
-    await chain.onBase(`Join ${s.name}`, () => progs.base.methods.joinClan().accountsPartial({ wallet: me, payer: sponsor, clan: s.key, member: P.member(s.key, me) }).rpc());
+    ready(chain);
+    await chain.send(`Join ${s.name}`, 'clans', 'joinClan', [s.id]);
     await saveSelected(s.key);
     onOpen(s.key);
   });
-  const capt = s ? profiles.get(s.captain.toBase58()) : undefined;
-  const names = s ? s.wallets.map((w) => profiles.get(w.toBase58())?.name ?? short(w.toBase58())) : [];
+  const capt = s ? profiles.get(s.captain.toLowerCase()) : undefined;
+  const names = s ? s.wallets.map((w) => profiles.get(w.toLowerCase())?.name ?? short(w)) : [];
   return (
     <Sheet open={!!s} onClose={onClose}>
       {s ? (
@@ -126,7 +125,7 @@ export function SquadSheet({ squad, rank, mine, profiles, chain, onClose, onOpen
             ) : null}
             <View style={{ paddingHorizontal: 14, paddingTop: 34, paddingBottom: 14 }}>
               <Txt v="title" lines={1} style={{ ...FONT.display, fontSize: 26, letterSpacing: -0.4 }}>{s.name}</Txt>
-              <Txt v="small" lines={1} style={{ marginTop: 2 }}>{s.members} member{s.members === 1 ? '' : 's'} · captain {capt?.name ? `@${capt.name}` : short(s.captain.toBase58())}{s.atWar ? ' · at war' : ''}</Txt>
+              <Txt v="small" lines={1} style={{ marginTop: 2 }}>{s.members} member{s.members === 1 ? '' : 's'} · captain {capt?.name ? `@${capt.name}` : short(s.captain)}{s.atWar ? ' · at war' : ''}</Txt>
               <View style={{ marginTop: 12 }}><LevelBar level={s.level} xp={s.xp} floor={s.levelFloor} next={s.levelNext} /></View>
             </View>
           </View>
@@ -139,7 +138,7 @@ export function SquadSheet({ squad, rank, mine, profiles, chain, onClose, onOpen
             P&L = chest trades {fmtPnl(s.scorePnl)} + members' stocks {fmtPnl(s.stocksPnl)}{s.priced ? '' : ' (some prices still loading)'}, read from chain.
           </Txt>
           <Row style={{ gap: 12, marginTop: 14, backgroundColor: '#1C1C23', borderRadius: 16, padding: 12 }}>
-            <MemberStack profiles={s.wallets.map((w) => profiles.get(w.toBase58()))} total={s.wallets.length} size={30} />
+            <MemberStack profiles={s.wallets.map((w) => profiles.get(w.toLowerCase()))} total={s.wallets.length} size={30} />
             <Txt v="small" lines={2} style={{ flex: 1, fontSize: 12.5 }} color="#C9C9D1">{names.slice(0, 3).join(', ')}{names.length > 3 ? ` and ${names.length - 3} more` : ''}</Txt>
           </Row>
           {a.err ? <ErrorLine msg={a.err} /> : null}

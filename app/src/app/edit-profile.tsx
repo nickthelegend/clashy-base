@@ -1,4 +1,4 @@
-// Edit profile: your clay avatar (saved on Solana with set_avatar; the sponsor relay pays the fee), your bio and link,
+// Edit profile: your clay avatar (saved on Base with ClashyProfiles.setAvatar; Clashy's relay pays the fee), your bio and link,
 // and a private account switch (people then ask to follow you). Your name is set once on chain and stays yours.
 // Bio, link and privacy live on Clashy's social server.
 import { router, type Href } from 'expo-router';
@@ -23,9 +23,9 @@ export default function EditProfile() {
   const col = useDeskColumn(640);
   const chain = useChain();
   const me = chain.me;
-  const prof = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 30_000, [me?.toBase58()]);
+  const prof = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 30_000, [me]);
   const p = prof.status === 'ready' ? prof.data : null;
-  const soc = useSocialProfile(me?.toBase58() ?? null, 0);
+  const soc = useSocialProfile(me ?? null, 0);
   const [avatar, setAvatar] = useState<number | null>(null);
   const [bio, setBio] = useState('');
   const [link, setLink] = useState('');
@@ -46,9 +46,9 @@ export default function EditProfile() {
     setErr(undefined); setSaved(false);
     try {
       if (avatarChanged) {
-        if (!chain.progs) throw new Error('The relay is offline; try again in a minute');
-        setSaving('Saving your avatar on Solana…');
-        await chain.onBase('Change avatar', () => chain.progs!.base.methods.setAvatar(avatar!).accountsPartial({ owner: me }).rpc());
+        if (!chain.sponsor) throw new Error('The relay is offline; try again in a minute');
+        setSaving('Saving your avatar on Base…');
+        await chain.send('Change avatar', 'profiles', 'setAvatar', [avatar!]);
         prof.reload();
       }
       if (socialChanged) {
@@ -66,7 +66,7 @@ export default function EditProfile() {
   // waits for the avatar (chain) and the bio, link and privacy (social server), or that server's error
   useScreenTour('editprofile', !!me && avatar !== null && (loaded || !!soc.error));
 
-  if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 60, paddingHorizontal: S.gutter }}><Pending art={ART.emptyProfile} title="Sign in to edit your profile" body="Your profile is your avatar, name and track record on Solana." action="Sign in" onAction={() => chain.wallet.login?.()} /></View>;
+  if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 60, paddingHorizontal: S.gutter }}><Pending art={ART.emptyProfile} title="Sign in to edit your profile" body="Your profile is your avatar, name and track record on Base." action="Sign in" onAction={() => chain.wallet.login?.()} /></View>;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -85,7 +85,7 @@ export default function EditProfile() {
             </Animated.View>
           )}
           <Txt v="title" style={{ marginTop: 10, fontSize: 24 }}>{p ? `@${p.name}` : ' '}</Txt>
-          <Txt v="small" style={{ marginTop: 2, textAlign: 'center' }}>Your name is set on Solana and stays yours.</Txt>
+          <Txt v="small" style={{ marginTop: 2, textAlign: 'center' }}>Your name is set on Base and stays yours.</Txt>
         </View>
 
         <Txt v="label" style={{ marginTop: 22, marginBottom: 10 }}>Avatar</Txt>
@@ -102,13 +102,13 @@ export default function EditProfile() {
           })}
         </View>
         </TourTarget>
-        <Txt v="small" style={{ marginTop: 6 }}>Saved on Solana. Clashy pays the fee.</Txt>
+        <Txt v="small" style={{ marginTop: 6 }}>Saved on Base. Clashy pays the fee.</Txt>
 
         <Txt v="label" style={{ marginTop: 22, marginBottom: 8 }}>Bio</Txt>
         {soc.error && !soc.data ? <ErrorLine msg={soc.error} onRetry={soc.reload} /> : !loaded ? <Bone w={'100%'} h={92} r={18} /> : (
           <>
             <TourTarget id="ep-bio">
-              <Field value={bio} onChange={(t) => { setBio(t); setSaved(false); }} placeholder="Perps degen, SOL maxi, squad captain…" max={160} multiline />
+              <Field value={bio} onChange={(t) => { setBio(t); setSaved(false); }} placeholder="Perps degen, ETH maxi, squad captain…" max={160} multiline />
             </TourTarget>
             <Txt v="small" style={{ textAlign: 'right', marginTop: 4, fontSize: 12 }}>{[...bio].length}/160</Txt>
             <Txt v="label" style={{ marginTop: 14, marginBottom: 8 }}>Link</Txt>

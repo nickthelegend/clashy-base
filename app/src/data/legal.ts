@@ -1,6 +1,6 @@
 // The three legal pages for the public beta (Terms, Privacy, Responsible play), shown by app/legal/[doc].tsx.
 // Drafts in plain words for a practice-money beta: no deposits, withdrawals, real stakes or prizes. Every statement
-// here was checked against the code (src/chain/*, server/, chain/scripts/sponsor.ts) on Nov 21, 2026. When the code
+// here was checked against the code (src/chain/*, server/, packages/relay) on Nov 24, 2026, for the Base build. When the code
 // changes what is stored or where (analytics, a server-side leaderboard, real money), change these pages with it.
 //
 // TODO(Nick): a lawyer reviews all three before any real-money play. Still missing for that review: the operator's
@@ -15,7 +15,7 @@ export type LegalKey = 'terms' | 'privacy' | 'responsible';
 // TODO(Nick): placeholder contact. Confirm hello@clashy.fun is a real inbox that someone reads before launch.
 export const CONTACT = 'hello@clashy.fun';
 export const DRAFT_NOTICE = 'Draft for the public beta — to be reviewed by a lawyer before any real-money play.';
-export const UPDATED = 'Nov 21, 2026';
+export const UPDATED = 'Nov 24, 2026';
 
 export const LEGAL_ORDER: LegalKey[] = ['terms', 'privacy', 'responsible'];
 export const isLegalKey = (s: unknown): s is LegalKey => typeof s === 'string' && (LEGAL_ORDER as string[]).includes(s);
@@ -57,7 +57,7 @@ export const LEGAL: Record<LegalKey, LegalDoc> = {
       {
         h: 'The on-chain showcase uses test tokens',
         body: [
-          "The on-chain (devnet) showcase runs Clashy's program on Solana devnet, a test network. The USDC there is a test token with no value. Devnet can be reset, slow or down, and what is on it can disappear.",
+          "The on-chain showcase runs Clashy's contracts on a private test copy of Base (a fork of Base mainnet that only Clashy's test servers run). The USDC there is a test token with no value. The test network can be reset, slow or down, and what is on it can disappear.",
           "Results there are public on the test network, carry no prizes and can't be exchanged for anything.",
         ],
       },
@@ -71,7 +71,7 @@ export const LEGAL: Record<LegalKey, LegalDoc> = {
       {
         h: 'Your wallet',
         body: [
-          "Signing in gives you your own Solana wallet, made by Privy. The key stays with Privy and you. Clashy never sees it, so we can't move, freeze or recover anything in that wallet.",
+          "Signing in gives you your own Base wallet, made by Privy. The key stays with Privy and you. Clashy never sees it, so we can't move, freeze or recover anything in that wallet.",
           "The beta doesn't use real funds, so there's no reason to send real money to it.",
         ],
       },
@@ -81,7 +81,7 @@ export const LEGAL: Record<LegalKey, LegalDoc> = {
           'One account per person.',
           'No cheating, bots, scripts or exploiting bugs. Tell us about a bug instead.',
           'Be decent in chats, squads and messages: no harassment, hate, threats, scams, spam or illegal content.',
-        ], "We may remove content from our servers and stop serving accounts that break these rules. Names, calls and squad chat written on Solana are public there, and nobody can erase them."],
+        ], "We may remove content from our servers and stop serving accounts that break these rules. Names, calls and squad chat written on Base are public there, and nobody can erase them."],
       },
       {
         h: 'The beta can change',
@@ -101,21 +101,21 @@ export const LEGAL: Record<LegalKey, LegalDoc> = {
       {
         h: 'Sign-in: Privy',
         body: [
-          'Privy runs sign-in with your email or Google account and makes your Solana wallet. Privy keeps your login details and holds your wallet key. Clashy never sees the key.',
+          'Privy runs sign-in with your email or Google account and makes your Base wallet. Privy keeps your login details and holds your wallet key. Clashy never sees the key.',
           "The app shows your sign-in email on your own wallet card. Our servers don't save your email: they only ask Privy which wallets belong to the person signed in. Privy's own privacy policy covers what Privy does.",
         ],
       },
       {
-        h: 'On Solana: public and permanent',
+        h: 'On Base: public and permanent',
         body: [
-          'When you pick a name, the Clashy program on Solana records your player: wallet address, name, avatar, daily limit and breaks. Calls you post, squads you join, squad chat and on-chain duels are recorded there too.',
-          "Anything on chain is public: anyone can read it with a Solana explorer. Nobody, including us, can delete it. In the beta this is Solana devnet, a test network, and MagicBlock's devnet rollup.",
+          "When you pick a name, Clashy's contracts on Base record your player: wallet address, name, avatar, daily limit and breaks. Calls you post, squads you join, squad chat and on-chain duels are recorded there too.",
+          "Anything on chain is public: anyone can read it with a Base explorer such as Basescan. Nobody, including us, can delete it. In the beta this is a private test copy of Base run by Clashy's test servers, and anyone with access to it can read it the same way.",
         ],
       },
       {
         h: 'On our servers',
         body: [
-          'Our social server stores your bio, link and private-account setting, who you follow and follow requests, your direct messages and read receipts, and notifications. It also keeps a copy of public calls, squad chat and squad member lists, so history survives when the on-chain feed rolls over.',
+          'Our social server stores your bio, link and private-account setting, who you follow and follow requests, your direct messages and read receipts, and notifications. It also keeps a copy of public calls, squad chat and squad member lists, so history can be paged without reading the whole chain.',
           "Direct messages are not end-to-end encrypted. They sit on our server so the other person can read them, so don't send passwords, keys or anything secret.",
           'Our relay pays network fees for you, so it sees the transactions you sign and your wallet address. It keeps no record of players.',
           "Both servers see your IP address when your device connects, as any website does. They use it only to limit how many requests one address can make, and don't store it in a database.",
@@ -132,8 +132,8 @@ export const LEGAL: Record<LegalKey, LegalDoc> = {
       {
         h: 'Market data',
         body: [
-          "Prices, charts and order books come from Jupiter, Phoenix and Pacifica. Most of it goes through our relay, which fetches it once for everyone, so those services don't see you.",
-          'Live order books connect your device straight to Phoenix and Pacifica, so they see your IP address, as any website would. Coin logos load from the sites that host them. We never send them your wallet, email or practice trades.',
+          "Prices, charts and order books come from the Pyth prices posted on Base, Coinbase Exchange, GeckoTerminal and Veranta. Most of it goes through our relay, which fetches it once for everyone, so those services don't see you.",
+          'Live order books connect your device straight to Coinbase Exchange, so it sees your IP address, as any website would. Coin logos load from the sites that host them. We never send them your wallet, email or practice trades.',
         ],
       },
       {

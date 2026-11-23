@@ -1,13 +1,10 @@
-// Load test: N players sign in with real ed25519 signatures, then for D seconds each polls its inbox every 2 s, opens a
+// Load test: N players sign in with real secp256k1 personal_sign signatures, then for D seconds each polls its inbox every 2 s, opens a
 // thread every 4 s and sends a DM every 6 s, like the app does while Chats is open. Prints throughput, latency
 // percentiles and errors. Usage: node test/load.ts [url=http://127.0.0.1:8791] [players=100] [seconds=30]
-import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import { b58decode, b58encode } from '../src/b58.ts';
+import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
 
 const [URL_ = 'http://127.0.0.1:8791', N = '100', D = '30'] = process.argv.slice(2);
-const cu16 = (n: number) => (n < 0x80 ? [n] : [(n & 0x7f) | 0x80, n >> 7]);
-const MEMO = b58decode('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
-type P = { addr: string; key: KeyObject; token?: string };
+type P = { addr: string; account: PrivateKeyAccount; token?: string };
 const lat: number[] = [];
 let errors = 0, limited = 0;
 const errs = new Map<string, number>();
@@ -24,15 +21,13 @@ async function call(method: string, path: string, p?: P, body?: unknown) {
   } catch (e) { errors++; errs.set(String((e as Error).message), (errs.get(String((e as Error).message)) ?? 0) + 1); return null; }
 }
 function player(): P {
-  const { publicKey, privateKey } = generateKeyPairSync('ed25519');
-  return { addr: b58encode(publicKey.export({ format: 'der', type: 'spki' }).subarray(-32)), key: privateKey };
+  const account = privateKeyToAccount(generatePrivateKey());
+  return { addr: account.address.toLowerCase(), account };
 }
 async function signIn(p: P) {
   const c = await call('POST', '/v1/auth/challenge', undefined, { wallet: p.addr });
-  const data = new TextEncoder().encode(c.message);
-  const msg = Buffer.from([1, 0, 1, ...cu16(2), ...b58decode(p.addr), ...MEMO, ...new Array(32).fill(0), ...cu16(1), 1, ...cu16(1), 0, ...cu16(data.length), ...data]);
-  const tx = Buffer.concat([Buffer.from(cu16(1)), sign(null, msg, p.key), msg]).toString('base64');
-  p.token = (await call('POST', '/v1/auth/verify', undefined, { nonce: c.nonce, tx })).token;
+  const signature = await p.account.signMessage({ message: c.message });
+  p.token = (await call('POST', '/v1/auth/verify', undefined, { nonce: c.nonce, signature })).token;
 }
 const pct = (q: number) => { const s = [...lat].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * q))]?.toFixed(1); };
 

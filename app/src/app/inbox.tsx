@@ -1,12 +1,12 @@
 // Inbox: your 7-day streak and what needs you, all derived from the chain: replies and likes on your calls (the
-// rollup board), duel challenges posted in your clan's #general, clan votes still open, your Weekly Cup place and
+// calls board on Base), duel challenges posted in your clan's #general, clan votes still open, your Weekly Cup place and
 // your Stash goal. Nothing is stored or invented: each row links to the real thing.
 import { router, type Href } from 'expo-router';
 import type { ComponentRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
-import { PublicKey } from '@solana/web3.js';
+import { same, type Address } from '@/chain/client';
 import { useWallet } from '@/chain/wallet';
 import { readBoard, readChannel, readClanServer, readMyClan, readProfile, readStash, usePoll, useProfiles, ago } from '@/chain/social';
 import { TourScroll, TourTarget, useScreenTour, useTourScroll } from '@/tour';
@@ -16,14 +16,14 @@ import { ART, BackBtn, Btn, Pending, Row, SkeletonRows, Txt } from '@/ui/kit';
 import { useDeskColumn } from '@/ui/layout';
 import { C, F, FONT, fmtUsd } from '@/ui/tokens';
 
-type Item = { key: string; ts: number; who?: PublicKey; art?: number; title: string; body: string; action?: { label: string; to: Href } };
+type Item = { key: string; ts: number; who?: Address; art?: number; title: string; body: string; action?: { label: string; to: Href } };
 
-async function readInbox(me: PublicKey) {
+async function readInbox(me: Address) {
   const [board, clan, stash] = await Promise.all([readBoard(), readMyClan(me), readStash(me)]);
   const items: Item[] = [];
-  const mine = board.filter((p) => p.author.equals(me));
+  const mine = board.filter((p) => same(p.author, me));
   for (const p of board) {
-    if (p.replyTo === null || p.author.equals(me)) continue;
+    if (p.replyTo === null || same(p.author, me)) continue;
     const parent = mine.find((m) => m.seq === p.replyTo);
     if (parent) items.push({ key: `r${p.seq}`, ts: p.ts, who: p.author, title: 'replied to your call', body: p.text, action: { label: 'View', to: '/' } });
   }
@@ -31,7 +31,7 @@ async function readInbox(me: PublicKey) {
   if (clan) {
     const [server, chat] = await Promise.all([readClanServer(clan), readChannel(clan, 0)]);
     for (const msg of chat?.msgs ?? []) {
-      if (msg.kind === 1 && !msg.author.equals(me) && Date.now() / 1000 - msg.ts < 3600) {
+      if (msg.kind === 1 && !same(msg.author, me) && Date.now() / 1000 - msg.ts < 3600) {
         items.push({ key: `c${msg.i}`, ts: msg.ts, who: msg.author, title: 'wants a clash in your squad', body: msg.text, action: { label: 'Play', to: '/onchain' } });
       }
     }
@@ -50,9 +50,9 @@ export default function Inbox() {
   const insets = useSafeAreaInsets();
   const col = useDeskColumn(720);
   const wallet = useWallet();
-  const me = wallet.signer?.publicKey ?? null;
-  const prof = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 10000, [me?.toBase58()]);
-  const inbox = usePoll(() => (me ? readInbox(me) : Promise.resolve([])), 6000, [me?.toBase58()]);
+  const me = wallet.signer?.address ?? null;
+  const prof = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 10000, [me]);
+  const inbox = usePoll(() => (me ? readInbox(me) : Promise.resolve([])), 6000, [me]);
   const profiles = useProfiles();
   const names = profiles.status === 'ready' ? profiles.data : new Map();
   const p = prof.status === 'ready' ? prof.data : null;
@@ -97,9 +97,9 @@ export default function Inbox() {
           <TourTarget id="inbox-empty"><Pending art={ART.bellArt} title="All caught up" body="Post a call or join a squad: replies, likes, challenges and votes land here." /></TourTarget>
         ) : <TourTarget id="inbox-list">{inbox.data.map((it) => (
           <Row key={it.key} style={{ gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line }}>
-            {it.who ? <ProfileAvatar p={names.get(it.who.toBase58())} size={40} /> : <Image source={it.art} style={{ width: 40, height: 40 }} contentFit="contain" />}
+            {it.who ? <ProfileAvatar p={names.get(it.who.toLowerCase())} size={40} /> : <Image source={it.art} style={{ width: 40, height: 40 }} contentFit="contain" />}
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Txt v="label" lines={2}>{it.who ? <Txt v="label" style={{ ...FONT.bold }}>{names.get(it.who.toBase58())?.name ?? 'someone'} </Txt> : null}{it.title}</Txt>
+              <Txt v="label" lines={2}>{it.who ? <Txt v="label" style={{ ...FONT.bold }}>{names.get(it.who.toLowerCase())?.name ?? 'someone'} </Txt> : null}{it.title}</Txt>
               <Txt v="small" lines={2}>{it.body}{it.ts > 1e9 && it.ts < Date.now() / 1000 - 1 ? ` · ${ago(it.ts)} ago` : ''}</Txt>
             </View>
             {it.action ? <Btn title={it.action.label} h={32} onPress={() => router.push(it.action!.to)} /> : null}

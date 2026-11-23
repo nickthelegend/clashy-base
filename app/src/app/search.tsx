@@ -76,12 +76,12 @@ function ResultRow({ first, onPress, left, title, sub, right, rightSub, rightCol
 }
 
 const PlayerResult = ({ p, row, first }: { p: Profile; row?: PlayerRow; first: boolean }) => (
-  <ResultRow first={first} onPress={go(`/u/${p.owner.toBase58()}`)} left={<ProfileAvatar p={p} size={42} />} title={p.name}
+  <ResultRow first={first} onPress={go(`/u/${p.owner}`)} left={<ProfileAvatar p={p} size={42} />} title={p.name}
     sub={row ? `${rankFor(row.rp).label} · ${row.wins}W ${row.losses}L` : p.dayStreak >= 2 ? `🔥 ${p.dayStreak}-day streak` : 'No clashes yet'}
     right={row ? `${row.rp} pts` : undefined} />
 );
 const SquadResult = ({ c, first }: { c: ClanRow; first: boolean }) => (
-  <ResultRow first={first} onPress={go(`/squad/${c.key.toBase58()}`)}
+  <ResultRow first={first} onPress={go(`/squad/${c.key}`)}
     left={<View style={{ width: 42, height: 42, borderRadius: 14, backgroundColor: '#1A1A22', alignItems: 'center', justifyContent: 'center' }}><Image source={crestSrc(c.crest)} style={{ width: 36, height: 36 }} contentFit="contain" /></View>}
     title={c.name} sub={`${c.members} member${c.members === 1 ? '' : 's'} · ${c.wins}W ${c.losses}L${c.atWar ? ' · at war' : ''}`}
     right={fmtUsd(c.chest, { compact: true })} rightSub="in the chest" rightColor={C.muted} />
@@ -104,24 +104,24 @@ export default function SearchScreen() {
   const query = q.trim().toLowerCase().replace(/^@/, '');
 
   const names = profiles.status === 'ready' ? profiles.data : new Map<string, Profile>();
-  const rowsBy = useMemo(() => new Map((board.status === 'ready' ? board.data : []).map((r) => [r.owner.toBase58(), r])), [board]);
+  const rowsBy = useMemo(() => new Map((board.status === 'ready' ? board.data : []).map((r) => [r.owner.toLowerCase(), r])), [board]);
   const px = prices.status === 'ready' ? prices.data : {};
 
   // real players only, best ranked first, then by name
   const players = useMemo(() => {
     const all = [...names.values()].filter((p) => !isTestAccount(p) && p.name);
-    const rank = (p: Profile) => rowsBy.get(p.owner.toBase58())?.rp ?? -1;
+    const rank = (p: Profile) => rowsBy.get(p.owner.toLowerCase())?.rp ?? -1;
     return all
-      .map((p) => ({ p, s: query ? Math.max(score(p.name, query), p.owner.toBase58().toLowerCase() === query ? 3 : -1) : 0 }))
+      .map((p) => ({ p, s: query ? Math.max(score(p.name, query), p.owner.toLowerCase() === query ? 3 : -1) : 0 }))
       .filter((x) => x.s >= 0)
       .sort((a, b) => b.s - a.s || rank(b.p) - rank(a.p) || a.p.name.localeCompare(b.p.name))
       .map((x) => x.p);
   }, [names, rowsBy, query]);
   // squads whose captain is a test account stay out, like test players
   const squads = useMemo(() => {
-    const all = (clans.status === 'ready' ? clans.data : []).filter((c) => c.name && !isTestAccount(names.get(c.captain.toBase58())));
+    const all = (clans.status === 'ready' ? clans.data : []).filter((c) => c.name && !isTestAccount(names.get(c.captain.toLowerCase())));
     return all
-      .map((c) => ({ c, s: query ? Math.max(score(c.name, query), c.key.toBase58().toLowerCase() === query ? 3 : -1) : 0 }))
+      .map((c) => ({ c, s: query ? Math.max(score(c.name, query), c.key === query ? 3 : -1) : 0 }))
       .filter((x) => x.s >= 0)
       .sort((a, b) => b.s - a.s || b.c.chest - a.c.chest || b.c.members - a.c.members)
       .map((x) => x.c);
@@ -130,7 +130,7 @@ export default function SearchScreen() {
     .map((st) => ({ st, s: query ? Math.max(score(st.symbol, query), score(st.name, query)) : 0 }))
     .filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).map((x) => x.st), [query]);
   const topPlayers = (board.status === 'ready' ? board.data : [])
-    .filter((r) => names.has(r.owner.toBase58()) && !isTestAccount(names.get(r.owner.toBase58()))).slice(0, 5);
+    .filter((r) => names.has(r.owner.toLowerCase()) && !isTestAccount(names.get(r.owner.toLowerCase()))).slice(0, 5);
 
   const playersLoading = profiles.status === 'loading';
   const squadsLoading = clans.status === 'loading' || profiles.status === 'loading';
@@ -146,7 +146,7 @@ export default function SearchScreen() {
     <>
       <Head title={title} right={more && list.length > cap ? `All ${list.length}` : undefined} onRight={() => setTab('players')} />
       {playersLoading ? <SkeletonRows n={3} /> : profiles.status === 'error' ? <ErrorLine msg={profiles.error} onRetry={profiles.reload} /> : list.length ? (
-        <Group>{list.slice(0, cap).map((p, i) => <PlayerResult key={p.owner.toBase58()} p={p} row={rowsBy.get(p.owner.toBase58())} first={i === 0} />)}</Group>
+        <Group>{list.slice(0, cap).map((p, i) => <PlayerResult key={p.owner} p={p} row={rowsBy.get(p.owner.toLowerCase())} first={i === 0} />)}</Group>
       ) : <Txt v="small">{query ? `No players match "${q.trim()}".` : 'No players yet.'}</Txt>}
     </>
   );
@@ -154,7 +154,7 @@ export default function SearchScreen() {
     <>
       <Head title={title} right={more && list.length > cap ? `All ${list.length}` : undefined} onRight={() => setTab('squads')} />
       {squadsLoading ? <SkeletonRows n={3} square /> : clans.status === 'error' ? <ErrorLine msg={clans.error} /> : list.length ? (
-        <Group>{list.slice(0, cap).map((c, i) => <SquadResult key={c.key.toBase58()} c={c} first={i === 0} />)}</Group>
+        <Group>{list.slice(0, cap).map((c, i) => <SquadResult key={c.key} c={c} first={i === 0} />)}</Group>
       ) : <Txt v="small">{query ? `No squads match "${q.trim()}".` : 'No squads yet. Start one from the Squads tab.'}</Txt>}
     </>
   );
@@ -225,9 +225,9 @@ export default function SearchScreen() {
               <TourTarget id="search-top">
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -S.gutter }} contentContainerStyle={{ paddingHorizontal: S.gutter, gap: 8 }}>
                 {topPlayers.map((r, i) => {
-                  const p = names.get(r.owner.toBase58());
+                  const p = names.get(r.owner.toLowerCase());
                   return (
-                    <Pressable key={r.owner.toBase58()} onPress={go(`/u/${r.owner.toBase58()}`)}
+                    <Pressable key={r.owner} onPress={go(`/u/${r.owner}`)}
                       style={({ pressed }) => ({ width: 104, alignItems: 'center', borderRadius: 22, paddingVertical: 14, paddingHorizontal: 6, backgroundColor: i === 0 ? '#1B1708' : CARD, borderWidth: 1, borderColor: i === 0 ? '#4A3B10' : 'transparent', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
                       <Txt v="label" color={i === 0 ? '#FFD66B' : C.muted} style={{ fontSize: 13 }}>#{i + 1}</Txt>
                       <View style={{ marginTop: 6 }}><ProfileAvatar p={p} size={50} /></View>

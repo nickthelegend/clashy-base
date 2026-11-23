@@ -1,18 +1,20 @@
 // The app's side of Clashy's social server (server/): direct messages, follows and follow requests, notifications and
-// bios. Sign-in is one silent wallet signature over a sign-in transaction that can never be sent (a Memo with the
-// server's nonce and an all-zero blockhash); the session token is kept per wallet on this device for 7 days.
+// bios. Sign-in is one silent wallet signature (EIP-191 personal_sign) over a fixed sign-in text carrying the server's
+// one-time nonce; it is not a transaction and moves nothing. The session token is kept per wallet on this device for 7 days.
+// Wallet ids are lower-case 0x addresses.
 // If the server can't be reached the screens say so; nothing is faked or cached as if it were live.
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { PublicKey, Transaction, TransactionInstruction } from '@solana/web3.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { getAddress } from 'viem';
 import { useWallet } from './wallet';
-import type { WalletSigner } from './client';
+import type { Hex, WalletSigner } from './client';
 import { CALL_PERP, CALL_TOKEN, splitTrade } from './calls';
 import type { Post } from './social';
 
-export const SOCIAL = process.env.EXPO_PUBLIC_CLASHY_SOCIAL ?? 'http://127.0.0.1:8791';
-const MEMO = new PublicKey('MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr');
-const ZERO_HASH = '11111111111111111111111111111111';
+export const SOCIAL = process.env.EXPO_PUBLIC_CLASHY_SOCIAL ?? 'http://127.0.0.1:8798';
+/** The exact text the server checks the signature against (server/src/auth.ts signInText). */
+export const signInText = (wallet: string, nonce: string) => `Sign in to Clashy\nWallet: ${wallet}\nNonce: ${nonce}`;
+const idOf = (signer: WalletSigner) => signer.address.toLowerCase();
 
 export type FollowState = 'none' | 'pending' | 'accepted';
 export type SocialProfile = { owner: string; bio: string; link: string; private: boolean; followers: number; following: number; you: { follow: FollowState; followsYou: boolean } | null };
@@ -45,18 +47,17 @@ async function raw<T>(path: string, init: { method?: string; body?: unknown; tok
 
 /** One silent signature: proves this wallet to the social server. */
 async function signIn(signer: WalletSigner): Promise<string> {
-  const wallet = signer.publicKey.toBase58();
+  const wallet = idOf(signer);
   const { nonce, message } = await raw<{ nonce: string; message: string }>('/v1/auth/challenge', { method: 'POST', body: { wallet } });
-  const tx = new Transaction({ feePayer: signer.publicKey, recentBlockhash: ZERO_HASH })
-    .add(new TransactionInstruction({ programId: MEMO, keys: [{ pubkey: signer.publicKey, isSigner: true, isWritable: false }], data: Buffer.from(message, 'utf8') }));
-  const signed = await signer.signTransaction(tx);
-  const b64 = signed.serialize({ requireAllSignatures: false, verifySignatures: false }).toString('base64');
-  const { token, expires } = await raw<{ token: string; expires: number }>('/v1/auth/verify', { method: 'POST', body: { nonce, tx: b64 } });
+  // sign only the sign-in text we expect, never whatever the server sends
+  if (!/^[0-9a-f]{32}$/.test(nonce) || message !== signInText(wallet, nonce)) throw new SocialError('The social server asked to sign something other than the Clashy sign-in text');
+  const signature: Hex = await signer.signMessage(message);
+  const { token, expires } = await raw<{ token: string; expires: number }>('/v1/auth/verify', { method: 'POST', body: { nonce, signature } });
   await AsyncStorage.setItem(key(wallet), JSON.stringify({ token, expires })).catch(() => {});
   return token;
 }
 function tokenFor(signer: WalletSigner, fresh = false): Promise<string> {
-  const w = signer.publicKey.toBase58();
+  const w = idOf(signer);
   if (!fresh && tokens.has(w)) return tokens.get(w)!;
   const p = (async () => {
     if (!fresh) {
@@ -88,7 +89,7 @@ export function useSocial<T>(path: string | null, ms: number, auth = true) {
   const signer = auth ? w.signer : null;
   const [s, setS] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: !!path });
   const [n, setN] = useState(0);
-  const who = signer?.publicKey.toBase58();
+  const who = signer?.address.toLowerCase();
   const live = useRef(signer);
   live.current = signer;
   useEffect(() => {
@@ -106,13 +107,13 @@ export function useSocial<T>(path: string | null, ms: number, auth = true) {
 }
 
 export function useInbox(ms = 4000) { const w = useWallet(); return useSocial<Inbox>(w.signer ? '/v1/inbox' : null, ms); }
-export const useSocialProfile = (owner: string | null, ms = 15_000) => useSocial<SocialProfile>(owner ? `/v1/profile/${owner}` : null, ms);
+export const useSocialProfile = (owner: string | null, ms = 15_000) => useSocial<SocialProfile>(owner ? `/v1/profile/${owner.toLowerCase()}` : null, ms);
 
 /* ---------- the archive: calls that rolled off the on-chain board ---------- */
 type ArchivedPost = { seq: number; author: string; ts: number; kind: number; refkey: string; replyTo: number | null; text: string; likes: number; replies: number };
 const toPost = (a: ArchivedPost): Post => {
   const { body, trade } = a.kind === CALL_TOKEN || a.kind === CALL_PERP ? splitTrade(a.text) : { body: a.text, trade: null };
-  return { seq: a.seq, author: new PublicKey(a.author), ts: a.ts, kind: a.kind, refkey: new PublicKey(a.refkey), replyTo: a.replyTo, likes: a.likes, replies: a.replies, text: body, trade, liked: [] };
+  return { seq: a.seq, author: getAddress(a.author), ts: a.ts, kind: a.kind, refkey: a.refkey as Hex, replyTo: a.replyTo, likes: a.likes, replies: a.replies, text: body, trade, likedBy: [], tx: '' };
 };
 /** A call and its replies from the archive (pass null until the live board has been checked and doesn't have it).
  *  post: undefined while reading, null when the archive doesn't have it either. */

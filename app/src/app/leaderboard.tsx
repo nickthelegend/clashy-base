@@ -1,4 +1,4 @@
-// Leaderboard: the best clashers of all time, ranked from the player accounts of the Clashy program on Solana.
+// Leaderboard: the best clashers of all time, ranked from the player records in Clashy's contracts on Base.
 // Rank points and Elo move only when an on-chain clash settles; names and faces come from on-chain profiles.
 import { router, type Href } from 'expo-router';
 import type { ComponentRef } from 'react';
@@ -16,7 +16,7 @@ import { ART, BackBtn, Btn, ErrorLine, Row, SkeletonRows, Txt, rankFor } from '@
 import { C, F, FONT, S } from '@/ui/tokens';
 
 const winRate = (p: PlayerRow) => (p.wins + p.losses ? Math.round((p.wins / (p.wins + p.losses)) * 100) : 0);
-const open = (p: PlayerRow) => () => router.push(`/u/${p.owner.toBase58()}` as Href);
+const open = (p: PlayerRow) => () => router.push(`/u/${p.owner}` as Href);
 
 export default function Leaderboard() {
   const insets = useSafeAreaInsets();
@@ -24,11 +24,11 @@ export default function Leaderboard() {
   const board = useLeaderboardOnchain();
   const profiles = useProfiles();
   const names = profiles.status === 'ready' ? profiles.data : new Map<string, Profile>();
-  const me = useWallet().signer?.publicKey.toBase58();
+  const me = useWallet().signer?.address.toLowerCase();
   // players with a name; test accounts from the automated runs stay off the public board
-  const rows = board.status === 'ready' ? board.data.filter((p) => names.has(p.owner.toBase58()) && !isTestAccount(names.get(p.owner.toBase58()))) : [];
+  const rows = board.status === 'ready' ? board.data.filter((p) => names.has(p.owner.toLowerCase()) && !isTestAccount(names.get(p.owner.toLowerCase()))) : [];
   const top = [rows[1], rows[0], rows[2]];
-  const myIdx = rows.findIndex((r) => r.owner.toBase58() === me);
+  const myIdx = rows.findIndex((r) => r.owner.toLowerCase() === me);
   const mine = myIdx >= 0 ? rows[myIdx] : undefined;
   const ts = useTourScroll<ComponentRef<typeof ScrollView>>();
   useScreenTour('leaderboard', board.status === 'ready' && profiles.status === 'ready');
@@ -56,14 +56,14 @@ export default function Leaderboard() {
             {top.map((r, i) => {
               const place = i === 1 ? 1 : i === 0 ? 2 : 3;
               if (!r) return <View key={i} style={{ flex: 1 }} />;
-              const p = names.get(r.owner.toBase58());
+              const p = names.get(r.owner.toLowerCase());
               return (
-                <Pressable key={r.owner.toBase58()} onPress={open(r)} style={{ flex: 1, alignItems: 'center' }}>
+                <Pressable key={r.owner} onPress={open(r)} style={{ flex: 1, alignItems: 'center' }}>
                   {place === 1 ? <Image source={ART.crown} style={{ width: 30, height: 30, marginBottom: -4 }} contentFit="contain" /> : null}
                   <View style={{ borderRadius: 40, borderWidth: 3, borderColor: place === 1 ? '#FFC94A' : place === 2 ? '#C9CDD6' : '#D08A4E' }}>
                     <ProfileAvatar p={p} size={place === 1 ? 66 : 52} />
                   </View>
-                  <Txt v="label" lines={1} style={{ marginTop: 6, maxWidth: '95%' }}>{r.owner.toBase58() === me ? 'You' : p?.name}</Txt>
+                  <Txt v="label" lines={1} style={{ marginTop: 6, maxWidth: '95%' }}>{r.owner.toLowerCase() === me ? 'You' : p?.name}</Txt>
                   <Txt v="small" color={place === 1 ? '#FFD66B' : C.muted} style={{ ...FONT.semi }}>{r.rp} pts</Txt>
                   <View style={{ width: '100%', height: place === 1 ? 74 : place === 2 ? 54 : 40, marginTop: 6, borderTopLeftRadius: 14, borderTopRightRadius: 14, backgroundColor: place === 1 ? '#FFC94A' : C.s1, alignItems: 'center', justifyContent: 'center' }}>
                     <Text style={{ ...FONT.display, fontSize: 24, color: place === 1 ? '#2A1E00' : C.ink }}>{place === 1 ? '1st' : place === 2 ? '2nd' : '3rd'}</Text>
@@ -75,10 +75,10 @@ export default function Leaderboard() {
           </TourTarget>
           <View style={{ backgroundColor: C.s1, borderRadius: 20, paddingVertical: 4 }}>
             {rows.slice(3).map((r, i) => {
-              const p = names.get(r.owner.toBase58());
-              const isMe = r.owner.toBase58() === me;
+              const p = names.get(r.owner.toLowerCase());
+              const isMe = r.owner.toLowerCase() === me;
               return (
-                <Pressable key={r.owner.toBase58()} onPress={open(r)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: isMe ? 'rgba(171,159,242,0.15)' : 'transparent' }}>
+                <Pressable key={r.owner} onPress={open(r)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: isMe ? 'rgba(171,159,242,0.15)' : 'transparent' }}>
                   <Txt v="label" color={C.muted} style={{ width: 22 }}>{i + 4}</Txt>
                   <ProfileAvatar p={p} size={38} />
                   <View style={{ flex: 1, minWidth: 0 }}>

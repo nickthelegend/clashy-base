@@ -1,11 +1,11 @@
 // Clashy social server: the off-chain half of the game. Direct messages, follows and follow requests, notifications,
-// bios, and the public archive of calls and squad chat. Wallets sign in with their Solana key (see auth.ts). It never
-// holds money or keys, and nothing it stores decides a game: duels, squads, calls and payouts stay on Solana and the
-// MagicBlock rollup.
+// bios, and the public archive of calls and squad chat. Wallets sign in with their Base key (see auth.ts). It never
+// holds money or keys, and nothing it stores decides a game: duels, squads, calls and payouts stay on Base.
+// Wallet ids are lower-case 0x addresses (any case is accepted in a path and lower-cased); squads are ClashyClans ids.
 //
 //   GET  /health                         liveness, backend and counts
 //   POST /v1/auth/challenge {wallet}       → {nonce, message}
-//   POST /v1/auth/verify {nonce, tx}       → {token, expires}       tx: the signed sign-in transaction, base64
+//   POST /v1/auth/verify {nonce, signature} → {token, expires}      signature: personal_sign of the challenge message
 //   GET  /v1/profile/:owner                bio, link, private, followers, following (+ how you relate, when signed in)
 //   PUT  /v1/me/profile {bio, link, private}
 //   POST /v1/follow/:owner   DELETE /v1/follow/:owner
@@ -18,7 +18,7 @@
 //   GET  /v1/chat/:clan/:ch?before=&limit=           a squad's history (members, signed in)
 //   POST /internal/archive {posts, chat, members}     the indexer only (x-clashy-indexer: CLASHY_INDEXER_SECRET)
 //
-// Env: PORT (8791), CLASHY_DATA (./data, SQLite), CLASHY_DATABASE_URL (Postgres / Supabase instead of SQLite),
+// Env: PORT (8798), CLASHY_DATA (./data, SQLite), CLASHY_DATABASE_URL (Postgres / Supabase instead of SQLite),
 // CLASHY_SOCIAL_SECRET (required off the local stack), CLASHY_INDEXER_SECRET, CLASHY_APP_ORIGIN (CORS; * only on the
 // local stack), CLASHY_TRUST_PROXY=1 behind Caddy, CLASHY_ENV=local|devnet|mainnet.
 import { timingSafeEqual } from 'node:crypto';
@@ -26,10 +26,10 @@ import { mkdirSync } from 'node:fs';
 import http from 'node:http';
 import { join, resolve } from 'node:path';
 import { challenge, HttpError, issueToken, loadSecret, readToken, verifySignIn } from './auth.ts';
-import { isWallet } from './b58.ts';
+import { isClan, isRef, isWallet, walletId } from './wallet.ts';
 import { Store, type ArchivedChat, type ArchivedPost } from './db.ts';
 
-const PORT = Number(process.env.PORT ?? 8791);
+const PORT = Number(process.env.PORT ?? 8798);
 const ENV = process.env.CLASHY_ENV ?? 'local';
 const PROD = ENV !== 'local';
 const DATA = resolve(process.env.CLASHY_DATA ?? './data');
@@ -64,7 +64,8 @@ async function body(req: http.IncomingMessage, max = 16_000): Promise<Record<str
   try { const j = JSON.parse(raw); if (j && typeof j === 'object' && !Array.isArray(j)) return j; } catch { /* fall through */ }
   throw new HttpError(400, 'Send a JSON object');
 }
-const wallet = (s: string | undefined) => { if (!isWallet(s)) throw new HttpError(400, 'Not a Solana address'); return s; };
+const wallet = (s: string | undefined) => { const w = walletId(s); if (!w) throw new HttpError(400, 'Not a Base address'); return w; };
+const clan = (s: string | undefined) => { if (!isClan(s)) throw new HttpError(400, 'Not a squad id'); return s; };
 const int = (v: unknown, lo: number, hi: number) => { if (v === null || v === undefined || v === '') return undefined; const x = Number(v); return Number.isInteger(x) && x >= lo && x <= hi ? x : undefined; };
 
 /** The indexer's batch, checked field by field: the archive holds only well-formed rows. */
@@ -76,19 +77,19 @@ function archiveBatch(x: Record<string, unknown>) {
     const text = str(p?.text, 600), likes = int(p?.likes, 0, 1e9), replies = int(p?.replies, 0, 1e9);
     const replyTo = p?.replyTo === null ? null : int(p?.replyTo, 0, Number.MAX_SAFE_INTEGER);
     if (seq === undefined || ts === undefined || kind === undefined || text === undefined || likes === undefined || replies === undefined || replyTo === undefined
-      || !isWallet(p?.author) || !isWallet(p?.refkey)) throw new HttpError(400, 'archive: a malformed post');
+      || !isWallet(p?.author) || !isRef(p?.refkey)) throw new HttpError(400, 'archive: a malformed post');
     posts.push({ seq, ts, kind, text, likes, replies, replyTo, author: p.author, refkey: p.refkey });
   }
   const chat: ArchivedChat[] = [];
   for (const m of Array.isArray(x.chat) ? x.chat.slice(0, 2000) : []) {
     const ch = int(m?.ch, 0, 255), i = int(m?.i, 0, Number.MAX_SAFE_INTEGER), ts = int(m?.ts, 0, 1e11), kind = int(m?.kind, 0, 255), text = str(m?.text, 600);
-    if (ch === undefined || i === undefined || ts === undefined || kind === undefined || text === undefined || !isWallet(m?.clan) || !isWallet(m?.author) || !isWallet(m?.refkey))
+    if (ch === undefined || i === undefined || ts === undefined || kind === undefined || text === undefined || !isClan(m?.clan) || !isWallet(m?.author) || !isRef(m?.refkey))
       throw new HttpError(400, 'archive: a malformed message');
     chat.push({ clan: m.clan, ch, i, ts, kind, text, author: m.author, refkey: m.refkey });
   }
   const members: { clan: string; wallets: string[] }[] = [];
   for (const g of Array.isArray(x.members) ? x.members.slice(0, 2000) : []) {
-    if (!isWallet(g?.clan) || !Array.isArray(g?.wallets) || g.wallets.length > 1000 || !g.wallets.every(isWallet)) throw new HttpError(400, 'archive: malformed members');
+    if (!isClan(g?.clan) || !Array.isArray(g?.wallets) || g.wallets.length > 1000 || !g.wallets.every(isWallet)) throw new HttpError(400, 'archive: malformed members');
     members.push({ clan: g.clan, wallets: g.wallets });
   }
   return { posts, chat, members };
@@ -119,7 +120,7 @@ async function route(c: Ctx): Promise<unknown> {
   if (m === 'POST' && a === 'auth' && b === 'challenge') return challenge(String((await body(req)).wallet ?? ''));
   if (m === 'POST' && a === 'auth' && b === 'verify') {
     const x = await body(req);
-    return issueToken(secret, verifySignIn(String(x.nonce ?? ''), String(x.tx ?? '')));
+    return issueToken(secret, await verifySignIn(String(x.nonce ?? ''), String(x.signature ?? '')));
   }
   if (m === 'GET' && a === 'profile' && b) return store.profile(wallet(b), c.me);
   if (m === 'PUT' && a === 'me' && b === 'profile') { const me = need(c); await store.setProfile(me, await body(req)); return store.profile(me, null); }
@@ -165,7 +166,7 @@ async function route(c: Ctx): Promise<unknown> {
   if (m === 'GET' && a === 'chat' && b && d !== undefined) {
     const ch = int(d, 0, 255);
     if (ch === undefined) throw new HttpError(400, 'Not a channel');
-    return { messages: await store.chat(need(c), wallet(b), ch, int(c.q.get('before'), 0, Number.MAX_SAFE_INTEGER), int(c.q.get('limit'), 1, 200) ?? 100) };
+    return { messages: await store.chat(need(c), clan(b), ch, int(c.q.get('before'), 0, Number.MAX_SAFE_INTEGER), int(c.q.get('limit'), 1, 200) ?? 100) };
   }
   throw new HttpError(404, 'Not found');
 }

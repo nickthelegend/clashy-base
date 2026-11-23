@@ -5,8 +5,7 @@ import { router, type Href } from 'expo-router';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { Image } from 'expo-image';
-import { PublicKey } from '@solana/web3.js';
-import { BN, USDC, usdcAta } from '@/chain/client';
+import { USDC } from '@/chain/client';
 import { errText, useChain } from '@/chain/useChain';
 import { readHoldings, readProfile, readStash, usePoll, type Post } from '@/chain/social';
 import type { TradeTag } from '@/chain/calls';
@@ -30,9 +29,9 @@ export const useCreate = () => useContext(CreateCtx);
 function CallDrawer({ open, onClose, replyTo, share }: { open: boolean; onClose: () => void; replyTo: Post | null; share: CallShare | null }) {
   const chain = useChain();
   const me = chain.me;
-  const prof = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 10000, [me?.toBase58(), open]);
-  const stash = usePoll(() => (me ? readStash(me) : Promise.resolve(null)), 8000, [me?.toBase58(), open]);
-  const hold = usePoll(() => (me ? readHoldings(STOCKS.map((s) => ({ owner: me, mint: new PublicKey(s.mint) }))) : Promise.resolve(new Map())), 8000, [me?.toBase58(), open]);
+  const prof = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 10000, [me, open]);
+  const stash = usePoll(() => (me ? readStash(me) : Promise.resolve(null)), 8000, [me, open]);
+  const hold = usePoll(() => (me ? readHoldings(STOCKS.map((s) => ({ owner: me, mint: s.token }))) : Promise.resolve(new Map())), 8000, [me, open]);
   const p = prof.status === 'ready' ? prof.data : null;
   return (
     <Sheet open={open} onClose={onClose} title={replyTo ? 'Reply' : "What's your call?"}>
@@ -51,14 +50,15 @@ function CallDrawer({ open, onClose, replyTo, share }: { open: boolean; onClose:
 
 function SaveDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const chain = useChain();
-  const { me, progs, bal, onBase } = chain;
+  const { me, bal, send } = chain;
   return (
     <AmountSheet open={open} onClose={onClose} title="Add to your Stash" sub={`From your wallet · ${(bal ?? 0).toFixed(2)} USDC available`}
       art={<Image source={ART.stash} style={{ width: 84, height: 84 }} contentFit="contain" />} max={bal ?? 0} presets={[5, 10, 25]}
       confirm={(n) => `Save $${n.toFixed(2)}`} success="Saved to your Stash" successSub="It can't be staked. Take it out any time, or buy real stocks with it."
       onConfirm={async (n) => {
-        if (!me || !progs) throw new Error('Sign in first');
-        await onBase(`Save ${n} USDC`, () => progs.base.methods.stashSave(new BN(Math.round(n * USDC)), 0).accountsPartial({ owner: me, ownerUsdc: usdcAta(me) }).rpc());
+        if (!me) throw new Error('Sign in first');
+        const raw = BigInt(Math.round(n * USDC));
+        await send(`Save ${n} USDC`, 'stash', 'save', [raw, 0], { usdc: raw });
       }} />
   );
 }
@@ -73,7 +73,7 @@ function ArenaDrawer({ open, onClose }: { open: boolean; onClose: () => void }) 
     <Sheet open={open} onClose={onClose} title="Pick a game" sub="Clash real players for USDC, or practice free against the bot.">
       <SheetLabel index={0}>Play for real</SheetLabel>
       <SheetTile index={1} art={art(ART.tileDuel)} title="Clash" line="1 v 1 from $5 · crypto in 60 s or a stock in 1 hour" accent={C.opp} meta={c?.openDuels ? `${c.openDuels} waiting` : undefined} onPress={go('/clash?mode=crypto')} />
-      <SheetTile index={2} art={<View style={{ flexDirection: 'row' }}><Image source={ART.logoSOL} style={{ width: 28, height: 28 }} /><Image source={ART.logoBTC} style={{ width: 28, height: 28, marginLeft: -9 }} /></View>} title="Perps clash" line="Long or short up to 50x · 60 s · liquidated means out" accent="#9B6BFF" onPress={go('/clash?mode=perps')} />
+      <SheetTile index={2} art={<View style={{ flexDirection: 'row' }}><Image source={ART.logoETH} style={{ width: 28, height: 28 }} /><Image source={ART.logoBTC} style={{ width: 28, height: 28, marginLeft: -9 }} /></View>} title="Perps clash" line="Long or short up to 50x · 60 s · liquidated means out" accent="#9B6BFF" onPress={go('/clash?mode=perps')} />
       <SheetTile index={3} art={art(ART.tileRoyale)} title="Battle royale" line="Up to 16 players · $2 in · last one standing" accent="#FFC94A" meta={c?.openRoyales ? `${c.openRoyales} open` : undefined} onPress={go('/onchain-royale')} />
       <SheetTile index={4} art={art(ART.tileWar)} title="Squad war" line="Your squad's chest against another squad" accent={C.brand} onPress={go('/clans')} />
       <SheetLabel index={5}>Free practice</SheetLabel>

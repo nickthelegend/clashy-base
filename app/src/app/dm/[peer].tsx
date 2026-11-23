@@ -8,7 +8,8 @@ import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PublicKey } from '@solana/web3.js';
+import { getAddress, isAddress } from 'viem';
+import type { Address } from '@/chain/client';
 import { useChain } from '@/chain/useChain';
 import { readProfile, usePoll } from '@/chain/social';
 import { social, useSocial, type Dm } from '@/chain/social-api';
@@ -27,22 +28,23 @@ const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'
 
 export default function DmRoute() {
   const { peer } = useLocalSearchParams<{ peer: string }>();
-  const key = useMemo(() => { try { return new PublicKey(String(peer)); } catch { return null; } }, [peer]);
-  if (!key) return <View style={{ flex: 1, backgroundColor: C.bg, padding: S.gutter, paddingTop: 60 }}><Pending art={ART.emptyChats} title="No player here" body="This chat link isn't a Solana address." action="Back to chats" onAction={back} /></View>;
+  const key = useMemo(() => (peer && isAddress(String(peer), { strict: false }) ? getAddress(String(peer)) : null), [peer]);
+  if (!key) return <View style={{ flex: 1, backgroundColor: C.bg, padding: S.gutter, paddingTop: 60 }}><Pending art={ART.emptyChats} title="No player here" body="This chat link isn't a Base address." action="Back to chats" onAction={back} /></View>;
   return <Thread peer={key} />;
 }
 
-function Thread({ peer }: { peer: PublicKey }) {
+function Thread({ peer }: { peer: Address }) {
   const insets = useSafeAreaInsets();
   const col = useDeskColumn(760);
   const chain = useChain();
-  const id = peer.toBase58();
-  const me = chain.me?.toBase58();
+  // the social server keys wallets lower-case
+  const id = peer.toLowerCase();
+  const me = chain.me?.toLowerCase();
   const prof = usePoll(() => readProfile(peer), 30_000, [id]);
   const p = prof.status === 'ready' ? prof.data ?? undefined : undefined;
   const myProf = usePoll(() => (chain.me ? readProfile(chain.me) : Promise.resolve(null)), 60_000, [me]);
   const mp = myProf.status === 'ready' ? myProf.data ?? undefined : undefined;
-  const name = p?.name ?? `${id.slice(0, 4)}…${id.slice(-4)}`;
+  const name = p?.name ?? `${peer.slice(0, 6)}…${peer.slice(-4)}`;
   const t = useSocial<{ messages: Dm[]; theirRead: number; request: boolean }>(me ? `/v1/dm/${id}` : null, 2500);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);

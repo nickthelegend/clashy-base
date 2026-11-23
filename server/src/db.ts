@@ -1,7 +1,7 @@
 // Clashy's off-chain data. Bios, follows (with requests for private accounts), direct messages with read receipts,
-// notifications, and the public archive: every call on the board and every squad message, copied off the MagicBlock
-// rollup by the indexer (chain/scripts/indexer.ts) so nothing is lost when the on-chain rings roll over. Money, games,
-// names and avatars stay on Solana; this database only links wallets and keeps history.
+// notifications, and the public archive: every call on the board and every squad message, copied from ClashySocial's
+// events on Base by the indexer, so the history can be paged without scanning the chain. Money, games, names and
+// avatars stay on Base; this database only links wallets (lower-case 0x addresses) and keeps history.
 //
 // Two backends, one set of queries:
 //   SQLite (Node's built-in driver, WAL)   testnet / hackathon: one file on one small box

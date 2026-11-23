@@ -1,7 +1,7 @@
 // Portfolio (/portfolio): everything you own, the way the best trading apps show it. Net worth is the same sum Home
 // shows (wallet USDC + Stash cash + stocks bought through the Stash at the live on-chain price) plus your share of any
-// squad chest. The chart is what you hold right now, valued at the prices Clashy's own crank recorded once a minute
-// (GET /history on the sponsor relay); before the first recorded sample there is nothing, and the chart says so.
+// squad chest. The chart is what you hold right now, valued at the prices Clashy's relay recorded once a minute
+// from Pyth on Base (GET /history on the relay); before the first recorded sample there is nothing, and the chart says so.
 // Allocation, holdings with profit and loss, and the cash rows all come from chain reads. Nothing is invented.
 import { router, type Href } from 'expo-router';
 import { Image } from 'expo-image';
@@ -100,7 +100,7 @@ function SignedOut({ onSignIn, status, error }: { onSignIn?: () => void; status:
       <Image source={ART.coinsPile} style={{ width: 96, height: 96 }} contentFit="contain" />
       <Txt v="h2" style={{ marginTop: 6, textAlign: 'center' }}>{status === 'out' ? 'Sign in to see your portfolio' : 'Your wallet is not ready'}</Txt>
       <Txt v="small" style={{ marginTop: 4, textAlign: 'center', lineHeight: 18 }}>
-        {status === 'out' ? 'Your wallet USDC, your Stash and your real stocks, all in one place, read from Solana.' : error ?? 'Setup required: the wallet could not start.'}
+        {status === 'out' ? 'Your wallet USDC, your Stash and your real stocks, all in one place, read from Base.' : error ?? 'Setup required: the wallet could not start.'}
       </Txt>
       {status === 'out' && onSignIn ? <Btn title="Sign in" kind="white" h={48} style={{ marginTop: 14, alignSelf: 'stretch' }} onPress={onSignIn} /> : null}
     </View>
@@ -125,7 +125,7 @@ export default function PortfolioScreen() {
   const col = useDeskColumn(720);
   const chain = useChain();
   const { me, bal, wallet, tick } = chain;
-  const key = me?.toBase58();
+  const key = me;
 
   const prices = usePrices();
   const stash = usePoll(() => (me ? readStash(me) : Promise.resolve(null)), 6000, [key, tick]);
@@ -141,7 +141,7 @@ export default function PortfolioScreen() {
   const stashCash = stash.status === 'ready' && stash.data ? stash.data.balance : 0;
   const chestList = chests.status === 'ready' ? chests.data : [];
   const chestVal = chestList.reduce((a, c) => a + c.value, 0);
-  // stocks: the shares in your Holding accounts (bought through the Stash), marked to the live on-chain price
+  // stocks: the shares the Stash holds for you (ClashyStash holdings), marked to the live on-chain price
   const held = (port.status === 'ready' ? port.data : []).filter((x) => x.shares > 0).map((x) => {
     const price = px[x.stock.symbol];
     const value = price ? x.shares * price : 0;
@@ -196,7 +196,7 @@ export default function PortfolioScreen() {
     onPointerLeave: () => setScrub(null),
   } : {};
 
-  // the wallet balance comes from useChain; when Solana cannot be read there is no honest net worth to show
+  // the wallet balance comes from useChain; when Base cannot be read there is no honest net worth to show
   const balErr = bal == null ? chain.err : undefined;
   const loading = !!me && ((bal == null && !balErr) || stash.status === 'loading' || port.status === 'loading' || prices.status === 'loading' || chests.status === 'loading');
   const nothing = !loading && port.status === 'ready' && stash.status === 'ready' && worth < 0.005 && held.length === 0 && chestList.length === 0;
@@ -339,7 +339,7 @@ export default function PortfolioScreen() {
                 <TourTarget id="port-nostocks">
                 <Pressable onPress={() => router.push('/stash' as Href)} style={({ pressed }) => ({ backgroundColor: '#0E0E12', borderRadius: 22, padding: 14, minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, transform: [{ scale: pressed ? 0.98 : 1 }] })}>
                   <Row style={{ gap: -10 }}>
-                    {['NVDA', 'TSLA', 'AAPL'].map((k) => <Image key={k} source={STOCK_ART[k]} style={{ width: 32, height: 32 }} contentFit="contain" />)}
+                    {['NVDA', 'AMZN', 'AAPL'].map((k) => <Image key={k} source={STOCK_ART[k]} style={{ width: 32, height: 32 }} contentFit="contain" />)}
                   </Row>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Txt v="label">No stocks yet</Txt>
@@ -379,10 +379,10 @@ export default function PortfolioScreen() {
                     {chestList.map((c) => {
                       const pnl = c.value - c.deposit;
                       return (
-                        <HoldRow key={c.clan.toBase58()} art={CRESTS[((c.crest % CRESTS.length) + CRESTS.length) % CRESTS.length]} name={c.name || 'Squad'}
+                        <HoldRow key={c.clan} art={CRESTS[((c.crest % CRESTS.length) + CRESTS.length) % CRESTS.length]} name={c.name || 'Squad'}
                           line={`You put in ${fmtUsd(c.deposit)}`} value={fmtUsd(c.value)}
                           sub={Math.abs(pnl) >= 0.005 ? signed(pnl) : undefined} subColor={pnl >= 0 ? C.up : C.down}
-                          onPress={() => router.push(`/squad/${c.clan.toBase58()}` as Href)} />
+                          onPress={() => router.push(`/squad/${c.clan}` as Href)} />
                       );
                     })}
                   </View>
@@ -392,7 +392,7 @@ export default function PortfolioScreen() {
               {prices.status === 'error' ? <ErrorLine msg={prices.error} onRetry={prices.reload} /> : null}
 
               <Txt v="small" style={{ marginTop: 18, lineHeight: 18 }}>
-                Every number here is read from Solana: your USDC, your Stash vault, the shares in your Holding accounts and the crank's on-chain prices.
+                Every number here is read from Base: your USDC, your Stash, the shares it holds for you and the Pyth prices posted on chain.
               </Txt>
             </>
           )}

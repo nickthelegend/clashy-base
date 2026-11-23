@@ -1,14 +1,14 @@
 // Weekly Cup: who is calling it best. Standing = the profit on stock positions bought through the Stash (live value
-// minus cost plus realized, from on-chain Holdings marked to the crank's prices; Holdings keep no buy dates, so this
+// minus cost plus realized, from on-chain Stash holdings marked to the Pyth prices on Base; holdings keep no buy dates, so this
 // part is not limited to the week) plus duel winnings settled this week. Resets Monday 00:00 UTC. Read from the chain; nothing is entered by hand.
 import { router } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
 import { useEffect, useState, type ComponentRef } from 'react';
-import { PublicKey } from '@solana/web3.js';
+import { allDuels, same, type Address } from '@/chain/client';
 import { useWallet } from '@/chain/wallet';
-import { isTestAccount, readHoldings, reader, usePoll, usePrices, useProfiles, type Profile } from '@/chain/social';
+import { isTestAccount, readHoldings, usePoll, usePrices, useProfiles, type Profile } from '@/chain/social';
 import { STOCKS } from '@/chain/stocks';
 import { ClayLoop } from '@/ui/clay';
 import { ProfileAvatar } from '@/ui/feed';
@@ -21,14 +21,14 @@ const WEEK = 7 * 86_400;
 /** Monday 00:00 UTC of the current week. */
 const weekStart = (now = Date.now() / 1000) => { const d = Math.floor(now / 86_400); const dow = (d + 3) % 7; return (d - dow) * 86_400; };
 
-type Row_ = { owner: PublicKey; profile?: Profile; stocks: number; duels: number; total: number };
+type Row_ = { owner: Address; profile?: Profile; stocks: number; duels: number; total: number };
 async function standings(prices: Record<string, number>, profiles: Map<string, Profile>): Promise<Row_[]> {
   const start = weekStart();
   // duel winnings settled this week: pot minus rake to the winner, minus the stake each side put in
-  const duels = (await reader.account.duel.all()).filter((d) => d.account.status === 5 && Number(d.account.endTs) >= start);
+  const duels = (await allDuels()).filter((d) => d.status === 5 && d.endTs >= start);
   const score = new Map<string, Row_>();
-  const get = (k: PublicKey) => score.get(k.toBase58()) ?? score.set(k.toBase58(), { owner: k, profile: profiles.get(k.toBase58()), stocks: 0, duels: 0, total: 0 }).get(k.toBase58())!;
-  for (const { account: d } of duels) {
+  const get = (k: Address) => { const id = k.toLowerCase(); return score.get(id) ?? score.set(id, { owner: k, profile: profiles.get(id), stocks: 0, duels: 0, total: 0 }).get(id)!; };
+  for (const d of duels) {
     if (d.winner !== 1 && d.winner !== 2) continue;
     const stake = Number(d.stake) / 1e6;
     const [w, l] = d.winner === 1 ? [d.creator, d.joiner] : [d.joiner, d.creator];
@@ -37,7 +37,7 @@ async function standings(prices: Record<string, number>, profiles: Map<string, P
   }
   // stock calls: every player with a profile, each stock they hold through the Stash, marked to market
   const owners = [...profiles.values()].filter((p) => !isTestAccount(p)).map((p) => p.owner);
-  const pairs = owners.flatMap((owner) => STOCKS.map((s) => ({ owner, mint: new PublicKey(s.mint) })));
+  const pairs = owners.flatMap((owner) => STOCKS.map((s) => ({ owner, mint: s.token as string })));
   const hold = await readHoldings(pairs);
   for (const h of hold.values()) {
     const px = prices[h.stock.symbol];
@@ -51,7 +51,7 @@ export default function Cup() {
   const insets = useSafeAreaInsets();
   const col = useDeskColumn(720);
   const wallet = useWallet();
-  const me = wallet.signer?.publicKey?.toBase58();
+  const me = wallet.signer?.address;
   const prices = usePrices();
   const profiles = useProfiles();
   const ready = prices.status === 'ready' && profiles.status === 'ready';
@@ -62,7 +62,7 @@ export default function Cup() {
   const parts = [Math.floor(left / 86_400), Math.floor((left % 86_400) / 3600), Math.floor((left % 3600) / 60), Math.floor(left % 60)];
   const rows = board.status === 'ready' ? board.data : [];
   const top = [rows[1], rows[0], rows[2]];
-  const myIdx = rows.findIndex((r) => r.owner.toBase58() === me);
+  const myIdx = rows.findIndex((r) => same(r.owner, me));
   const ts = useTourScroll<ComponentRef<typeof ScrollView>>();
   useScreenTour('cup', ready && board.status === 'ready' && rows.length > 0);
 
@@ -106,7 +106,7 @@ export default function Cup() {
               const place = i === 1 ? 1 : i === 0 ? 2 : 3;
               if (!r) return <View key={i} style={{ flex: 1 }} />;
               return (
-                <View key={r.owner.toBase58()} style={{ flex: 1, alignItems: 'center' }}>
+                <View key={r.owner} style={{ flex: 1, alignItems: 'center' }}>
                   {place === 1 ? <Image source={ART.crown} style={{ width: 28, height: 28, marginBottom: -4 }} contentFit="contain" /> : null}
                   <ProfileAvatar p={r.profile} size={place === 1 ? 64 : 50} />
                   <Txt v="label" lines={1} style={{ marginTop: 4 }}>{r.profile?.name ?? 'player'}</Txt>
@@ -121,7 +121,7 @@ export default function Cup() {
           </TourTarget>
           <View style={{ backgroundColor: C.s1, borderRadius: 18, paddingVertical: 4, marginTop: 0 }}>
             {rows.slice(3).map((r, i) => (
-              <Row key={r.owner.toBase58()} style={{ gap: 10, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: r.owner.toBase58() === me ? 'rgba(171,159,242,0.15)' : 'transparent' }}>
+              <Row key={r.owner} style={{ gap: 10, paddingHorizontal: 12, paddingVertical: 9, backgroundColor: same(r.owner, me) ? 'rgba(171,159,242,0.15)' : 'transparent' }}>
                 <Txt v="label" style={{ width: 28 }}>{i + 4}</Txt>
                 <ProfileAvatar p={r.profile} size={30} />
                 <Txt v="label" style={{ flex: 1 }} lines={1}>{r.profile?.name ?? 'player'}</Txt>
