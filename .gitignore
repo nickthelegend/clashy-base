@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+*.log
+.env
+.env.*
+assets/gen-nov17/bad/
+assets/gen-nov17/logs/
+assets/gen-nov17/vlogs/
+assets/gen-nov17/frames/
+app/dist-devwallet/
+app/dist-*/
+
+# filled-in deploy settings hold secrets; only the .example files are tracked
+deploy/*.env
