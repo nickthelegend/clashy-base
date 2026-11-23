@@ -3,11 +3,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import { PublicKey } from '@solana/web3.js';
-import { BN, FEED_BOARD, NO_REPLY, P, USDC, usdcAta } from '@/chain/client';
+import { USDC, readMany, same, type Address } from '@/chain/client';
 import { errText, type useChain } from '@/chain/useChain';
 import { readClanServer, readMyClan, readProfile, usePoll, useProfiles } from '@/chain/social';
-import { reader } from '@/chain/reads';
 import { ProfileAvatar } from './feed';
 import { Lottie } from './lottie';
 import { Btn, Card, ErrorLine, Row, Txt } from './kit';
@@ -17,38 +15,38 @@ type Chain = ReturnType<typeof useChain>;
 const RP_WIN = 25;
 
 /** Clan members by rank points, and how many places this win moved you up. */
-async function clanStanding(me: PublicKey) {
+async function clanStanding(me: Address) {
   const clan = await readMyClan(me);
   if (!clan) return null;
   const server = await readClanServer(clan);
   if (!server) return null;
-  const players = await reader.account.player.fetchMultiple(server.members.map((m) => P.player(m)));
-  const rows = server.members.map((m, i) => ({ owner: m, rp: players[i]?.rp ?? 0 })).sort((a, b) => b.rp - a.rp);
-  const mine = rows.find((r) => r.owner.equals(me));
+  const players = await readMany(server.members.map((m) => ({ k: 'profiles' as const, fn: 'players', args: [m] })));
+  const rows = server.members.map((m, i) => ({ owner: m, rp: Number((players[i] as unknown[])[2] ?? 0) })).sort((a, b) => b.rp - a.rp);
+  const mine = rows.find((r) => same(r.owner, me));
   if (!mine) return null;
-  const now = rows.findIndex((r) => r.owner.equals(me));
-  const before = rows.filter((r) => !r.owner.equals(me) && r.rp > mine.rp - RP_WIN).length;
+  const now = rows.findIndex((r) => same(r.owner, me));
+  const before = rows.filter((r) => !same(r.owner, me) && r.rp > mine.rp - RP_WIN).length;
   return { name: server.name, rows, place: now + 1, climbed: Math.max(0, before - now) };
 }
 
-export function WinExtras({ chain, duel, winnings }: { chain: Chain; duel: PublicKey; winnings: number }) {
-  const { me, progs, onBase, onEr } = chain;
-  const prof = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 15000, [me?.toBase58()]);
-  const standing = usePoll(() => (me ? clanStanding(me) : Promise.resolve(null)), 15000, [me?.toBase58(), duel.toBase58()]);
+export function WinExtras({ chain, duel, winnings }: { chain: Chain; duel: bigint; winnings: number }) {
+  const { me, send } = chain;
+  const prof = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 15000, [me]);
+  const standing = usePoll(() => (me ? clanStanding(me) : Promise.resolve(null)), 15000, [me, duel.toString()]);
   const profiles = useProfiles();
   const names = profiles.status === 'ready' ? profiles.data : new Map();
   const [saved, setSaved] = useState<number | null>(null);
   const [shared, setShared] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string>();
-  const flag = `clashy:won-saved:${duel.toBase58()}`;
+  const flag = `clashy:base:won-saved:${duel}`;
   const save = async (share: number) => {
-    if (!me || !progs) return;
+    if (!me) return;
     const amt = Math.floor(winnings * share * USDC);
     if (amt <= 0) return;
     setBusy('save'); setErr(undefined);
     try {
-      await onBase(`Save ${(amt / USDC).toFixed(2)} USDC of the win`, () => progs.base.methods.stashSave(new BN(amt), 2).accountsPartial({ owner: me, ownerUsdc: usdcAta(me) }).rpc());
+      await send(`Save ${(amt / USDC).toFixed(2)} USDC of the win`, 'stash', 'save', [BigInt(amt), 2], { usdc: BigInt(amt) });
       await AsyncStorage.setItem(flag, String(amt / USDC));
       setSaved(amt / USDC);
     } catch (e) { setErr(errText(e)); } finally { setBusy(null); }
@@ -63,10 +61,11 @@ export function WinExtras({ chain, duel, winnings }: { chain: Chain; duel: Publi
     }).catch(() => {});
   }, [prof.status]); // eslint-disable-line react-hooks/exhaustive-deps
   const share = async () => {
-    if (!me || !progs) return;
+    if (!me) return;
     setBusy('share'); setErr(undefined);
     try {
-      await onEr('Share the win', progs.er.methods.post(`Won a duel: +${winnings.toFixed(2)} USDC.`, 2, duel, NO_REPLY).accountsPartial({ author: me, board: P.board(FEED_BOARD) }));
+      // board 1 is the public calls feed; kind 2 is a clash, its ref the duel id
+      await send('Share the win', 'social', 'post', [1, `Won a duel: +${winnings.toFixed(2)} USDC.`, 2, duel, 18446744073709551615n]);
       setShared(true);
     } catch (e) { setErr(errText(e)); } finally { setBusy(null); }
   };
@@ -94,10 +93,10 @@ export function WinExtras({ chain, duel, winnings }: { chain: Chain; duel: Publi
         <Card style={{ padding: 12, backgroundColor: '#0D0D10' }}>
           <Txt v="label">{st.climbed > 0 ? `Up ${st.climbed} spot${st.climbed === 1 ? '' : 's'} in ${st.name}` : `#${st.place} in ${st.name}`}</Txt>
           {st.rows.slice(0, 4).map((r, i) => (
-            <Row key={r.owner.toBase58()} style={{ gap: 10, marginTop: 8, backgroundColor: me && r.owner.equals(me) ? 'rgba(171,159,242,0.15)' : 'transparent', borderRadius: 10, padding: 4 }}>
+            <Row key={r.owner} style={{ gap: 10, marginTop: 8, backgroundColor: me && same(r.owner, me) ? 'rgba(171,159,242,0.15)' : 'transparent', borderRadius: 10, padding: 4 }}>
               <Txt v="label" style={{ width: 26, ...FONT.bold }}>{i + 1}</Txt>
-              <ProfileAvatar p={names.get(r.owner.toBase58())} size={26} />
-              <Txt v="label" style={{ flex: 1 }} lines={1}>{names.get(r.owner.toBase58())?.name ?? 'member'}</Txt>
+              <ProfileAvatar p={names.get(r.owner.toLowerCase())} size={26} />
+              <Txt v="label" style={{ flex: 1 }} lines={1}>{names.get(r.owner.toLowerCase())?.name ?? 'member'}</Txt>
               <Txt v="small">{r.rp} pts</Txt>
             </Row>
           ))}

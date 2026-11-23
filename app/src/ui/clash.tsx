@@ -10,27 +10,18 @@ import { ProfileAvatar, STOCK_ART } from './feed';
 import { ART, Txt } from './kit';
 import { C, F, FONT, fmtUsd } from './tokens';
 
-const COIN_NAME: Record<string, string> = { SOL: 'Solana', BTC: 'Bitcoin', ETH: 'Ethereum', NVDA: 'NVIDIA', TSLA: 'Tesla', AAPL: 'Apple', SPY: 'S&P 500', GOOGL: 'Alphabet' };
-const COIN_COLOR: Record<string, string> = { SOL: '#9B6BFF', BTC: '#F7931A', ETH: '#7C8CFF', NVDA: '#5B6CFF', TSLA: '#F0468C', AAPL: '#E8E2D4', SPY: '#FFC94A', GOOGL: '#3DDC97' };
+const COIN_NAME: Record<string, string> = { BTC: 'Bitcoin', ETH: 'Ethereum', VVV: 'Venice', NVDA: 'NVIDIA', TSLA: 'Tesla', AAPL: 'Apple', AMZN: 'Amazon', GOOGL: 'Alphabet', META: 'Meta', MSFT: 'Microsoft' };
+const COIN_COLOR: Record<string, string> = { BTC: '#F7931A', ETH: '#7C8CFF', VVV: '#E8E2D4', NVDA: '#5B6CFF', TSLA: '#F0468C', AAPL: '#E8E2D4', AMZN: '#FFC94A', GOOGL: '#3DDC97', META: '#5B6CFF', MSFT: '#3DDC97' };
 export const coinName = (sym: string) => COIN_NAME[sym] ?? sym;
 export const symbolsIn = (mask: number) => COIN_SYMBOLS.filter((_, i) => mask & (1 << i));
 
-/** Leverage chips for a perps clash (the program allows 1x to 100x). */
+/** Leverage chips for a perps clash (ClashyArena allows up to 1000x; the app offers these). */
 export const PERPS_LEVERAGE = [2, 5, 10, 25, 50] as const;
-/** Nonces at or above this carry a perps clash's leverage (open-time ms x 1000 + leverage). Plain clashes use open-time ms. */
-const PERPS_NONCE = 1e14;
-/**
- * A perps clash advertises its leverage in the nonce it is opened with, so the board and the joiner know it before
- * anyone picks. Each player's leverage is still sealed in their own pick and recorded by the program at reveal.
- */
-export const perpsNonce = (lev: number) => Date.now() * 1000 + Math.max(1, Math.min(100, Math.round(lev)));
-/** The leverage a clash was opened at: 1 for a plain clash. */
-export const clashLev = (nonce: number) => (nonce >= PERPS_NONCE ? Math.max(1, Math.min(100, nonce % 1000)) : 1);
 /** Where a leveraged position is liquidated (a 100% loss): entry x (1 - 1/lev) long, entry x (1 + 1/lev) short. */
 export const liqPrice = (entry: number, call: number, lev: number) => (call === 2 ? entry * (1 + 1 / lev) : entry * (1 - 1 / lev));
 
 /** Real logos for the crypto coins (the stocks' logos are STOCK_ART). */
-const COIN_LOGO: Record<string, number> = { SOL: ART.logoSOL, BTC: ART.logoBTC, ETH: ART.logoETH };
+const COIN_LOGO: Record<string, number> = { BTC: ART.logoBTC, ETH: ART.logoETH, VVV: ART.logoVVV, AMZN: ART.logoAMZN, META: ART.logoMETA, MSFT: ART.logoMSFT };
 /** A coin or stock as a token: its real logo in a circle (a lettered disc only for an unknown symbol). */
 export function CoinToken({ sym, size = 120 }: { sym: string; size?: number }) {
   const logo = STOCK_ART[sym] ?? COIN_LOGO[sym];
@@ -88,7 +79,7 @@ export function CoinRoll({ pool, landed, size = 150 }: { pool: string[]; landed?
         </Animated.View>
       </View>
       <Text style={{ ...FONT.display, fontSize: 34, color: C.ink, marginTop: 12, letterSpacing: -0.5 }}>{landed ? coinName(sym) : 'Rolling…'}</Text>
-      <Txt v="small" color={landed ? '#FFC94A' : C.muted}>{landed ? 'Rolled by MagicBlock VRF' : 'MagicBlock VRF is picking one for both of you'}</Txt>
+      <Txt v="small" color={landed ? '#FFC94A' : C.muted}>{landed ? 'Rolled by Pyth Entropy' : 'Pyth Entropy is picking one for both of you'}</Txt>
     </View>
   );
 }
@@ -110,8 +101,8 @@ export function CallButtons({ onUp, onDown, disabled, upLabel = 'UP', downLabel 
 }
 
 /** Live tug-of-war: both scores, a bar that leans to whoever is ahead, the clock. */
-export function LiveBoard({ me, rival, rivalPic, myPnl, theirPnl, myCall, theirCall, sym, price, entry, left, onRollup, perps }: {
-  me?: Profile; rival?: Profile; /** A picture for the rival instead of a player avatar (Clashy Bot). */ rivalPic?: ReactNode; myPnl: number; theirPnl: number; myCall: number; theirCall: number; sym: string; price: number | null; entry: number; left: number | null; onRollup: boolean;
+export function LiveBoard({ me, rival, rivalPic, myPnl, theirPnl, myCall, theirCall, sym, price, entry, left, live, perps }: {
+  me?: Profile; rival?: Profile; /** A picture for the rival instead of a player avatar (Clashy Bot). */ rivalPic?: ReactNode; myPnl: number; theirPnl: number; myCall: number; theirCall: number; sym: string; price: number | null; entry: number; left: number | null; live: boolean;
   /** A perps clash: each side's leverage and whether the chain knocked it out. */
   perps?: { myLev: number; theirLev: number; myKo: boolean; theirKo: boolean };
 }) {
@@ -122,9 +113,9 @@ export function LiveBoard({ me, rival, rivalPic, myPnl, theirPnl, myCall, theirC
   return (
     <View>
       <View style={{ alignItems: 'center', marginBottom: 14 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: onRollup ? 'rgba(240,70,140,0.16)' : '#1A1A20', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 5 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: live ? 'rgba(240,70,140,0.16)' : '#1A1A20', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 5 }}>
           <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: C.opp }} />
-          <Txt v="small" color={C.ink} style={{ ...FONT.semi, fontSize: 12 }}>{onRollup ? 'LIVE' : 'Final bell · settling'}</Txt>
+          <Txt v="small" color={C.ink} style={{ ...FONT.semi, fontSize: 12 }}>{live ? 'LIVE' : 'Final bell · settling'}</Txt>
         </View>
         <Text style={{ ...FONT.display, fontSize: 64, color: C.ink, marginTop: 10, letterSpacing: -1 }}>{left !== null ? (left >= 60 ? `${Math.floor(left / 60)}:${String(Math.floor(left % 60)).padStart(2, '0')}` : `${Math.ceil(left)}`) : '…'}</Text>
         <Txt v="small">{coinName(sym)} {price ? fmtUsd(price) : '…'} · {move >= 0 ? '+' : ''}{move.toFixed(3)}% since the start</Txt>

@@ -36,7 +36,7 @@ const MAIN: TourStep[] = [
   { route: '/', chapter: 'Home', target: 'home-bell', radius: 20, title: 'Never miss a hit.', body: 'Likes, replies and challenges land here.' },
   { route: '/', chapter: 'Home', target: 'home-add', radius: 20, title: 'Load your war chest.', body: 'Add USDC and play for real.',
     alts: [{ target: 'home-signin', title: "One tap and you're in.", body: 'Sign in to play for real money.' }] },
-  { route: '/', chapter: 'Home', target: 'home-worth', radius: 18, title: 'Your war chest.', body: 'Wallet, Stash and stocks, live from Solana. Tap for the breakdown.',
+  { route: '/', chapter: 'Home', target: 'home-worth', radius: 18, title: 'Your war chest.', body: 'Wallet, Stash and stocks, live from Base. Tap for the breakdown.',
     alts: [{ target: 'home-pitch', title: 'Proof, not hype.', body: 'Every call shows the real shares behind it.' }] },
   { route: '/', chapter: 'Home', target: 'home-topcalls', radius: 22, title: 'Follow the money.', body: "The best real positions behind today's calls. Tap one to see it." },
   { route: '/', chapter: 'Home', target: 'home-live', radius: 32, title: 'Fights happening now.', body: 'Each bubble is a clash live on chain. Tap in to watch.' },
@@ -52,7 +52,7 @@ const MAIN: TourStep[] = [
   { route: '/chats', chapter: 'Chats', target: 'chats-new', radius: 20, title: 'Slide into their DMs.', body: 'Message any player. Stickers and 🔥 included.' },
 
   { route: '/chats', chapter: 'Play', target: 'tab-play', radius: 18, title: 'The big button.', body: 'Tap it from anywhere to pick a game.' },
-  { route: '/arena', chapter: 'Play', target: 'arena-wallet', radius: 20, title: 'Your fighting money.', body: 'Real USDC on Solana. Tap to add or cash out.' },
+  { route: '/arena', chapter: 'Play', target: 'arena-wallet', radius: 20, title: 'Your fighting money.', body: 'Real USDC on Base. Tap to add or cash out.' },
   { route: '/arena', chapter: 'Play', target: 'arena-clash', radius: 30, title: '1v1. Best call takes the pot.', body: 'Same coin, two sealed calls. From $5.' },
   { route: '/arena', chapter: 'Play', target: 'arena-allgames', radius: 24, title: '150 more games.', body: 'Memes, perps, stocks and party rooms. Free to play.' },
   { route: '/arena', chapter: 'Play', target: 'arena-royale', radius: 26, title: 'Last one standing.', body: 'Up to 16 players, a call every 10 seconds. $2 in.' },

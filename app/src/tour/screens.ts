@@ -22,8 +22,8 @@ export const SCREEN_TOURS: Record<string, TourStep[]> = {
     { target: 'lb-ladder', radius: 16, title: 'Rookie to Legend.', body: 'Ten ranks. Points come only from settled clashes.' },
   ],
   wallet: [
-    { target: 'wallet-balance', radius: 18, title: 'Cash, ready to fight.', body: 'Your USDC on Solana. Clashy pays every network fee.' },
-    { target: 'wallet-actions', radius: 30, title: 'Load up. Cash out.', body: 'Add USDC, send it to any Solana address, or receive it.' },
+    { target: 'wallet-balance', radius: 18, title: 'Cash, ready to fight.', body: 'Your USDC on Base. Clashy pays every network fee.' },
+    { target: 'wallet-actions', radius: 30, title: 'Load up. Cash out.', body: 'Add USDC, send it to any Base address, or receive it.' },
     { target: 'wallet-activity', radius: 18, title: 'Every dollar, on the record.', body: 'Your real USDC moves. Tap one to see it on the explorer.' },
   ],
   stash: [
@@ -33,7 +33,7 @@ export const SCREEN_TOURS: Record<string, TourStep[]> = {
     { target: 'stash-limits', radius: 22, title: 'Your limits, on chain.', body: 'Cap your daily stakes or take a break. The program enforces it.' },
   ],
   portfolio: [
-    { target: 'port-worth', radius: 18, title: 'Everything you own, one number.', body: 'Wallet, Stash, stocks and squad chests, read live from Solana.' },
+    { target: 'port-worth', radius: 18, title: 'Everything you own, one number.', body: 'Wallet, Stash, stocks and squad chests, read live from Base.' },
     { target: 'port-chart', radius: 22, title: 'Rewind the tape.', body: 'Pick 1H, 24H or 7D. Drag across the chart to scrub.' },
     { target: 'port-alloc', radius: 22, title: 'See where it sits.', body: 'Cash, Stash, stocks and chests, each as a share of the total.' },
     { target: 'port-stocks', radius: 22, title: 'Real shares, real P&L.', body: 'Profit since you bought. Tap a stock for its page.',
@@ -76,7 +76,7 @@ export const SCREEN_TOURS: Record<string, TourStep[]> = {
   squadchat: [
     { target: 'sc-channels', radius: 14, title: 'Two rooms, one squad.', body: 'Hang out in #general. Post your stock buys in #trades.' },
     { target: 'sc-clash', radius: 17, title: 'Challenge the whole squad.', body: 'Post a 5 USDC clash card anyone in the squad can accept.' },
-    { target: 'sc-thread', radius: 16, title: 'On chain, every word.', body: 'Live on the rollup. Swipe to reply, hold to react.' },
+    { target: 'sc-thread', radius: 16, title: 'On chain, every word.', body: 'Live on Base. Swipe to reply, hold to react.' },
     { target: 'sc-composer', radius: 22, title: 'Say it in 120 bytes.', body: 'Stickers and emoji, plus 📎 for a clash challenge.' },
   ],
   practiceclash: [
@@ -135,7 +135,7 @@ export const SCREEN_TOURS: Record<string, TourStep[]> = {
     { target: 'set-replay', radius: 16, title: 'Lost? Run it back.', body: 'Tap here to replay the tour and every screen tip.' },
   ],
   editprofile: [
-    { target: 'ep-avatars', radius: 24, title: 'Pick your face.', body: 'Tap a clay avatar. Saved on Solana, fee on us.' },
+    { target: 'ep-avatars', radius: 24, title: 'Pick your face.', body: 'Tap a clay avatar. Saved on Base, fee on us.' },
     { target: 'ep-bio', radius: 18, title: 'Talk your talk.', body: 'Up to 160 characters. Add a link just below.' },
     { target: 'ep-private', radius: 20, title: 'Go private.', body: 'Followers have to ask first. Your record stays public.' },
     { target: 'ep-save', radius: 27, title: 'Lock it in.', body: 'Nothing changes until you tap Save.' },

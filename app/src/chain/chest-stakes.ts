@@ -1,23 +1,21 @@
-// Your share of each squad chest, read from chain: every Member account whose wallet is you (seeds "member", clan,
-// wallet) gives your chest shares and what you put in; the Clan account gives the chest's USDC and total shares.
-// Shares redeem pro rata (withdraw_chest), so your share is worth shares × chest / total shares, in USDC.
-import { BN } from '@coral-xyz/anchor';
-import { PublicKey } from '@solana/web3.js';
-import { clanName } from './client';
-import { reader } from './social';
+// Your share of each squad chest, read from chain: ClashyClans.members(squad, you) gives your chest shares and what you
+// put in; the squad gives the chest's USDC and total shares. Shares redeem pro rata (withdrawChest), so your share is
+// worth shares × chest / total shares, in USDC.
+import { clanName, readMany, type Address } from './client';
+import { memberships } from './events';
+import { allClans } from './reads';
 
-export type ChestStake = { clan: PublicKey; name: string; crest: number; value: number; deposit: number };
+export type ChestStake = { clan: string; name: string; crest: number; value: number; deposit: number };
 
-export async function readChestStakes(me: PublicKey): Promise<ChestStake[]> {
-  const mine = await reader.account.member.all([{ memcmp: { offset: 40, bytes: me.toBase58() } }]);
+export async function readChestStakes(me: Address): Promise<ChestStake[]> {
+  const [ms, clans] = await Promise.all([memberships(), allClans()]);
+  const mine = clans.filter(({ id }) => ms.get(id)?.has(me.toLowerCase()));
   if (!mine.length) return [];
-  const keys = mine.map((m) => m.account.clan);
-  const clans = await reader.account.clan.fetchMultiple(keys);
-  return clans.flatMap((c, i) => {
-    const shares = new BN(mine[i].account.shares.toString());
-    if (!c || shares.isZero()) return [];
-    const total = new BN(c.shares.toString());
-    const units = total.isZero() ? new BN(0) : shares.mul(new BN(c.chest.toString())).div(total);
-    return [{ clan: keys[i], name: clanName(c.name), crest: c.crest, value: Number(units.toString()) / 1e6, deposit: Number(mine[i].account.deposit.toString()) / 1e6 }];
+  const rows = await readMany(mine.map(({ id }) => ({ k: 'clans' as const, fn: 'members', args: [id, me] })));
+  return mine.flatMap(({ id, c }, i) => {
+    const [, deposit, shares] = rows[i] as [boolean, bigint, bigint, number];
+    if (shares === 0n) return [];
+    const units = c.shares === 0n ? 0n : (shares * c.chest) / c.shares;
+    return [{ clan: String(id), name: clanName(c.name), crest: c.crest, value: Number(units) / 1e6, deposit: Number(deposit) / 1e6 }];
   });
 }

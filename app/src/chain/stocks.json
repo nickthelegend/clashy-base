@@ -1,60 +1,12 @@
 {
- "snapshotAt": "2026-11-17T08:00:57.196Z",
- "stocks": [
-  {
-   "symbol": "NVDA",
-   "name": "NVIDIA",
-   "mint": "Xsc9qvGR1efVDFGLrVsmkzv3qi45LTBjeUKSPmx9qEh",
-   "pool": "6R4r93V5fcMzc13CL2enEepDSYcr4Qx3ptZBDwudTXCo",
-   "vaultA": "FaHQ9Ny2U2RkcdapsKVr9pvnt4Mg7n92NdKnvyRzuibH",
-   "vaultB": "5TSHEwRAgHLTYkchrUNiKUL2RvuZgdh3vExbMptWrHoX",
-   "tickSpacing": 2,
-   "stockIsA": true,
-   "coin": 3
-  },
-  {
-   "symbol": "TSLA",
-   "name": "Tesla",
-   "mint": "XsDoVfqeBukxuZHWhdvWHBhgEHjGNst4MLodqsJHzoB",
-   "pool": "9p7abUFv31ycgu9kckvnoqMMvBy67dqTDM2m6HP9xokN",
-   "vaultA": "7AmJBD4kP72fY7xTncNgy1kPVp5TzsYs34zzUeotqbbe",
-   "vaultB": "2NfTohqtneNa5bphKGw1MZNKdyAbV4B7mZDwtkxnYPhN",
-   "tickSpacing": 2,
-   "stockIsA": true,
-   "coin": 4
-  },
-  {
-   "symbol": "AAPL",
-   "name": "Apple",
-   "mint": "XsbEhLAtcf6HdfpFZ5xEMdqW8nfAvcsP5bdudRLJzJp",
-   "pool": "Djdm88bGU5NLHvMEWCZqsbLGd28vL8KeS2mxejTnPzoW",
-   "vaultA": "HgEdPsXdbi15x94DUVsbrvdf6Fc8Wdp5PbaDT9JTo8bN",
-   "vaultB": "EnwJjGQZyKjVqWbqYKHGFrmuS7DpowTrAyDzYNn6asdU",
-   "tickSpacing": 2,
-   "stockIsA": true,
-   "coin": 5
-  },
-  {
-   "symbol": "SPY",
-   "name": "S&P 500",
-   "mint": "XsoCS1TfEyfFhfvj8EtZ528L3CaKBDBRqRapnBbDF2W",
-   "pool": "gef4pD5g6GJSjX7hfXKUfhCVpE89BzX9TXnXJNW6kSt",
-   "vaultA": "4uaNbrnccYS8faYwgZgUVGLwNr3P6t3qYyfmhq21gpHq",
-   "vaultB": "6pYFU9shKFEeaddgLQ5tS6oUNhh1BhMeZomLAx3XZr9N",
-   "tickSpacing": 1,
-   "stockIsA": true,
-   "coin": 6
-  },
-  {
-   "symbol": "GOOGL",
-   "name": "Alphabet",
-   "mint": "XsCPL9dNWBMvFtTmwcCA5v3xWPSMEBCszbQdiLLq6aN",
-   "pool": "GxgCVoHKS4yWz2DqYML2vgXDLVHCwGSy76MMjbKejnZk",
-   "vaultA": "GqK2WruMaPQfrTXtBMvFiwFWFFRamiQSF5buB1Li2b87",
-   "vaultB": "BrNhG5Au9WCaPjKr9BGb5wGCMvhjSffBaGNgPw1jxZPX",
-   "tickSpacing": 8,
-   "stockIsA": true,
-   "coin": 7
-  }
- ]
+  "checkedAt": "2026-11-23T21:10:00Z",
+  "source": "Coinbase tokenized stocks (B20, 8 decimals) on Base mainnet and their deepest Uniswap v3 USDC pool (factory 0x33128a8fC17869897dcE68Ed026d694621f6FDfD), checked with cast",
+  "stocks": [
+    { "symbol": "NVDA", "name": "NVIDIA", "token": "0xb20000000000000000000078ee7ce2fE4908108C", "pool": "0x60661b315553EB81872deEA9a66d567Cf0CCd33B", "fee": 3000, "coin": 3 },
+    { "symbol": "AAPL", "name": "Apple", "token": "0xb200000000000000000000C2e324d24d7eEcd1fb", "pool": "0x97F35d1E92795327614BE000cd18cba1Be2c1931", "fee": 3000, "coin": 4 },
+    { "symbol": "AMZN", "name": "Amazon", "token": "0xb200000000000000000000d9192b6B456483C2E8", "pool": "0x7F030e5fD657795C0937a3e8af2929Fd90DA91C7", "fee": 10000, "coin": 5 },
+    { "symbol": "GOOGL", "name": "Alphabet", "token": "0xb2000000000000000000002D0BA3164cc74f58B7", "pool": "0x1f52F46BaC657564c31122b12b43A459E09273C8", "fee": 10000, "coin": 6 },
+    { "symbol": "META", "name": "Meta", "token": "0xb2000000000000000000008bC8786B856E61707C", "pool": "0x583919ec1975a1238C50e1940911894ee6912476", "fee": 3000, "coin": 7 },
+    { "symbol": "MSFT", "name": "Microsoft", "token": "0xB200000000000000000000Ab99cFa739E253872B", "pool": "0xD73cBeCC0F62C7C1704332ED119514d6d84DC607", "fee": 10000, "coin": -1 }
+  ]
 }

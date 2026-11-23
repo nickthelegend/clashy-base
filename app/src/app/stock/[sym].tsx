@@ -9,14 +9,14 @@ import { useEffect, useMemo, useState, type ComponentRef, type ReactNode } from 
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ComputeBudgetProgram, PublicKey } from '@solana/web3.js';
-import { BN, FEED_BOARD, P, USDC, usdcAta } from '@/chain/client';
+import { USDC, same, type Address } from '@/chain/client';
+import { addressRef } from '@/chain/calls';
 import { errText, useChain } from '@/chain/useChain';
 import {
   holdingKey, isTestAccount, readHoldings, readPortfolio, readStash, useBoard, usePoll, usePrices, useProfiles,
   type Holding, type Post, type Profile,
 } from '@/chain/social';
-import { SHARE, STOCKS, createStockAtaIx, minSharesFor, minUsdcFor, stockBySymbol, swapAccounts, type Stock } from '@/chain/stocks';
+import { SHARE, STOCKS, minSharesFor, minUsdcFor, stockBySymbol, type Stock } from '@/chain/stocks';
 import { AmountSheet } from '@/ui/amount';
 import { PostItem, ProfileAvatar, STOCK_ART } from '@/ui/feed';
 import { Search as SearchIcon, Swords } from '@/ui/icons';
@@ -109,17 +109,17 @@ function StockPage({ st }: { st: Stock }) {
   const insets = useSafeAreaInsets();
   const col = useDeskColumn(720);
   const chain = useChain();
-  const { me, progs, sponsor, bal, onBase, onEr, wallet, hasProfile } = chain;
-  const mint = useMemo(() => new PublicKey(st.mint), [st.mint]);
+  const { me, sponsor, bal, send, wallet, hasProfile } = chain;
+  const mint = st.token;
 
   const prices = usePrices();
   const profiles = useProfiles();
   const board = useBoard();
-  const port = usePoll(() => (me ? readPortfolio(me) : Promise.resolve([])), 5000, [me?.toBase58(), chain.tick]);
-  const stash = usePoll(() => (me ? readStash(me) : Promise.resolve(null)), 5000, [me?.toBase58(), chain.tick]);
+  const port = usePoll(() => (me ? readPortfolio(me) : Promise.resolve([])), 5000, [me, chain.tick]);
+  const stash = usePoll(() => (me ? readStash(me) : Promise.resolve(null)), 5000, [me, chain.tick]);
 
   const profMap = profiles.status === 'ready' ? profiles.data : new Map<string, Profile>();
-  const myProfile = me ? profMap.get(me.toBase58()) : undefined;
+  const myProfile = me ? profMap.get(me.toLowerCase()) : undefined;
   const px = prices.status === 'ready' ? prices.data : {};
   const price = px[st.symbol] as number | undefined;
 
@@ -134,22 +134,22 @@ function StockPage({ st }: { st: Stock }) {
 
   // calls on this stock: top-level posts that carry this stock
   const posts = board.status === 'ready' ? board.data : [];
-  const calls = posts.filter((p) => p.kind === 1 && p.refkey.equals(mint));
+  const calls = posts.filter((p) => p.kind === 1 && p.refkey.toLowerCase() === addressRef(mint));
 
   // every real player (and every caller) × this stock → their Holding
   const owners = useMemo(() => {
     const seen = new Set<string>();
-    const out: PublicKey[] = [];
-    const add = (k: PublicKey) => { const s = k.toBase58(); if (!seen.has(s)) { seen.add(s); out.push(k); } };
+    const out: Address[] = [];
+    const add = (k: Address) => { const s = k.toLowerCase(); if (!seen.has(s)) { seen.add(s); out.push(k); } };
     profMap.forEach((p) => { if (!isTestAccount(p)) add(p.owner); });
     calls.forEach((p) => add(p.author));
     if (me) add(me);
     return out;
-  }, [profiles.status === 'ready' ? [...profMap.keys()].join(',') : '', calls.map((c) => c.author.toBase58()).join(','), me?.toBase58()]); // eslint-disable-line react-hooks/exhaustive-deps
-  const holdings = usePoll(() => readHoldings(owners.map((owner) => ({ owner, mint }))), 6000, [owners.map((o) => o.toBase58()).join(','), chain.tick]);
+  }, [profiles.status === 'ready' ? [...profMap.keys()].join(',') : '', calls.map((c) => c.author).join(','), me]); // eslint-disable-line react-hooks/exhaustive-deps
+  const holdings = usePoll(() => readHoldings(owners.map((owner) => ({ owner, mint }))), 6000, [owners.join(','), chain.tick]);
   const holdMap = holdings.status === 'ready' ? holdings.data : new Map<string, Holding>();
   const holders = [...holdMap.values()]
-    .filter((h) => h.shares > 0 && profMap.has(h.owner.toBase58()) && !isTestAccount(profMap.get(h.owner.toBase58())))
+    .filter((h) => h.shares > 0 && profMap.has(h.owner.toLowerCase()) && !isTestAccount(profMap.get(h.owner.toLowerCase())))
     .map((h) => ({ h, value: price ? h.shares * price : 0, pnl: price ? h.shares * price - h.cost : 0 }))
     .sort((a, b) => b.value - a.value || b.h.shares - a.h.shares);
   const heldValue = holders.reduce((a, x) => a + x.value, 0);
@@ -177,41 +177,35 @@ function StockPage({ st }: { st: Stock }) {
   };
   const openBuy = () => { setErr(undefined); if (!needSignIn()) setBuying(true); };
 
-  // the same buy as the Stash: top the Stash up from the wallet if needed, then stash_invest through the Orca pool
+  // the same buy as the Stash: top the Stash up from the wallet if needed, then invest through the Uniswap pool
   const buyNow = async (usdc: number) => {
-    if (!me || !progs || !sponsor) throw new Error('The relay is offline; try again in a minute');
+    if (!me || !sponsor) throw new Error('The relay is offline; try again in a minute');
     const raw = Math.round(usdc * USDC);
-    const pre = [ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }), createStockAtaIx(sponsor, me, st)];
     const inStash = Math.round((s?.balance ?? 0) * USDC);
     if (inStash < raw) {
       if ((bal ?? 0) * USDC < raw - inStash) throw new Error(`Add ${((raw - inStash) / USDC).toFixed(2)} USDC first`);
-      pre.push(await progs.base.methods.stashSave(new BN(raw - inStash), 0).accountsPartial({ owner: me, ownerUsdc: usdcAta(me) }).instruction());
+      await send(`Save ${((raw - inStash) / USDC).toFixed(2)} USDC`, 'stash', 'save', [BigInt(raw - inStash), 0], { usdc: BigInt(raw - inStash) });
     }
     const min = await minSharesFor(st, raw);
-    const sw = await swapAccounts(me, st, true);
-    await onBase(`Buy ${usdc} USDC of ${st.symbol}`, () => progs.base.methods.stashInvest(new BN(raw), new BN(min))
-      .accountsPartial({ owner: me, payer: sponsor, holding: P.holding(me, mint), sw }).preInstructions(pre).rpc());
+    await send(`Buy ${usdc} USDC of ${st.symbol}`, 'stash', 'invest', [st.token, BigInt(raw), BigInt(min)]);
   };
   // the same sell-all as the Stash: every share back to USDC, into the Stash
   const sellAll = async () => {
-    if (!me || !progs || !sponsor || !pos || busy) return;
+    if (!me || !sponsor || !pos || busy) return;
     setBusy('sell'); setErr(undefined);
     try {
       const raw = Math.floor(pos.shares * SHARE);
       const min = await minUsdcFor(st, raw);
-      const sw = await swapAccounts(me, st, false);
-      await onBase(`Sell ${st.symbol}`, () => progs.base.methods.stashSell(new BN(raw), new BN(min))
-        .accountsPartial({ owner: me, payer: sponsor, holding: P.holding(me, mint), sw })
-        .preInstructions([ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 })]).rpc());
+      await send(`Sell ${st.symbol}`, 'stash', 'sell', [st.token, BigInt(raw), BigInt(min)]);
       after();
       setSelling(false);
     } catch (e) { setErr(errText(e)); } finally { setBusy(null); }
   };
   const like = async (p: Post) => {
-    if (!progs || !me) { wallet.login?.(); return; }
+    if (!me) { wallet.login?.(); return; }
     setLiking(p.seq); setErr(undefined);
     try {
-      await onEr('Like', progs.er.methods.like(new BN(p.seq)).accountsPartial({ liker: me, board: P.board(FEED_BOARD) }));
+      await send('Like', 'social', 'like', [1, BigInt(p.seq)]);
       board.reload();
     } catch (e) { setErr(errText(e)); } finally { setLiking(null); }
   };
@@ -320,10 +314,10 @@ function StockPage({ st }: { st: Stock }) {
         ) : (
           <View style={{ backgroundColor: CARD, borderRadius: 24, overflow: 'hidden' }}>
             {shownHolders.map(({ h, value: v, pnl: g }, i) => {
-              const p = profMap.get(h.owner.toBase58());
-              const isMe = !!me && h.owner.equals(me);
+              const p = profMap.get(h.owner.toLowerCase());
+              const isMe = !!me && same(h.owner, me);
               return (
-                <Pressable key={h.owner.toBase58()} onPress={() => router.push(`/u/${h.owner.toBase58()}` as Href)}
+                <Pressable key={h.owner} onPress={() => router.push(`/u/${h.owner}` as Href)}
                   style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, minHeight: 64, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: '#18181E', backgroundColor: pressed ? '#17171D' : isMe ? 'rgba(171,159,242,0.10)' : 'transparent' })}>
                   <Txt v="label" color={i === 0 ? '#FFD66B' : C.dim} style={{ width: 24, fontVariant: ['tabular-nums'] }}>{i + 1}</Txt>
                   <ProfileAvatar p={p} size={40} />
@@ -368,7 +362,7 @@ function StockPage({ st }: { st: Stock }) {
         )}
 
         <Txt v="small" style={{ marginTop: 22, lineHeight: 18, textAlign: 'center' }}>
-          {st.name} as a real tokenized share. Prices, positions and calls are read live from Solana. Clashy pays every fee.
+          {st.name} as a real tokenized share. Prices, positions and calls are read live from Base. Clashy pays every fee.
         </Txt>
         </TourScroll>
       </ScrollView>
@@ -389,7 +383,7 @@ function StockPage({ st }: { st: Stock }) {
         art={<Image source={STOCK_ART[st.symbol]} style={{ width: 80, height: 80 }} contentFit="contain" />}
         min={1} max={(s?.balance ?? 0) + (bal ?? 0)} presets={[5, 10, 25]}
         confirm={(n) => `Buy $${n.toFixed(2)} of ${st.symbol}`} success={`You own more ${st.name}`}
-        successSub="Real tokenized shares, bought through Orca, now in your own wallet."
+        successSub="Real tokenized shares, bought through Uniswap on Base, now in your Stash."
         onConfirm={async (n) => { await buyNow(n); after(); }} />
 
       <Sheet open={selling} onClose={() => setSelling(false)} title={`Sell ${st.name}`}>

@@ -4,7 +4,7 @@
 
 export type Call = 'up' | 'down';
 export type PaperClash = {
-  id: string; coin: 'SOL' | 'BTC' | 'ETH'; stake: number; lev: number;
+  id: string; coin: 'BTC' | 'ETH' | 'VVV'; stake: number; lev: number;
   call: Call; botCall: Call; botWhy: string;
   entry: number; startedAt: number; endsAt: number;
   exit?: number; endedAt?: number;

@@ -1,16 +1,17 @@
 // The Stash: the savings side of Clashy. A USDC jar only you can open, with a goal; round-ups on every payment you
-// make; a share of every win; real tokenized stocks (xStocks) bought and sold through Orca from the Stash, with the
-// cost kept on chain; and the limits you set on yourself, which the program enforces on every stake.
+// make; a share of every win; Coinbase's tokenized stocks on Base bought and sold through Uniswap from the Stash
+// (ClashyStash), with the cost kept on chain; and the limits you set on yourself, which ClashyProfiles enforces on
+// every stake.
 import { router } from 'expo-router';
 import { useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ComputeBudgetProgram, PublicKey, Transaction } from '@solana/web3.js';
+import { getAddress, isAddress } from 'viem';
 import { Image } from 'expo-image';
-import { BN, P, USDC, sendSponsored, usdcAta, usdcPayIxs } from '@/chain/client';
+import { USDC, sendUsdc } from '@/chain/client';
 import { errText, short, useChain } from '@/chain/useChain';
 import { readPortfolio, readProfile, readStash, usePoll, usePrices } from '@/chain/social';
-import { SHARE, STOCKS, createStockAtaIx, minSharesFor, minUsdcFor, swapAccounts, type Stock } from '@/chain/stocks';
+import { SHARE, STOCKS, minSharesFor, minUsdcFor, type Stock } from '@/chain/stocks';
 import { ClayLoop } from '@/ui/clay';
 import { Lottie } from '@/ui/lottie';
 import { STOCK_ART } from '@/ui/feed';
@@ -47,10 +48,10 @@ export default function StashScreen() {
   const insets = useSafeAreaInsets();
   const col = useDeskColumn(720);
   const chain = useChain();
-  const { me, progs, sponsor, bal, onBase, signer, wallet, hasProfile } = chain;
-  const stash = usePoll(() => (me ? readStash(me) : Promise.resolve(null)), 4000, [me?.toBase58(), chain.tick]);
-  const profile = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 5000, [me?.toBase58(), chain.tick]);
-  const port = usePoll(() => (me ? readPortfolio(me) : Promise.resolve([])), 5000, [me?.toBase58(), chain.tick]);
+  const { me, bal, onBase, send, signer, wallet, hasProfile } = chain;
+  const stash = usePoll(() => (me ? readStash(me) : Promise.resolve(null)), 4000, [me, chain.tick]);
+  const profile = usePoll(() => (me ? readProfile(me) : Promise.resolve(null)), 5000, [me, chain.tick]);
+  const port = usePoll(() => (me ? readPortfolio(me) : Promise.resolve([])), 5000, [me, chain.tick]);
   const prices = usePrices();
   const [busy, setBusy] = useState<string | null>(null);
   const [coin, setCoin] = useState(0);
@@ -75,58 +76,56 @@ export default function StashScreen() {
   };
   const save = (usdc: number) => run(`save${usdc}`, async () => {
     if ((bal ?? 0) < usdc) throw new Error(`Your wallet has ${(bal ?? 0).toFixed(2)} USDC`);
-    await onBase(`Save ${usdc} USDC`, () => progs!.base.methods.stashSave(new BN(usdc * USDC), 0).accountsPartial({ owner: me!, ownerUsdc: usdcAta(me!) }).rpc());
+    const units = BigInt(Math.round(usdc * USDC));
+    await send(`Save ${usdc} USDC`, 'stash', 'save', [units, 0], { usdc: units });
   });
   const takeOut = (usdc: number) => run(`out${usdc}`, async () => {
-    await onBase(`Take ${usdc.toFixed(2)} USDC out`, () => progs!.base.methods.stashWithdraw(new BN(Math.round(usdc * USDC))).accountsPartial({ owner: me!, ownerUsdc: usdcAta(me!) }).rpc());
+    await send(`Take ${usdc.toFixed(2)} USDC out`, 'stash', 'withdraw', [BigInt(Math.round(usdc * USDC))]);
   });
   const buyNow = async (st: Stock, usdc: number) => {
     const raw = Math.round(usdc * USDC);
-    const pre = [ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }), createStockAtaIx(sponsor!, me!, st)];
     const inStash = Math.round((s?.balance ?? 0) * USDC);
     if (inStash < raw) {
       if ((bal ?? 0) * USDC < raw - inStash) throw new Error(`Add ${((raw - inStash) / USDC).toFixed(2)} USDC first`);
-      pre.push(await progs!.base.methods.stashSave(new BN(raw - inStash), 0).accountsPartial({ owner: me!, ownerUsdc: usdcAta(me!) }).instruction());
+      await send(`Save ${((raw - inStash) / USDC).toFixed(2)} USDC`, 'stash', 'save', [BigInt(raw - inStash), 0], { usdc: BigInt(raw - inStash) });
     }
+    // Uniswap's own quote for this size, less 3% for the fee and price impact
     const min = await minSharesFor(st, raw);
-    const sw = await swapAccounts(me!, st, true);
-    await onBase(`Buy ${usdc} USDC of ${st.symbol}`, () => progs!.base.methods.stashInvest(new BN(raw), new BN(min))
-      .accountsPartial({ owner: me!, payer: sponsor!, holding: P.holding(me!, new PublicKey(st.mint)), sw }).preInstructions(pre).rpc());
+    await send(`Buy ${usdc} USDC of ${st.symbol}`, 'stash', 'invest', [st.token, BigInt(raw), BigInt(min)]);
   };
   const sellAll = (st: Stock, shares: number) => run(`sell${st.symbol}`, async () => {
     const raw = Math.floor(shares * SHARE);
     const min = await minUsdcFor(st, raw);
-    const sw = await swapAccounts(me!, st, false);
-    await onBase(`Sell ${st.symbol}`, () => progs!.base.methods.stashSell(new BN(raw), new BN(min))
-      .accountsPartial({ owner: me!, payer: sponsor!, holding: P.holding(me!, new PublicKey(st.mint)), sw })
-      .preInstructions([ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 })]).rpc());
+    await send(`Sell ${st.symbol}`, 'stash', 'sell', [st.token, BigInt(raw), BigInt(min)]);
   });
   const setControls = (patch: { limit?: number; saveBps?: number; roundup?: number }) => run('limits', async () => {
-    await onBase('Update your limits', () => progs!.base.methods.setLimits(new BN(Math.round((patch.limit ?? (prof!.pendingAt ? prof!.pendingLimit : prof!.dailyLimit)) * USDC)), patch.saveBps ?? prof!.saveBps, new BN(Math.round((patch.roundup ?? prof!.roundupStep) * USDC)))
-      .accountsPartial({ owner: me! }).rpc());
+    const limit = Math.round((patch.limit ?? (prof!.pendingAt ? prof!.pendingLimit : prof!.dailyLimit)) * USDC);
+    if (patch.limit !== undefined) await send('Update your daily limit', 'profiles', 'setDailyLimit', [BigInt(limit)]);
+    if (patch.saveBps !== undefined || patch.roundup !== undefined) {
+      await send('Update your saving', 'profiles', 'setSaving', [patch.saveBps ?? prof!.saveBps, BigInt(Math.round((patch.roundup ?? prof!.roundupStep) * USDC))]);
+    }
   });
   const takeBreak = (days: number) => run('break', async () => {
-    await onBase(`Take a ${days}-day break`, () => progs!.base.methods.takeBreak(new BN(days * 86_400)).accountsPartial({ owner: me! }).rpc());
+    await send(`Take a ${days}-day break`, 'profiles', 'takeBreak', [BigInt(days * 86_400)]);
   });
   const setGoal = run('goal', async () => {
     const g = Number(goalAmt);
     if (!(g > 0)) throw new Error('Enter a goal in USDC');
-    await onBase('Set your goal', () => progs!.base.methods.setGoal(new BN(Math.round(g * USDC)), goalName.trim().slice(0, 24)).accountsPartial({ owner: me! }).rpc());
+    await send('Set your goal', 'stash', 'setGoal', [BigInt(Math.round(g * USDC)), goalName.trim().slice(0, 24)]);
     setGoalAmt(''); setGoalName(''); setPanel(null);
   });
-  /** Pay anyone in USDC; the change up to your round-up step goes to the Stash in the same transaction. */
+  /** Pay anyone in USDC; the change up to your round-up step goes to the Stash right after. */
   const pay = run('pay', async () => {
-    let to: PublicKey;
-    try { to = new PublicKey(payTo.trim()); } catch { throw new Error('That is not a Solana address'); }
+    if (!isAddress(payTo.trim())) throw new Error('That is not a Base address');
+    const to = getAddress(payTo.trim());
     const amt = Number(payAmt);
     if (!(amt > 0)) throw new Error('Enter an amount');
     const units = Math.round(amt * USDC);
     const step = Math.round((prof?.roundupStep ?? 0) * USDC);
     const roundup = step > 0 && units % step !== 0 ? step - (units % step) : 0;
     if ((units + roundup) / USDC > (bal ?? 0)) throw new Error(`You have ${(bal ?? 0).toFixed(2)} USDC`);
-    const tx = new Transaction().add(...usdcPayIxs(sponsor!, me!, to, units));
-    if (roundup > 0) tx.add(await progs!.base.methods.stashSave(new BN(roundup), 1).accountsPartial({ owner: me!, ownerUsdc: usdcAta(me!) }).instruction());
-    await onBase(`Pay ${amt} USDC to ${short(to.toBase58())}${roundup ? ` · ${(roundup / USDC).toFixed(2)} round-up saved` : ''}`, () => sendSponsored(tx, 'base', signer!));
+    await onBase(`Pay ${amt} USDC to ${short(to)}`, () => sendUsdc(signer!, to, amt));
+    if (roundup > 0) await send(`Save ${(roundup / USDC).toFixed(2)} USDC round-up`, 'stash', 'save', [BigInt(roundup), 1], { usdc: BigInt(roundup) });
     setPayAmt(''); setPanel(null);
   });
 
@@ -150,7 +149,7 @@ export default function StashScreen() {
       {!me || hasProfile === false ? (
         <Card style={{ padding: 16 }}>
           <Txt v="label">{wallet.status === 'out' ? 'Sign in to open your Stash' : 'Pick your name on Home first'}</Txt>
-          <Txt v="small" style={{ marginTop: 4 }}>Your Stash is a savings jar on Solana that only you can open: round-ups, a slice of your wins, and real stocks.</Txt>
+          <Txt v="small" style={{ marginTop: 4 }}>Your Stash is a savings jar on Base that only you can open: round-ups, a slice of your wins, and real stocks.</Txt>
           <Btn title={wallet.status === 'out' ? 'Sign in' : 'Go to Home'} kind="white" style={{ marginTop: 12 }} onPress={() => (wallet.status === 'out' ? wallet.login?.() : router.replace('/'))} />
         </Card>
       ) : (
@@ -213,7 +212,7 @@ export default function StashScreen() {
           {/* stocks */}
           <Row style={{ justifyContent: 'space-between', marginTop: 28, marginBottom: 4 }}>
             <Text style={{ ...FONT.semi, fontSize: 19, letterSpacing: -0.3, color: C.ink }}>Stocks</Text>
-            <Txt v="small">Real shares · via Orca</Txt>
+            <Txt v="small">Real shares · via Uniswap</Txt>
           </Row>
           {STOCKS.map((st) => {
             const pos = port.status === 'ready' ? port.data.find((x) => x.stock.symbol === st.symbol) : undefined;
@@ -264,13 +263,13 @@ export default function StashScreen() {
       )}
       <AmountSheet open={amt?.kind === 'add'} onClose={() => setAmt(null)} title="Add to your Stash" sub={`From your wallet · ${(bal ?? 0).toFixed(2)} USDC`} max={bal ?? 0} presets={[5, 10, 25]}
         confirm={(n) => `Save $${n.toFixed(2)}`} success="Saved to your Stash" successSub="It can't be staked. Take it out any time."
-        onConfirm={async (n) => { await onBase(`Save ${n} USDC`, () => progs!.base.methods.stashSave(new BN(Math.round(n * USDC)), 0).accountsPartial({ owner: me!, ownerUsdc: usdcAta(me!) }).rpc()); after(); }} />
+        onConfirm={async (n) => { const u = BigInt(Math.round(n * USDC)); await send(`Save ${n} USDC`, 'stash', 'save', [u, 0], { usdc: u }); after(); }} />
       <AmountSheet open={amt?.kind === 'out'} onClose={() => setAmt(null)} title="Take out" sub={`To your wallet · ${(s?.balance ?? 0).toFixed(2)} USDC in the Stash`} max={s?.balance ?? 0} presets={[5, 10]}
         confirm={(n) => `Take out $${n.toFixed(2)}`} success="Back in your wallet" successSub="Your Stash is yours: no lockups, no fees."
-        onConfirm={async (n) => { await onBase(`Take ${n} USDC out`, () => progs!.base.methods.stashWithdraw(new BN(Math.round(n * USDC))).accountsPartial({ owner: me!, ownerUsdc: usdcAta(me!) }).rpc()); after(); }} />
+        onConfirm={async (n) => { await send(`Take ${n} USDC out`, 'stash', 'withdraw', [BigInt(Math.round(n * USDC))]); after(); }} />
       <AmountSheet open={amt?.kind === 'buy'} onClose={() => setAmt(null)} title={amt?.st ? `Buy ${amt.st.name}` : 'Buy'} sub={amt?.st ? `${amt.st.symbol} at ${px[amt.st.symbol] ? fmtUsd(px[amt.st.symbol]) : '…'} · from your Stash, topped up from your wallet` : undefined}
         art={amt?.st ? <Image source={STOCK_ART[amt.st.symbol]} style={{ width: 80, height: 80 }} contentFit="contain" /> : undefined} min={1} max={(s?.balance ?? 0) + (bal ?? 0)} presets={[5, 10, 25]}
-        confirm={(n) => `Buy $${n.toFixed(2)} of ${amt?.st?.symbol ?? ''}`} success={`You own more ${amt?.st?.name ?? ''}`} successSub="Real tokenized shares, bought through Orca, now in your own wallet."
+        confirm={(n) => `Buy $${n.toFixed(2)} of ${amt?.st?.symbol ?? ''}`} success={`You own more ${amt?.st?.name ?? ''}`} successSub="Real tokenized shares, bought through Uniswap, now in your Stash."
         onConfirm={async (n) => { if (amt?.st) { await buyNow(amt.st, n); after(); } }} />
       <Sheet open={panel === 'goal'} onClose={() => setPanel(null)} title={goal > 0 ? 'Change your goal' : 'Set a goal'}>
         <View style={{ alignItems: 'center', marginBottom: 12 }}><Image source={ART.goal} style={{ width: 86, height: 86 }} contentFit="contain" /></View>
@@ -298,8 +297,8 @@ export default function StashScreen() {
         {[1, 7, 30].map((d) => <Choice key={d} title={`${d} day${d > 1 ? 's' : ''}`} line={`No clashes or Royales until ${new Date((now + d * 86_400) * 1000).toLocaleDateString()}`} on={false} busy={busy === 'break'} onPress={takeBreak(d)} />)}
       </Sheet>
       <Sheet open={panel === 'pay'} onClose={() => setPanel(null)} title="Pay someone">
-        <Txt v="small" style={{ marginBottom: 12 }}>Send USDC to any Solana address.{(prof?.roundupStep ?? 0) > 0 ? ` The change up to the next $${prof!.roundupStep} goes to your Stash.` : ' Turn on round-ups to save the change.'}</Txt>
-        <TextInput value={payTo} onChangeText={setPayTo} placeholder="Solana address" placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} style={field} />
+        <Txt v="small" style={{ marginBottom: 12 }}>Send USDC to any Base address.{(prof?.roundupStep ?? 0) > 0 ? ` The change up to the next $${prof!.roundupStep} goes to your Stash.` : ' Turn on round-ups to save the change.'}</Txt>
+        <TextInput value={payTo} onChangeText={setPayTo} placeholder="Base address (0x…)" placeholderTextColor={C.muted} autoCapitalize="none" autoCorrect={false} style={field} />
         <TextInput value={payAmt} onChangeText={setPayAmt} placeholder="Amount in USDC" placeholderTextColor={C.muted} keyboardType="decimal-pad" style={[field, { marginTop: 8 }]} />
         {err ? <ErrorLine msg={err} /> : null}
         <Btn title={busy === 'pay' ? 'Paying…' : 'Pay'} style={{ marginTop: 14 }} disabled={!!busy || !payTo || !payAmt} onPress={pay} />
@@ -317,7 +316,7 @@ export default function StashScreen() {
               </View>
               {err ? <ErrorLine msg={err} /> : null}
               <Btn title={busy === `sell${sell.symbol}` ? 'Selling…' : 'Sell all into the Stash'} kind="white" style={{ marginTop: 16 }} disabled={!!busy || !pos} onPress={async () => { if (pos) { await sellAll(sell, pos.shares)(); setSell(null); } }} />
-              <Txt v="small" style={{ textAlign: 'center', marginTop: 8 }}>Sold through Orca at the pool price. The USDC lands in your Stash.</Txt>
+              <Txt v="small" style={{ textAlign: 'center', marginTop: 8 }}>Sold through Uniswap at the pool price. The USDC lands in your Stash.</Txt>
             </>
           );
         })() : null}

@@ -1,26 +1,32 @@
-// What a call is about. A post on the calls board carries a kind and a 32-byte refkey (chain/programs/clashy Post):
-//   0  a plain post                    refkey unused
-//   1  a call on one of the five Stash stocks   refkey = the xStock mint (the author's real position shows on it)
-//   2  a clash                          refkey = the duel account
-//   3  a call on any Solana token       refkey = the token mint (crypto, pump.fun memecoins, any xStock)
-//   4  a call on a perp                 refkey = the Practice market id in ASCII, zero-padded ("phoenix-SOL", "SOL-PERP")
-// Kinds 3 and 4 need no program change: the program stores kind and refkey as they are.
-import { PublicKey } from '@solana/web3.js';
+// What a call is about. A post on the calls board carries a kind and a 32-byte ref (ClashySocial's Posted event):
+//   0  a plain post                    ref unused
+//   1  a call on one of the Stash stocks        ref = the stock token's address (the author's real position shows on it)
+//   2  a clash                          ref = the duel id
+//   3  a call on any Base token         ref = the token's address (crypto, Base memecoins, tokenized stocks)
+//   4  a call on a perp                 ref = the Practice market id in ASCII, zero-padded
+// The contract stores kind and ref as they are.
+import { getAddress, type Hex } from 'viem';
 import { stockByMint } from './stocks';
 
 export const CALL_TOKEN = 3;
 export const CALL_PERP = 4;
 
 /** A perp's market id packed into a refkey (ids are at most 32 ASCII bytes). */
-export function perpRefkey(id: string): PublicKey {
+export function perpRefkey(id: string): Hex {
   const b = new TextEncoder().encode(id);
   if (b.length === 0 || b.length > 32 || /[^\x20-\x7e]/.test(id)) throw new Error(`Can't call ${id}: market ids are 1 to 32 plain characters`);
   const out = new Uint8Array(32);
   out.set(b);
-  return new PublicKey(out);
+  return `0x${[...out].map((x) => x.toString(16).padStart(2, '0')).join('')}`;
 }
-export function perpIdOf(refkey: PublicKey): string | null {
-  const b = refkey.toBytes();
+/** A token address as a 32-byte ref (right-aligned, like an address in a uint256). */
+export const addressRef = (a: string): Hex => `0x${a.slice(2).toLowerCase().padStart(64, '0')}`;
+/** The address in the low 20 bytes of a ref. */
+export const refAddress = (ref: Hex) => getAddress(`0x${ref.slice(-40)}`);
+/** A ref as the uint256 ClashySocial takes. */
+export const refValue = (ref: Hex) => BigInt(ref);
+export function perpIdOf(refkey: Hex): string | null {
+  const b = Uint8Array.from((refkey.slice(2).match(/../g) ?? []).map((x) => parseInt(x, 16)));
   const end = b.indexOf(0) === -1 ? 32 : b.indexOf(0);
   const id = new TextDecoder().decode(b.slice(0, end));
   return /^[\x20-\x7e]{1,32}$/.test(id) ? id : null;
@@ -31,9 +37,9 @@ export type CallTarget =
   | { kind: 'market'; id: string }
   | null;
 /** What a post calls: a Stash stock (shows the author's position), or any Practice market (token or perp). */
-export function callTarget(post: { kind: number; refkey: PublicKey }): CallTarget {
-  if (post.kind === 1) return stockByMint(post.refkey.toBase58()) ? { kind: 'stock', mint: post.refkey.toBase58() } : null;
-  if (post.kind === CALL_TOKEN) return { kind: 'market', id: post.refkey.toBase58() };
+export function callTarget(post: { kind: number; refkey: Hex }): CallTarget {
+  if (post.kind === 1) { const a = refAddress(post.refkey); return stockByMint(a) ? { kind: 'stock', mint: a } : null; }
+  if (post.kind === CALL_TOKEN) return { kind: 'market', id: refAddress(post.refkey) };
   if (post.kind === CALL_PERP) { const id = perpIdOf(post.refkey); return id ? { kind: 'market', id } : null; }
   return null;
 }
@@ -41,10 +47,10 @@ export function callTarget(post: { kind: number; refkey: PublicKey }): CallTarge
 /* ---------- trade posts: a Practice trade attached to a call ----------
  * A call on a market (kind 3 or 4) can carry the author's Practice trade: side, leverage, entry, the exit once it is
  * closed, the margin, when it opened and closed, its profit net of fees once closed, and whether it was liquidated.
- * It rides at the end of the post text after an invisible separator (U+2063), so it needs no program change and costs
+ * It rides at the end of the post text after an invisible separator (U+2063), so it needs no contract change and costs
  * about 45 of the 140 bytes. Practice is paper money kept on the author's device, so the app always labels these
  * "Practice trade · paper money": they are what the author traded, not verified on chain. Real positions stay the
- * Stash-stock calls (kind 1), read from the author's Holding account.
+ * Stash-stock calls (kind 1), read from the author's ClashyStash holding.
  *
  *   L10x@73.25>74.88$500~t4n1ka-t4n3c0=+81.2!
  *   side and leverage, @entry, >exit, $margin, ~opened-closed (unix seconds in base 36), =net profit, ! liquidated

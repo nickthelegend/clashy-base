@@ -1,93 +1,103 @@
-// Web: Privy. Email or Google sign-in; Privy makes the player's Solana wallet on first login and signs silently inside
-// its own frame (the key never reaches this app). The wallet only ever holds USDC: the sponsor relay pays fees and rent.
-// EXPO_PUBLIC_CLASHY_DEV_WALLET=1 swaps Privy for a device test key (automated browser tests on the local stack).
+// Web: Privy when EXPO_PUBLIC_PRIVY_APP_ID is set (email or Google; Privy makes the player's Base wallet on first login
+// and signs inside its own frame, so the key never reaches this app). Without a Privy app, a browser wallet already on
+// Base (Coinbase Wallet, MetaMask) signs instead. The wallet only ever holds USDC: Clashy's relay pays the gas.
+// EXPO_PUBLIC_CLASHY_DEV_WALLET=1 swaps both for a device test key (automated browser tests on the local fork).
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { PrivyProvider, usePrivy } from '@privy-io/react-auth';
-import { useExportWallet, useFundWallet, useSignTransaction, useWallets } from '@privy-io/react-auth/solana';
-import { createSolanaRpc, createSolanaRpcSubscriptions } from '@solana/kit';
-import { IS_LOCAL_NET, NET, PublicKey, REAL_MONEY, type WalletSigner } from './client';
-import { Transaction } from '@solana/web3.js';
+import { PrivyProvider, usePrivy, useWallets, useFundWallet } from '@privy-io/react-auth';
+import { createWalletClient, custom, getAddress, type Address, type EIP1193Provider } from 'viem';
+import { REAL_MONEY, type WalletSigner } from './client';
 import { DeviceWallet, WalletCtx, useWallet, type WalletState } from './walletCore';
 
 export { useWallet };
 const APP_ID = process.env.EXPO_PUBLIC_PRIVY_APP_ID;
 const DEV = process.env.EXPO_PUBLIC_CLASHY_DEV_WALLET === '1';
 
-function Bridge({ children }: { children: ReactNode }) {
-  const { ready, authenticated, user, login, logout, getAccessToken } = usePrivy();
-  const { exportWallet } = useExportWallet();
-  const { fundWallet } = useFundWallet();
+/** A signer over any EIP-1193 provider (Privy's embedded wallet or a browser wallet). */
+function providerSigner(provider: EIP1193Provider, address: Address, kind: WalletSigner['kind'], label: string, authToken?: () => Promise<string | null>): WalletSigner {
+  const w = createWalletClient({ account: address, transport: custom(provider) });
+  return {
+    address, kind, label, authToken,
+    signTypedData: (td) => w.signTypedData({ account: address, ...(td as object) } as never),
+    signMessage: (message) => w.signMessage({ account: address, message }),
+  };
+}
+
+function PrivyBridge({ children }: { children: ReactNode }) {
+  const { ready, authenticated, user, login, logout, getAccessToken, exportWallet } = usePrivy();
   const { wallets, ready: walletsReady } = useWallets();
-  const { signTransaction } = useSignTransaction();
-  // the embedded Solana wallet Privy made for this user, read off the account (never a browser extension's wallet)
-  const address = user?.linkedAccounts.find(
-    (a) => a.type === 'wallet' && (a as { chainType?: string }).chainType === 'solana' && (a as { walletClientType?: string }).walletClientType === 'privy',
-  ) as { address?: string } | undefined;
-  const wallet = address?.address ? wallets.find((w) => w.address === address.address) : undefined;
+  const { fundWallet } = useFundWallet();
+  const [signer, setSigner] = useState<WalletSigner | null>(null);
+  // the embedded wallet Privy made for this user (never a browser extension's wallet)
+  const wallet = wallets.find((w) => w.walletClientType === 'privy');
+  useEffect(() => {
+    let alive = true;
+    if (!wallet || !user) { setSigner(null); return; }
+    wallet.getEthereumProvider().then((p) => {
+      if (alive) setSigner(providerSigner(p as EIP1193Provider, getAddress(wallet.address), 'privy', user.email?.address ?? user.google?.email ?? 'Privy wallet', () => getAccessToken()));
+    }).catch(() => alive && setSigner(null));
+    return () => { alive = false; };
+  }, [wallet?.address, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const state = useMemo<WalletState>(() => {
     if (!ready) return { status: 'loading', signer: null };
     if (!authenticated || !user) return { status: 'out', signer: null, login };
-    if (!wallet) return { status: walletsReady ? 'creating' : 'loading', signer: null, logout };
-    const signer: WalletSigner = {
-      publicKey: new PublicKey(wallet.address),
-      kind: 'privy',
-      label: user.email?.address ?? user.google?.email ?? 'Privy wallet',
-      signTransaction: async (tx) => {
-        const bytes = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
-        const { signedTransaction } = await signTransaction({ transaction: new Uint8Array(bytes), wallet });
-        return Transaction.from(signedTransaction);
-      },
-      authToken: () => getAccessToken(),
-    };
-    // buying USDC only makes sense where it is real: the local fork's USDC comes from the faucet instead
-    // buying USDC (real money) only on a real-money mainnet build; never in the practice beta or on devnet
-    const addFunds = !REAL_MONEY ? undefined : () => { fundWallet({ address: wallet.address, options: { chain: 'solana:mainnet', asset: 'USDC' } }).catch(() => {}); };
+    if (!wallet || !signer) return { status: walletsReady ? 'creating' : 'loading', signer: null, logout };
+    // buying USDC (real money) only on a real-money mainnet build; never on the fork
+    const addFunds = !REAL_MONEY ? undefined : () => { fundWallet({ address: wallet.address, options: { asset: 'USDC' } } as never).catch(() => {}); };
     return { status: 'in', signer, logout, addFunds, exportKey: () => { exportWallet({ address: wallet.address }).catch(() => {}); } };
-  }, [ready, authenticated, user, wallet, walletsReady, login, logout, signTransaction, getAccessToken, exportWallet, fundWallet]);
+  }, [ready, authenticated, user, wallet, signer, walletsReady, login, logout, exportWallet, fundWallet]);
   return <WalletCtx.Provider value={state}>{children}</WalletCtx.Provider>;
 }
 
-function Missing({ children }: { children: ReactNode }) {
-  const value: WalletState = { status: 'setup', signer: null, error: 'Setup required: EXPO_PUBLIC_PRIVY_APP_ID (the Clashy app in the Privy dashboard)' };
-  return <WalletCtx.Provider value={value}>{children}</WalletCtx.Provider>;
+/** No Privy app: a browser wallet already on Base (window.ethereum), connected on tap. */
+function InjectedWallet({ children }: { children: ReactNode }) {
+  const eth = (globalThis as { ethereum?: EIP1193Provider & { isCoinbaseWallet?: boolean; isMetaMask?: boolean } }).ethereum;
+  const [state, setState] = useState<WalletState>({ status: 'loading', signer: null });
+  useEffect(() => {
+    if (!eth) {
+      setState({ status: 'setup', signer: null, error: 'Setup required: EXPO_PUBLIC_PRIVY_APP_ID (Clashy\'s Privy app) for email sign-in, or a browser wallet on Base such as Coinbase Wallet' });
+      return;
+    }
+    const name = eth.isCoinbaseWallet ? 'Coinbase Wallet' : eth.isMetaMask ? 'MetaMask' : 'Browser wallet';
+    const use = (accts: readonly string[]) => setState(accts[0]
+      ? { status: 'in', signer: providerSigner(eth, getAddress(accts[0]), 'injected', name) }
+      : { status: 'out', signer: null, login: () => { eth.request({ method: 'eth_requestAccounts' }).then(use).catch(() => {}); } });
+    eth.request({ method: 'eth_accounts' }).then(use).catch(() => use([]));
+  }, [eth]);
+  return <WalletCtx.Provider value={state}>{children}</WalletCtx.Provider>;
 }
 
-/** Server render and first paint: no Privy yet (it needs the browser), so the wallet reads as loading. */
+/** Server render and first paint: no wallet yet (it needs the browser), so the wallet reads as loading. */
 function Loading({ children }: { children: ReactNode }) {
   return <WalletCtx.Provider value={{ status: 'loading', signer: null }}>{children}</WalletCtx.Provider>;
 }
 
 export function ClashyWallet({ children }: { children: ReactNode }) {
-  // Privy only runs in the browser: rendering it in Expo's server render throws, and symbolicating that error
-  // against the full source map ran Metro out of memory. Mount it after hydration instead.
+  // Privy only runs in the browser: mount it after hydration, never in Expo's server render
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
     if (DEV) console.info('Clashy: device test wallet (EXPO_PUBLIC_CLASHY_DEV_WALLET=1)');
   }, []);
   if (DEV) return <DeviceWallet>{children}</DeviceWallet>;
-  if (!APP_ID) return <Missing>{children}</Missing>;
   if (!mounted) return <Loading>{children}</Loading>;
-  const ws = NET.base.replace(/^http/, 'ws').replace(/:(\d+)$/, (_, p) => `:${Number(p) + 1}`);
+  if (!APP_ID) return <InjectedWallet>{children}</InjectedWallet>;
   return (
     <PrivyProvider
       appId={APP_ID}
       config={{
         loginMethods: ['email', 'google'],
-        embeddedWallets: { ethereum: { createOnLogin: 'off' }, solana: { createOnLogin: 'all-users' }, showWalletUIs: false },
+        embeddedWallets: { ethereum: { createOnLogin: 'all-users' }, showWalletUIs: false },
         appearance: {
           theme: 'dark',
           accentColor: '#AB9FF2',
-          walletChainType: 'solana-only',
+          walletChainType: 'ethereum-only',
           landingHeader: 'Sign in to Clashy',
-          loginMessage: REAL_MONEY ? '18+ only. By signing in you agree to the Terms. No SOL, no seed phrase: fees are on us.' : '18+ only. By signing in you agree to the Terms. Free to play on practice money.',
+          loginMessage: REAL_MONEY ? '18+ only. By signing in you agree to the Terms. No ETH, no seed phrase: fees are on us.' : '18+ only. By signing in you agree to the Terms. Free to play on practice money.',
         },
-        // the cluster this build settles on (the local fork serves mainnet's USDC address)
-        solana: { rpcs: { 'solana:mainnet': { rpc: createSolanaRpc(NET.base), rpcSubscriptions: createSolanaRpcSubscriptions(ws) } } },
       }}
     >
-      <Bridge>{children}</Bridge>
+      <PrivyBridge>{children}</PrivyBridge>
     </PrivyProvider>
   );
 }

@@ -1,6 +1,6 @@
-// On-chain Royale: entries escrowed on Solana, the tournament handed to a MagicBlock rollup, every round each
-// player calls up or down on one coin, wrong or missing calls cost a life, and the survivors split the pot on
-// Solana. Any player's device resolves a round once its timer runs out (resolve_round is permissionless).
+// On-chain Royale on Base (ClashyRoyale): entries escrowed in USDC, Pyth Entropy rolls one coin, every round each
+// player calls up or down, wrong or missing calls cost a life, and the survivors split the pot. Rounds start and end on
+// signed Pyth Pro prices; Clashy's keeper resolves each round and settles (anyone could: resolveRound is permissionless).
 // The look lives in ui/royale.tsx; wallet and transaction proof live in the bottom drawer.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
@@ -10,9 +10,8 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  BN, COIN_SYMBOLS, NET, P, PublicKey, USDC, USDC_MINT, priceOf, random32, readTour, usdcAta, type TourView,
+  COIN_SYMBOLS, CRYPTO_MASK, NET, USDC, allTours, eventFrom, priceOf, priceUpdate, readTour, rollFee, same, type Address, type TourView,
 } from '@/chain/client';
-import { reader } from '@/chain/reads';
 import { useProfiles, type Profile } from '@/chain/social';
 import { TxStrip, WalletCard, errText, short, useChain } from '@/chain/useChain';
 import { CallButtons, coinName } from '@/ui/clash';
@@ -26,15 +25,15 @@ import { BigCta, EDGE, GOLD, Hearts, HowItWorks, OpenRoyale, RoundRing, SURFACE,
 import { Sheet } from '@/ui/sheet';
 import { C, F, FONT, S, fmtUsd } from '@/ui/tokens';
 
-const ACTIVE = 'clashy:chain:tour';
+const ACTIVE = 'clashy:base:tour';
 const NO_COIN = 255;
-/** A coin the VRF oracle has rolled: any of the config's markets (crypto or a tokenized stock), never NO_COIN. */
+/** A coin Pyth Entropy has rolled: any of the Arena's coins (crypto or a stock), never NO_COIN. */
 const rolled = (coin: number) => coin !== NO_COIN && coin < COIN_SYMBOLS.length;
 /** Royale entry, in USDC. */
 const ENTRY_USDC = 2;
 const ROUND_SECS = 10;
 const MAX_ROUNDS = 10;
-/** The program's rake, in basis points. */
+/** ClashyArena's rake, in basis points. */
 const RAKE_BPS = 300;
 /** Lobbies older than this go under "Older": they are real and still open, but most likely abandoned. */
 const STALE_MIN = 30;
@@ -47,18 +46,18 @@ const ago = (ms: number) => {
   const h = Math.round(m / 60);
   return h < 48 ? `opened ${h} h ago` : `opened ${Math.round(h / 24)} days ago`;
 };
-/** What the survivors share once a table is full: every entry minus the rake, as the program computes it. */
+/** What the survivors share once a table is full: every entry minus the rake, as the contract computes it. */
 const potAfterRake = (entryBase: number, n: number) => (entryBase * n - Math.floor((entryBase * n * RAKE_BPS) / 10_000)) / USDC;
 
 export default function OnchainRoyale() {
   const insets = useSafeAreaInsets();
   const col = useDeskColumn(820);
   const chain = useChain(['Resolve round']);
-  const { me: wallet, sponsor, progs, hasPlayer, bal, busy, guard, onBase, onEr, err, setErr } = chain;
+  const { me: wallet, sponsor, hasPlayer, bal, busy, guard, send, err, setErr } = chain;
   const profiles = useProfiles();
   const names: Map<string, Profile> = profiles.status === 'ready' ? profiles.data : new Map();
 
-  const [active, setActive] = useState<PublicKey | null>(null);
+  const [active, setActive] = useState<string | null>(null);
   const [tour, setTour] = useState<TourView | null>(null);
   const [lobby, setLobby] = useState<TourView[]>([]);
   const [lobbyErr, setLobbyErr] = useState<string>();
@@ -66,111 +65,74 @@ export default function OnchainRoyale() {
   const [now, setNow] = useState(Date.now() / 1000);
   const [proof, setProof] = useState(false);
   const [showOld, setShowOld] = useState(false);
-  const inflight = useRef(new Set<string>());
   /** My hearts as last seen, to flash a broken heart the moment I lose one. */
   const myLives = useRef<number | null>(null);
   const [lostK, setLostK] = useState(0);
 
-  // host form (the coin is rolled by MagicBlock VRF once the Royale is created)
+  // host form (Pyth Entropy rolls the coin as soon as the Royale is created)
   const [seats, setSeats] = useState<'2' | '4' | '8' | '16'>('4');
   const [lives, setLives] = useState<'1' | '2' | '3'>('2');
 
-  const setActiveTour = async (k: PublicKey | null) => {
+  const setActiveTour = async (k: string | null) => {
     setActive(k); setTour(null); myLives.current = null;
-    if (k) await AsyncStorage.setItem(ACTIVE, k.toBase58()); else await AsyncStorage.removeItem(ACTIVE);
+    if (k) await AsyncStorage.setItem(ACTIVE, k); else await AsyncStorage.removeItem(ACTIVE);
   };
-  useEffect(() => { AsyncStorage.getItem(ACTIVE).then((v) => v && setActive(new PublicKey(v))).catch(() => {}); }, []);
+  useEffect(() => { AsyncStorage.getItem(ACTIVE).then((v) => v && setActive(v)).catch(() => {}); }, []);
   useEffect(() => { const h = setInterval(() => setNow(Date.now() / 1000), 250); return () => clearInterval(h); }, []);
 
-  // lobby: open tournaments on Solana
   // the lobby is public: shown whether or not this device has signed in
   useEffect(() => {
-    const rp = progs?.base ?? reader;
     let alive = true;
     const load = async () => {
       try {
-        const all = await rp.account.tournament.all();
-        const open = await Promise.all(all.filter((a) => a.account.status === 0).map((a) => readTour(rp, a.publicKey)));
-        if (alive) {
-          setLobby((open.filter(Boolean) as TourView[]).filter((t) => t.status === 0 && !t.onEr).sort((a, b) => b.nonce - a.nonce));
-          setLobbyErr(undefined);
-        }
+        const all = await allTours();
+        if (alive) { setLobby(all.filter((t) => t.status === 0).sort((a, b) => Number(b.id - a.id))); setLobbyErr(undefined); }
       } catch (e) { if (alive) setLobbyErr(`Cannot read open Royales from ${NET.label}: ${errText(e)}`); }
     };
     load();
     const h = setInterval(load, 3000);
     return () => { alive = false; clearInterval(h); };
-  }, [progs]);
+  }, []);
 
-  // the active tournament's state machine, polled every second
+  // the active Royale, polled every second; the keeper resolves rounds and settles, this device only calls
   useEffect(() => {
-    if (!active || !progs || !wallet || !sponsor) return;
+    if (!active || !wallet || !sponsor) return;
     let alive = true;
     const step = async () => {
-      const t = await readTour(progs.base, active).catch(() => null);
+      const t = await readTour(active).catch(() => null);
       if (!alive || !t) return;
       setTour(t);
-      if (rolled(t.coin)) setPrice(await priceOf(progs.base, t.coin).catch(() => null));
-      const host = t.creator.equals(wallet);
-      const me = t.players.findIndex((p) => p.equals(wallet));
-      const once = async (tag: string, fn: () => Promise<unknown>) => {
-        if (inflight.current.has(tag)) return;
-        inflight.current.add(tag);
-        try { await fn(); } catch (e) {
-          inflight.current.delete(tag);
-          const again = await readTour(progs.base, active).catch(() => null);
-          if (again && (again.status !== t.status || again.round !== t.round || again.onEr !== t.onEr)) return; // another device got there first
-          setErr(errText(e));
-        }
-      };
-      // host: once delegated, start on the rollup
-      if (t.status === 0 && t.onEr && host) {
-        await once('start', () => onEr('Start on the rollup', progs.er.methods.startTournament().accountsPartial({ signer: wallet, tournament: active, price: P.feed(t.coin) })));
-      }
-      // any player: resolve the round when its timer is up
-      if (t.status === 1 && t.onEr && (me >= 0 || host) && Date.now() / 1000 >= t.roundStartedAt + t.roundSecs + 0.5) {
-        await once(`resolve-${t.round}`, () => onEr('Resolve round', progs.er.methods.resolveRound().accountsPartial({ payer: sponsor, tournament: active, price: P.feed(t.coin) })));
-      }
-      // finished and home on Solana: anyone settles
-      if (t.status === 2 && !t.onEr && (me >= 0 || host)) {
-        await once('settle', () => onBase('Settle · pay the survivors', async () => {
-          const cfg = await progs.base.account.config.fetch(P.config);
-          return progs.base.methods.settleTournament().accountsPartial({ tournament: active, vault: P.vault(active), treasury: cfg.treasury, rentPayer: sponsor })
-            .remainingAccounts(t.players.map((p) => ({ pubkey: usdcAta(p), isSigner: false, isWritable: true }))).rpc();
-        }));
-      }
+      if (rolled(t.coin)) setPrice(await priceOf(t.coin).catch(() => null));
     };
     step();
     const h = setInterval(step, 1000);
     return () => { alive = false; clearInterval(h); };
-  }, [active, progs, wallet, sponsor]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, wallet, sponsor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const host = guard('host', async () => {
-    const nonce = Date.now();
-    const key = P.tour(wallet!, nonce);
-    await onBase('Host a Royale', () => progs!.base.methods
-      .createTournament(new BN(nonce), new BN(ENTRY_USDC * USDC), +seats, NO_COIN, +lives, MAX_ROUNDS, ROUND_SECS)
-      .accountsPartial({ creator: wallet!, payer: sponsor!, tournament: key, vault: P.vault(key), usdcMint: USDC_MINT }).rpc());
-    await onBase('Join · escrow USDC entry', () => progs!.base.methods.joinTournament().accountsPartial({ player: wallet!, tournament: key, vault: P.vault(key), playerUsdc: usdcAta(wallet!) }).rpc());
-    const cfg = await progs!.base.account.config.fetch(P.config);
-    await onBase('Request VRF coin', () => progs!.base.methods.requestTournamentCoin([...random32()]).accountsPartial({ creator: wallet!, payer: sponsor!, tournament: key, oracleQueue: cfg.vrfQueue }).rpc());
-    await setActiveTour(key);
+    const entry = BigInt(ENTRY_USDC * USDC);
+    const hash = await send('Host a Royale · escrow USDC entry', 'royale', 'createTour', [entry, +seats, CRYPTO_MASK, +lives, MAX_ROUNDS, ROUND_SECS], { usdc: entry });
+    const ev = await eventFrom(hash, 'royale', 'TourCreated');
+    await send('Roll the coin · Pyth Entropy', 'royale', 'requestTourCoin', [ev.id], { value: await rollFee() });
+    await setActiveTour(String(ev.id));
   });
-  const join = (t: TourView) => guard(`join-${t.nonce}`, async () => {
-    await onBase('Join · escrow USDC entry', () => progs!.base.methods.joinTournament().accountsPartial({ player: wallet!, tournament: t.key, vault: P.vault(t.key), playerUsdc: usdcAta(wallet!) }).rpc());
+  const join = (t: TourView) => guard(`join-${t.key}`, async () => {
+    await send('Join · escrow USDC entry', 'royale', 'joinTour', [t.id], { usdc: BigInt(t.entry) });
     await setActiveTour(t.key);
   })();
-  const goLive = guard('live', () => onBase('Hand it to the rollup', () => progs!.base.methods.delegateTournament(tour!.creator, new BN(tour!.nonce))
-    .accountsPartial({ host: wallet!, payer: sponsor!, tournament: active! }).remainingAccounts([{ pubkey: NET.erValidator, isSigner: false, isWritable: false }]).rpc()));
+  const goLive = guard('live', async () => {
+    if (!tour) return;
+    await send('Start round 1 · signed Pyth price', 'royale', 'startTour', [tour.id, await priceUpdate(tour.coin)]);
+  });
   const cancel = guard('cancel', async () => {
-    await onBase('Cancel · refund every entry', () => progs!.base.methods.cancelTournament().accountsPartial({ signer: wallet!, tournament: active!, vault: P.vault(active!), rentPayer: sponsor! })
-      .remainingAccounts(tour!.players.map((p) => ({ pubkey: usdcAta(p), isSigner: false, isWritable: true }))).rpc());
+    if (!tour) return;
+    await send('Cancel · refund every entry', 'royale', 'cancelTour', [tour.id]);
     await setActiveTour(null);
   });
-  const call = (dir: 1 | 2) => guard(`call-${dir}`, () => onEr(`Call ${dir === 1 ? 'up ▲' : 'down ▼'}`, progs!.er.methods.callRound(dir).accountsPartial({ player: wallet!, tournament: active! })))();
+  const call = (dir: 1 | 2) => guard(`call-${dir}`, () => send(`Call ${dir === 1 ? 'up ▲' : 'down ▼'}`, 'royale', 'callRound', [tour!.id, dir]))();
 
-  const me = tour && wallet ? tour.players.findIndex((p) => p.equals(wallet)) : -1;
-  const isHost = !!(tour && wallet && tour.creator.equals(wallet));
+  const me = tour && wallet ? tour.players.findIndex((p) => same(p, wallet)) : -1;
+  const isHost = !!(tour && wallet && same(tour.creator, wallet));
   const sym = tour && rolled(tour.coin) ? COIN_SYMBOLS[tour.coin] : null;
   const left = tour ? Math.max(0, tour.roundStartedAt + tour.roundSecs - now) : 0;
   const move = tour && price ? price - tour.roundPrice : 0;
@@ -194,19 +156,19 @@ export default function OnchainRoyale() {
     myLives.current = l;
   }, [tour?.lives.join(','), me]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const nameOf = (k: PublicKey) => (wallet && k.equals(wallet) ? 'You' : names.get(k.toBase58())?.name ?? `Player ${k.toBase58().slice(0, 4)}`);
+  const nameOf = (k: Address) => (wallet && same(k, wallet) ? 'You' : names.get(k.toLowerCase())?.name ?? `Player ${k.slice(2, 6)}`);
   const seatsOf = (t: TourView, winnersOnly = false): Seat[] => t.players.map((p, i) => ({
-    key: p.toBase58(), profile: names.get(p.toBase58()), name: nameOf(p), lives: t.lives[i], you: !!wallet && p.equals(wallet), host: p.equals(t.creator),
+    key: p, profile: names.get(p.toLowerCase()), name: nameOf(p), lives: t.lives[i]!, you: !!wallet && same(p, wallet), host: same(p, t.creator),
     called: t.calls[i] !== 0, winner: winnersOnly && top > 0 && t.lives[i] === top,
   }));
 
-  const fresh = lobby.filter((t) => Date.now() - t.nonce < STALE_MIN * 60_000);
-  const older = lobby.filter((t) => Date.now() - t.nonce >= STALE_MIN * 60_000);
+  const fresh = lobby.filter((t) => Date.now() - t.createdAt * 1000 < STALE_MIN * 60_000);
+  const older = lobby.filter((t) => Date.now() - t.createdAt * 1000 >= STALE_MIN * 60_000);
   const lobbyCard = (t: TourView, stale: boolean) => {
-    const mine = !!wallet && t.players.some((p) => p.equals(wallet));
+    const mine = !!wallet && t.players.some((p) => same(p, wallet));
     return (
-      <OpenRoyale key={t.key.toBase58()} host={names.get(t.creator.toBase58())} hostName={nameOf(t.creator)} taken={t.count} max={t.maxPlayers} lives={t.startLives}
-        pot={(t.entry * t.count) / USDC} age={`${(t.entry / USDC).toFixed(0)} USDC in · ${ago(Date.now() - t.nonce)}`} mine={mine} stale={stale}
+      <OpenRoyale key={t.key} host={names.get(t.creator.toLowerCase())} hostName={nameOf(t.creator)} taken={t.count} max={t.maxPlayers} lives={t.startLives}
+        pot={(t.entry * t.count) / USDC} age={`${(t.entry / USDC).toFixed(0)} USDC in · ${ago(Date.now() - t.createdAt * 1000)}`} mine={mine} stale={stale}
         disabled={!!busy} onOpen={() => setActiveTour(t.key)} onJoin={() => (ready ? join(t) : setProof(true))} />
     );
   };
@@ -412,8 +374,8 @@ export default function OnchainRoyale() {
       <Sheet open={proof} onClose={() => setProof(false)} title="Wallet and on-chain proof">
         <WalletCard chain={chain} note={`entry ${ENTRY_USDC} USDC · ${ROUND_SECS} s rounds · 3% rake · fees and rent paid by Clashy`} need={ENTRY_USDC} />
         <Txt v="small" style={{ marginTop: 10 }}>
-          Every step of a Royale is a real transaction on {NET.label}: entries in a Solana escrow, the coin rolled by MagicBlock VRF, every round called and resolved on a MagicBlock rollup, the survivors paid back on Solana.
-          {active ? ` This Royale: ${short(active.toBase58())}.` : ''}
+          Every step of a Royale is a real transaction on {NET.label}: entries in a USDC escrow, the coin rolled by Pyth Entropy, every round called on chain and resolved on signed Pyth Pro prices, the survivors paid in the same contract.
+          {active ? ` This Royale: #${active}.` : ''}
         </Txt>
         <TxStrip txs={chain.txs} />
       </Sheet>

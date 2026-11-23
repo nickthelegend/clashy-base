@@ -1,24 +1,18 @@
-// Read-only views of the Clashy program for screens that do not sign anything (Clans tab, Leaderboard, Profile
-// history, the desktop rail). Every row comes from a program account on chain; when the chain cannot be read the
-// hook says so with the error, it never shows invented rows.
-import * as anchor from '@coral-xyz/anchor';
-import { Program } from '@coral-xyz/anchor';
+// Read-only views of Clashy on Base for screens that do not sign anything (Clans tab, Leaderboard, Profile history, the
+// desktop rail). Every row comes from a contract view or event on chain; when the chain cannot be read the hook says
+// so with the error, it never shows invented rows.
 import { useEffect, useState } from 'react';
-import type { PublicKey } from '@solana/web3.js';
-import idl from './idl.json';
-import type { Clashy } from './idl-types';
-import { NET, base, clanName } from './client';
-
-export const reader = new Program<Clashy>(idl as Clashy, { connection: base } as unknown as anchor.Provider);
+import { NET, allDuels, allTours, clanName, isZero, readMany, read, same, type Address } from './client';
+import { profileOwners } from './events';
 
 export type Load<T> = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; data: T };
 
 /** Polls `read` every `ms` while mounted; keeps the last good data, reports the first failure. */
-function usePoll<T>(read: () => Promise<T>, ms: number, deps: unknown[] = []): Load<T> {
+function usePoll<T>(fn: () => Promise<T>, ms: number, deps: unknown[] = []): Load<T> {
   const [s, setS] = useState<Load<T>>({ status: 'loading' });
   useEffect(() => {
     let alive = true;
-    const run = () => read().then((data) => alive && setS({ status: 'ready', data }))
+    const run = () => fn().then((data) => alive && setS({ status: 'ready', data }))
       .catch((e) => alive && setS((p) => (p.status === 'ready' ? p : { status: 'error', error: `Cannot read ${NET.label}: ${(e as Error).message}` })));
     run();
     const h = setInterval(run, ms);
@@ -27,95 +21,96 @@ function usePoll<T>(read: () => Promise<T>, ms: number, deps: unknown[] = []): L
   return s;
 }
 
-export type ClanRow = { key: PublicKey; name: string; crest: number; captain: PublicKey; members: number; chest: number; score: number; wins: number; losses: number; atWar: boolean };
+export type ClanRaw = {
+  name: `0x${string}`; captain: Address; crest: number; members: number; chest: bigint; shares: bigint; scorePnl: bigint; proposals: number;
+  positionsOpen: number; openVotes: number; wins: number; losses: number; war: number;
+};
+/** Every squad with its id (ids start at 1). */
+export async function allClans(): Promise<{ id: number; c: ClanRaw }[]> {
+  const n = Number(await read('clans', 'clanCount'));
+  const ids = Array.from({ length: n }, (_, i) => i + 1);
+  const rows = await readMany(ids.map((id) => ({ k: 'clans' as const, fn: 'clan', args: [id] })));
+  return rows.map((c, i) => ({ id: ids[i]!, c: c as ClanRaw }));
+}
+
+export type ClanRow = { key: string; id: number; name: string; crest: number; captain: Address; members: number; chest: number; score: number; wins: number; losses: number; atWar: boolean };
 export async function readClans(): Promise<ClanRow[]> {
-  const all = await reader.account.clan.all();
-  return all.map(({ publicKey, account: c }) => ({
-    key: publicKey, name: clanName(c.name), crest: c.crest, captain: c.captain, members: c.members, chest: Number(c.chest) / 1e6,
-    score: Number(c.scorePnl) / 1e6, wins: c.wins, losses: c.losses, atWar: !c.war.equals(anchor.web3.PublicKey.default),
+  return (await allClans()).map(({ id, c }) => ({
+    key: String(id), id, name: clanName(c.name), crest: c.crest, captain: c.captain, members: c.members, chest: Number(c.chest) / 1e6,
+    score: Number(c.scorePnl) / 1e6, wins: c.wins, losses: c.losses, atWar: c.war !== 0,
   })).sort((a, b) => b.chest - a.chest || b.members - a.members);
 }
 export const useClansOnchain = () => usePoll(readClans, 5000);
 
-export type PlayerRow = { owner: PublicKey; rating: number; rp: number; wins: number; losses: number; bestStreak: number; clan: PublicKey };
+export type PlayerRow = { owner: Address; rating: number; rp: number; wins: number; losses: number; bestStreak: number; clan: number };
 /** Every player who has finished at least one duel, best first (rank points, then Elo, then wins). */
 export async function readLeaderboard(): Promise<PlayerRow[]> {
-  const all = await reader.account.player.all();
-  return all.map(({ account: p }) => ({ owner: p.owner, rating: p.rating, rp: p.rp, wins: p.wins, losses: p.losses, bestStreak: p.bestStreak, clan: p.clan }))
-    .filter((p) => p.wins + p.losses > 0)
-    .sort((a, b) => b.rp - a.rp || b.rating - a.rating || b.wins - a.wins);
+  const owners = await profileOwners();
+  const rows = await readMany(owners.map((o) => ({ k: 'profiles' as const, fn: 'players', args: [o] })));
+  return rows.map((p, i) => {
+    const [, rating, rp, wins, losses, , bestStreak, clan] = p as [boolean, number, number, number, number, number, number, number];
+    return { owner: owners[i]!, rating, rp, wins, losses, bestStreak, clan };
+  }).filter((p) => p.wins + p.losses > 0).sort((a, b) => b.rp - a.rp || b.rating - a.rating || b.wins - a.wins);
 }
 export const useLeaderboardOnchain = () => usePoll(readLeaderboard, 8000);
 
-export type DuelRow = { key: PublicKey; rival: PublicKey; coin: number; stake: number; won: boolean | null; myPnlBps: number; endTs: number; koRival: boolean };
+export type DuelRow = { key: string; rival: Address; coin: number; stake: number; won: boolean | null; myPnlBps: number; endTs: number; koRival: boolean };
 /** Settled duels this wallet played (as creator or joiner), newest first. */
-export async function readMyDuels(me: PublicKey): Promise<DuelRow[]> {
-  const [mine, joined] = await Promise.all([
-    reader.account.duel.all([{ memcmp: { offset: 8, bytes: me.toBase58() } }]),
-    reader.account.duel.all([{ memcmp: { offset: 40, bytes: me.toBase58() } }]),
-  ]);
-  return [...mine, ...joined].filter((d) => d.account.status === 5).map(({ publicKey, account: d }) => {
-    const i = d.creator.equals(me) ? 0 : 1;
+export async function readMyDuels(me: Address): Promise<DuelRow[]> {
+  return (await allDuels()).filter((d) => d.status === 5 && (same(d.creator, me) || same(d.joiner, me))).map((d) => {
+    const i = same(d.creator, me) ? 0 : 1;
     return {
-      key: publicKey, rival: i === 0 ? d.joiner : d.creator, coin: d.coin, stake: Number(d.stake) / 1e6,
-      won: d.winner === 3 ? null : d.winner === i + 1, myPnlBps: Number(d.pnlBps[i]), endTs: Number(d.endTs), koRival: !!(d.ko & (1 << (1 - i))),
+      key: d.key, rival: i === 0 ? d.joiner : d.creator, coin: d.coins[i], stake: d.stake / 1e6,
+      won: d.winner === 3 ? null : d.winner === i + 1, myPnlBps: d.pnlBps[i]!, endTs: d.endTs, koRival: !!(d.ko & (1 << (1 - i))),
     };
   }).sort((a, b) => b.endTs - a.endTs);
 }
-export const useMyDuels = (me: PublicKey | null) => usePoll(() => (me ? readMyDuels(me) : Promise.resolve([])), 8000, [me?.toBase58()]);
+export const useMyDuels = (me: Address | null) => usePoll(() => (me ? readMyDuels(me) : Promise.resolve([])), 8000, [me]);
 
 export type LiveCounts = { openDuels: number; openRoyales: number; clans: number };
 export async function readLiveCounts(): Promise<LiveCounts> {
   const now = Date.now() / 1000;
-  const [duels, tours, clans] = await Promise.all([
-    reader.account.duel.all([{ memcmp: { offset: 8 + 32 + 32 + 8 + 8, bytes: anchor.utils.bytes.bs58.encode([0]) } }]),
-    reader.account.tournament.all(),
-    reader.account.clan.all(),
-  ]);
-  return {
-    openDuels: duels.filter((d) => d.account.status === 0 && Number(d.account.expiresAt) > now).length,
-    openRoyales: tours.filter((t) => t.account.status === 0).length,
-    clans: clans.length,
-  };
+  const [duels, tours, clans] = await Promise.all([allDuels(), allTours(), read('clans', 'clanCount')]);
+  return { openDuels: duels.filter((d) => d.status === 0 && d.expiresAt > now).length, openRoyales: tours.filter((t) => t.status === 0).length, clans: Number(clans) };
 }
 export const useLiveCounts = () => usePoll(readLiveCounts, 6000);
 
-export type FeedDuel = { key: PublicKey; creator: PublicKey; joiner: PublicKey; status: number; coin: number; stake: number; pnlBps: number[]; winner: number; ko: number; ts: number; entry: number; exit: number };
+export type FeedDuel = { key: string; creator: Address; joiner: Address; status: number; coin: number; stake: number; pnlBps: number[]; winner: number; ko: number; ts: number; entry: number; exit: number };
 export type Feed = { open: FeedDuel[]; live: FeedDuel[]; settled: FeedDuel[]; wars: { a: string; b: string; winner: number; returns: number[]; pot: number; ts: number }[] };
-/** What is happening on chain right now: open challenges, duels live on the rollup, recent results and clan wars. */
+/** What is happening on chain right now: open challenges, live duels, recent results and squad wars. */
 export async function readFeed(): Promise<Feed> {
   const now = Date.now() / 1000;
-  const [duels, wars, clans] = await Promise.all([reader.account.duel.all(), reader.account.war.all(), reader.account.clan.all()]);
-  const row = ({ publicKey, account: d }: (typeof duels)[number]): FeedDuel => ({
-    key: publicKey, creator: d.creator, joiner: d.joiner, status: d.status, coin: d.coin, stake: Number(d.stake) / 1e6,
-    pnlBps: d.pnlBps.map((x) => Number(x)), winner: d.winner, ko: d.ko, ts: Number(d.endTs || d.startTs || d.expiresAt), entry: Number(d.entryPrice) / 1e6, exit: Number(d.exitPrice) / 1e6,
+  const [duels, clans, wn] = await Promise.all([allDuels(), allClans(), read('clans', 'warCount')]);
+  const wars = await readMany(Array.from({ length: Number(wn) }, (_, i) => ({ k: 'clans' as const, fn: 'war', args: [BigInt(i)] })));
+  const row = (d: Awaited<ReturnType<typeof allDuels>>[number]): FeedDuel => ({
+    key: d.key, creator: d.creator, joiner: d.joiner, status: d.status, coin: d.coin, stake: d.stake / 1e6,
+    pnlBps: d.pnlBps, winner: d.winner, ko: d.ko, ts: d.endTs || d.startTs || d.expiresAt, entry: d.entryPrice, exit: d.exitPrice,
   });
-  const name = new Map(clans.map((c) => [c.publicKey.toBase58(), clanName(c.account.name)]));
+  const name = new Map(clans.map(({ id, c }) => [id, clanName(c.name)]));
   return {
-    open: duels.filter((d) => d.account.status === 0 && Number(d.account.expiresAt) > now).map(row).sort((a, b) => b.ts - a.ts),
-    // a duel on the rollup reads as status 2 (rolled) on Solana until it commits back; picks revealed means it is playing
-    live: duels.filter((d) => d.account.status === 3 || (d.account.status === 2 && d.account.picksRevealed === 3)).map(row),
-    settled: duels.filter((d) => d.account.status === 5).map(row).sort((a, b) => b.ts - a.ts).slice(0, 12),
-    wars: wars.filter((w) => w.account.status === 2).map((w) => ({
-      a: name.get(w.account.clanA.toBase58()) ?? '?', b: name.get(w.account.clanB.toBase58()) ?? '?', winner: w.account.winner,
-      returns: w.account.returnBps.map((x) => Number(x)), pot: (Number(w.account.stake) * 2) / 1e6, ts: Number(w.account.endTs),
-    })).sort((x, y) => y.ts - x.ts).slice(0, 8),
+    open: duels.filter((d) => d.status === 0 && d.expiresAt > now).map(row).sort((a, b) => b.ts - a.ts),
+    live: duels.filter((d) => d.status === 3 || d.status === 4 || (d.status === 2 && d.picksRevealed === 3)).map(row),
+    settled: duels.filter((d) => d.status === 5).map(row).sort((a, b) => b.ts - a.ts).slice(0, 12),
+    wars: (wars as { clanA: number; clanB: number; status: number; winner: number; returnBps: readonly bigint[]; stake: bigint; endTs: number }[])
+      .filter((w) => w.status === 2).map((w) => ({
+        a: name.get(w.clanA) ?? '?', b: name.get(w.clanB) ?? '?', winner: w.winner, returns: w.returnBps.map(Number), pot: (Number(w.stake) * 2) / 1e6, ts: Number(w.endTs),
+      })).sort((x, y) => y.ts - x.ts).slice(0, 8),
   };
 }
 export const useFeed = () => usePoll(readFeed, 5000);
 
-export type CoinDuelist = { owner: PublicKey; wins: number; losses: number; won: number };
-/** Winners of settled on-chain duels on one coin (index into the program's coins), most wins first. */
+export type CoinDuelist = { owner: Address; wins: number; losses: number; won: number };
+/** Winners of settled on-chain duels on one coin (index into ClashyArena's coins), most wins first. */
 export async function readCoinDuelists(coin: number): Promise<CoinDuelist[]> {
-  const duels = (await reader.account.duel.all()).filter((d) => d.account.status === 5 && d.account.coin === coin);
+  const duels = (await allDuels()).filter((d) => d.status === 5 && d.coin === coin);
   const t = new Map<string, CoinDuelist>();
-  const get = (pk: PublicKey) => t.get(pk.toBase58()) ?? t.set(pk.toBase58(), { owner: pk, wins: 0, losses: 0, won: 0 }).get(pk.toBase58())!;
-  for (const { account: d } of duels) {
-    if (d.winner !== 1 && d.winner !== 2) continue;
+  const get = (a: Address) => t.get(a.toLowerCase()) ?? t.set(a.toLowerCase(), { owner: a, wins: 0, losses: 0, won: 0 }).get(a.toLowerCase())!;
+  for (const d of duels) {
+    if ((d.winner !== 1 && d.winner !== 2) || isZero(d.joiner)) continue;
     const [w, l] = d.winner === 1 ? [d.creator, d.joiner] : [d.joiner, d.creator];
-    const pot = (Number(d.stake) * 2) / 1e6;
+    const pot = (d.stake * 2) / 1e6;
     get(w).wins += 1;
-    get(w).won += pot - Math.floor(pot * 1e6 * 300 / 10_000) / 1e6 - Number(d.stake) / 1e6;
+    get(w).won += pot - Math.floor(pot * 1e6 * 300 / 10_000) / 1e6 - d.stake / 1e6;
     get(l).losses += 1;
   }
   return [...t.values()].filter((p) => p.wins > 0).sort((a, b) => b.wins - a.wins || b.won - a.won).slice(0, 5);

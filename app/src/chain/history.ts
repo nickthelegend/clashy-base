@@ -1,10 +1,10 @@
-// A player's track record, built only from chain reads: settled duels (stake won or lost, net of the 3% pot fee the
-// program keeps) as a cumulative P&L line, ending at today's open stock P&L marked to the crank's live prices.
-import type { PublicKey } from '@solana/web3.js';
+// A player's track record, built only from chain reads: settled duels (stake won or lost, net of the 3% pot fee
+// ClashyArena keeps) as a cumulative P&L line, ending at today's open stock P&L marked to the Pyth-on-Base prices.
+import { same, type Address } from './client';
 import type { DuelRow } from './reads';
 import { readBoard, type Post } from './social';
 
-/** The program keeps 300 bps of the pot (2 x stake) and pays the rest to the winner; a dead heat refunds both. */
+/** ClashyArena keeps 300 bps of the pot (2 x stake) and pays the rest to the winner; a dead heat refunds both. */
 export const FEE_BPS = 300;
 /** What one settled duel did to this player's USDC: +winnings, -stake, or 0 for a dead heat. */
 export function duelPnl(d: Pick<DuelRow, 'stake' | 'won'>): number {
@@ -46,7 +46,7 @@ export function pnlSeries(duels: DuelRow[], openStockPnl: number, range: Range, 
 export const duelPnlSince = (duels: DuelRow[], since: number) => duels.filter((d) => d.endTs >= since).reduce((a, d) => a + duelPnl(d), 0);
 
 /** Everything a player has posted on the public calls feed (calls, shared duels, replies), newest first. */
-export async function readPostsBy(owner: PublicKey): Promise<Post[]> {
+export async function readPostsBy(owner: Address): Promise<Post[]> {
   const all = await readBoard();
-  return all.filter((p) => p.author.equals(owner));
+  return all.filter((p) => same(p.author, owner));
 }

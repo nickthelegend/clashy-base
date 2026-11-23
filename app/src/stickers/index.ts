@@ -4,16 +4,19 @@
 // Recents and favourites are per device (AsyncStorage).
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import { PACKS, type Pack, type Sticker } from './packs.gen';
+import { PACKS as ALL_PACKS, type Pack, type Sticker } from './packs.gen';
 import EMOJI from './emoji.json';
 
-export { PACKS };
+/** Packs about Solana and its tokens are left out of the Base build's keyboard; their stickers still render in old
+ *  messages. */
+const SOLANA_PACKS = new Set(['solana', 'defi', 'apps', 'magicblock', 'bonk', 'wif']);
+export const PACKS = ALL_PACKS.filter((p) => !SOLANA_PACKS.has(p.id));
 export type { Pack, Sticker };
 export type EmojiGroup = { key: string; name: string; list: [emoji: string, name: string, tags: string][] };
 export const EMOJI_GROUPS = EMOJI as EmojiGroup[];
 
-const BY_ID = new Map(PACKS.flatMap((p) => p.stickers.map((s) => [s.id, s] as const)));
-export const packOf = (id: string) => PACKS.find((p) => p.id === id);
+const BY_ID = new Map(ALL_PACKS.flatMap((p) => p.stickers.map((s) => [s.id, s] as const)));
+export const packOf = (id: string) => ALL_PACKS.find((p) => p.id === id);
 export const stickerById = (id: string) => BY_ID.get(id);
 
 export const STICKER_TAG = '⁣stk:';

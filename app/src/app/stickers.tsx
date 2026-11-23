@@ -12,7 +12,7 @@ import { BackBtn, Row, Txt } from '@/ui/kit';
 import { useDeskColumn } from '@/ui/layout';
 import { C, FONT, S } from '@/ui/tokens';
 
-const HERO = ['clashy/01', 'bonk/01', 'solana/01'];
+const HERO = ['clashy/01', 'perps/01', 'zoo/01'];
 
 export default function StickerPacks() {
   const insets = useSafeAreaInsets();

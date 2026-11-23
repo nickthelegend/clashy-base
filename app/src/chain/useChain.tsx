@@ -1,86 +1,80 @@
-// Shared on-chain plumbing for the duel, clan and tournament screens: the player's wallet (Privy on web), the player
-// account, sponsored Solana and rollup sends with latency, readable errors, and the transaction strip.
-// Players hold USDC only; the sponsor relay pays every fee and rent.
+// Shared on-chain plumbing for the duel, squad and Royale screens: the player's wallet (Privy or a browser wallet on
+// web), their profile, gasless sends through Clashy's relay with latency, readable errors, and the transaction strip.
+// Players hold USDC only; the relay pays every gas fee and every Entropy roll fee.
 import * as Haptics from 'expo-haptics';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { router } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, TextInput, View } from 'react-native';
-import { PublicKey, type Transaction } from '@solana/web3.js';
-import { BN, IS_LOCAL_NET, NET, P, PROGRAM_ID, USDC_MINT, base, faucetUsdc, getSponsor, programs, sendSponsored, sendUsdc, usdcBalance } from './client';
+import { getAddress, isAddress } from 'viem';
+import {
+  IS_LOCAL_NET, NET, act, addrUrl, faucetUsdc, getInfo, read, sendUsdc, short as shortHex, txUrl, usdcBalance,
+  type Address, type ContractKey, type Deployment,
+} from './client';
 import { useWallet } from './wallet';
 import { Btn, Card, Row, Txt } from '@/ui/kit';
-import { C, F, FONT } from '@/ui/tokens';
+import { C, FONT } from '@/ui/tokens';
 
-export type Tx = { sig: string; layer: 'Solana' | 'Rollup'; label: string; ms: number; n?: number };
-export const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
-export const explorer = (sig: string, layer: Tx['layer']) => (IS_LOCAL_NET || layer === 'Rollup'
-  ? `https://explorer.solana.com/tx/${sig}?cluster=custom&customUrl=${encodeURIComponent(layer === 'Rollup' ? NET.er : NET.base)}`
-  : `https://explorer.solana.com/tx/${sig}${/devnet/.test(NET.base) ? '?cluster=devnet' : ''}`);
+export type Tx = { sig: string; layer: 'Base'; label: string; ms: number; n?: number };
+export const short = (s: string) => shortHex(s);
+/** Basescan on mainnet; the local fork has no public explorer, so its rows show the hash only. */
+export const explorer = (sig: string) => txUrl(sig);
 
-/** Readable error: the Anchor error message or the failing program log, not web3's generic wrapper. */
+/** Readable error: the contract's own error name (passed on by the relay) or the first line of anything else. */
 export function errText(e: unknown): string {
-  const x = e as { error?: { errorMessage?: string }; logs?: string[]; transactionLogs?: string[]; transactionMessage?: string; message?: string };
-  if (x?.error?.errorMessage) return x.error.errorMessage;
-  const logs = x?.logs ?? x?.transactionLogs ?? [];
-  const hit = logs.find((l) => /Error Message:|failed:|insufficient/i.test(l));
-  if (hit) return hit.replace(/^Program log: (AnchorError.*?Error Message: )?/, '');
-  if (x?.transactionMessage) return x.transactionMessage;
-  return String(x?.message ?? e).split('\n')[0];
+  const x = e as { shortMessage?: string; message?: string; cause?: { data?: { errorName?: string; args?: unknown[] } } };
+  const named = x?.cause?.data?.errorName;
+  if (named) return `${named}${x.cause?.data?.args?.length ? `(${x.cause.data.args.join(', ')})` : ''}`;
+  return String(x?.shortMessage ?? x?.message ?? e).split('\n')[0]!;
 }
 
 export function useChain(foldLabels: string[] = []) {
   const wallet = useWallet();
   const signer = wallet.signer;
-  const me: PublicKey | null = signer?.publicKey ?? null;
-  const [sponsor, setSponsor] = useState<{ sponsor: PublicKey; faucet: boolean } | null>(null);
+  const me: Address | null = signer?.address ?? null;
+  const [info, setInfo] = useState<Deployment | null>(null);
   /** USDC in the player's wallet (whole USDC). */
   const [bal, setBal] = useState<number | null>(null);
-  const [hasPlayer, setHasPlayer] = useState(false);
-  /** null until the first read: whether this wallet has picked a name (profile) and opened a Stash. */
+  /** null until the first read: whether this wallet has picked a name (its profile, which also makes its player record). */
   const [hasProfile, setHasProfile] = useState<boolean | null>(null);
-  const [hasStash, setHasStash] = useState(false);
   const [txs, setTxs] = useState<Tx[]>([]);
   const [err, setErr] = useState<string>();
   const [busy, setBusy] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
-  const progs = useMemo(() => (signer && sponsor ? programs(signer, sponsor.sponsor) : null), [signer, sponsor]);
 
   // the relay pays every fee: keep asking until it answers (it may come back after being offline)
   useEffect(() => {
-    if (sponsor) return;
+    if (info) return;
     let alive = true;
-    const ask = () => getSponsor().then((s) => { if (alive) { setSponsor(s); setErr(undefined); } }).catch((e) => alive && setErr((e as Error).message));
+    const ask = () => getInfo().then((d) => { if (alive) { setInfo(d); setErr(undefined); } }).catch((e) => alive && setErr((e as Error).message));
     ask();
     const h = setInterval(ask, 5000);
     return () => { alive = false; clearInterval(h); };
-  }, [sponsor]);
+  }, [info]);
 
-  // repeated labels (polling sends) fold into one row: latest signature, count, average latency
+  // repeated labels (polling sends) fold into one row: latest hash, count, average latency
   const log = useCallback((t: Tx) => setTxs((x) => {
     const top = x[0];
-    if (top && top.label === t.label && top.layer === t.layer && foldLabels.includes(t.label)) {
+    if (top && top.label === t.label && foldLabels.includes(t.label)) {
       const n = (top.n ?? 1) + 1;
       return [{ ...t, n, ms: Math.round((top.ms * (n - 1) + t.ms) / n) }, ...x.slice(1)];
     }
     return [t, ...x].slice(0, 30);
   }), [foldLabels.join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  /** Runs one send (anything returning a tx hash), logs it with its latency and refreshes the reads. */
   const onBase = useCallback(async (label: string, run: () => Promise<string>) => {
     const t0 = Date.now();
     const sig = await run();
-    log({ sig, layer: 'Solana', label, ms: Date.now() - t0 });
+    log({ sig, layer: 'Base', label, ms: Date.now() - t0 });
     setTick((n) => n + 1);
     return sig;
   }, [log]);
 
-  /** Rollup transaction, sponsored like every other one. */
-  const onEr = useCallback(async (label: string, builder: { transaction(): Promise<Transaction> }) => {
+  /** One gasless move on a Clashy contract, signed by the player and sent by the relay. */
+  const send = useCallback((label: string, k: ContractKey, fn: string, args: readonly unknown[], opts?: { value?: bigint; usdc?: bigint }) => {
     if (!signer) throw new Error('Sign in first');
-    const t0 = Date.now();
-    const sig = await sendSponsored(await builder.transaction(), 'er', signer);
-    log({ sig, layer: 'Rollup', label, ms: Date.now() - t0 });
-    setTick((n) => n + 1);
-    return sig;
-  }, [signer, log]);
+    return onBase(label, () => act(signer, k, fn, args, opts));
+  }, [signer, onBase]);
 
   const guard = (name: string, fn: () => Promise<unknown>) => async () => {
     if (busy) return;
@@ -89,82 +83,82 @@ export function useChain(foldLabels: string[] = []) {
   };
 
   useEffect(() => {
-    if (!me) return;
+    if (!me || !info) return;
     let alive = true;
     const run = async () => {
       try {
-        const [b, p, prof, st] = await Promise.all([usdcBalance(me), base.getAccountInfo(P.player(me)), base.getAccountInfo(P.profile(me)), base.getAccountInfo(P.stash(me))]);
-        if (alive) { setBal(b); setHasPlayer(!!p); setHasProfile(!!prof); setHasStash(!!st); }
-      } catch (e) { if (alive) setErr(`Cannot reach ${NET.label} (${NET.base}): ${(e as Error).message}`); }
+        const [b, prof] = await Promise.all([usdcBalance(me), read('profiles', 'hasProfile', [me])]);
+        if (alive) { setBal(b); setHasProfile(!!prof); }
+      } catch (e) { if (alive) setErr(`Cannot reach ${NET.label} (${NET.rpc}): ${(e as Error).message}`); }
     };
     run();
     const h = setInterval(run, 3000);
     return () => { alive = false; clearInterval(h); };
-  }, [me, tick]);
+  }, [me, info, tick]);
 
-  /** Get started: test USDC from the local faucet (local fork only) and the player account (sponsored). */
+  /** Get started: test USDC from the fork's faucet when short; a wallet with no name goes to pick one first. */
   const setup = (need: number) => guard('setup', async () => {
-    if (!me || !progs || !sponsor) return;
+    if (!me || !info) return;
     if ((bal ?? 0) < need) {
-      if (!sponsor.faucet) throw new Error(`Add at least ${need} USDC to ${me.toBase58()} to play`);
+      if (!info.faucet) throw new Error(`Add at least ${need} USDC on Base to ${me} to play`);
       await faucetUsdc(me, signer);
     }
-    if (!hasPlayer) await onBase('Create player account', () => progs.base.methods.initPlayer().accountsPartial({ owner: me, payer: sponsor.sponsor }).rpc());
+    if (!hasProfile) router.push('/welcome');
     setTick((n) => n + 1);
   });
 
-  /** Joining Clashy: test USDC (local fork), then the player account, the name and avatar, and the Stash. Sponsored. */
+  /** Joining Clashy: test USDC (fork), then the name and avatar (one profile, which makes the player record). Gasless. */
   const join = (name: string, avatar: number) => guard('join', async () => {
-    if (!me || !progs || !sponsor) throw new Error('The relay is offline; try again in a minute');
+    if (!me || !info) throw new Error('The relay is offline; try again in a minute');
     const handle = name.trim().toLowerCase();
     if (!/^[a-z0-9_]{3,16}$/.test(handle)) throw new Error('Names are 3 to 16 characters: a-z, 0-9 and _');
-    if (await base.getAccountInfo(P.handle(handle))) throw new Error(`@${handle} is taken`);
-    if ((bal ?? 0) < 1 && sponsor.faucet) await faucetUsdc(me, signer);
-    const pay = { payer: sponsor.sponsor };
-    if (!hasPlayer) await onBase('Create player account', () => progs.base.methods.initPlayer().accountsPartial({ owner: me, ...pay }).rpc());
-    if (!hasProfile) await onBase(`Claim @${handle}`, () => progs.base.methods.createProfile(handle, avatar).accountsPartial({ owner: me, ...pay, handle: P.handle(handle) }).rpc());
-    if (!hasStash) await onBase('Open your Stash', () => progs.base.methods.openStash(new BN(0), '').accountsPartial({ owner: me, ...pay, usdcMint: USDC_MINT }).rpc());
+    const h16 = `0x${[...new TextEncoder().encode(handle)].map((b) => b.toString(16).padStart(2, '0')).join('').padEnd(32, '0')}`;
+    const owner = await read('profiles', 'handleOwner', [h16]);
+    if (!/^0x0{40}$/i.test(owner)) throw new Error(`@${handle} is taken`);
+    if ((bal ?? 0) < 1 && info.faucet) await faucetUsdc(me, signer);
+    if (!hasProfile) await send(`Claim @${handle}`, 'profiles', 'createProfile', [handle, avatar]);
     setTick((n) => n + 1);
   });
 
   return {
-    wallet, me, signer, sponsor: sponsor?.sponsor ?? null, faucet: !!sponsor?.faucet, progs, bal, hasPlayer, hasProfile, hasStash, txs, err, setErr, busy, guard,
-    onBase, onEr, setup, join, tick, refresh: () => setTick((n) => n + 1),
+    wallet, me, signer, info, sponsor: info?.relayer ?? null, faucet: !!info?.faucet, bal,
+    hasPlayer: !!hasProfile, hasProfile, hasStash: true, txs, err, setErr, busy, guard,
+    onBase, send, setup, join, tick, refresh: () => setTick((n) => n + 1),
   };
 }
 
 const field = { color: C.ink, ...FONT.medium, fontSize: 15, backgroundColor: C.s2, borderRadius: 12, paddingHorizontal: 12, height: 44 } as const;
 
-/** Withdraw USDC to any Solana address (the sponsor pays the fee and the receiver's account rent). */
+/** Withdraw USDC to any Base address (the player signs a USDC transfer authorization; the relay pays the gas). */
 export function SendUsdc({ chain, onDone }: { chain: ReturnType<typeof useChain>; onDone: () => void }) {
   const { signer, bal, busy, guard, onBase, refresh } = chain;
   const [to, setTo] = useState('');
   const [amt, setAmt] = useState('');
   const send = guard('send', async () => {
-    let dest: PublicKey;
-    try { dest = new PublicKey(to.trim()); } catch { throw new Error('That is not a Solana address'); }
+    if (!isAddress(to.trim())) throw new Error('That is not a Base address');
+    const dest = getAddress(to.trim());
     const n = Number(amt);
     if (!(n > 0)) throw new Error('Enter an amount above 0');
     if (n > (bal ?? 0)) throw new Error(`You have ${(bal ?? 0).toFixed(2)} USDC`);
-    await onBase(`Send ${n} USDC to ${short(dest.toBase58())}`, () => sendUsdc(signer!, dest, n));
+    await onBase(`Send ${n} USDC to ${short(dest)}`, () => sendUsdc(signer!, dest, n));
     setTo(''); setAmt(''); refresh(); onDone();
   });
   return (
     <View style={{ marginTop: 12, gap: 8 }}>
-      <TextInput value={to} onChangeText={setTo} placeholder="Solana address" placeholderTextColor={C.muted} autoCorrect={false} autoCapitalize="none" style={field} />
+      <TextInput value={to} onChangeText={setTo} placeholder="Base address (0x…)" placeholderTextColor={C.muted} autoCorrect={false} autoCapitalize="none" style={field} />
       <Row style={{ gap: 8 }}>
         <TextInput value={amt} onChangeText={setAmt} placeholder="USDC" placeholderTextColor={C.muted} keyboardType="decimal-pad" style={[field, { flex: 1 }]} />
         <Btn title="Max" kind="ghost" h={44} onPress={() => setAmt(String(Math.floor((bal ?? 0) * 100) / 100))} />
         <Btn title={busy === 'send' ? 'Sending…' : 'Send'} h={44} disabled={!!busy || !to || !amt} onPress={send} />
       </Row>
-      <Txt v="small">USDC on Solana only. Fees are on Clashy.</Txt>
+      <Txt v="small">USDC on Base only. Fees are on Clashy.</Txt>
     </View>
   );
 }
 
-/** The player's wallet: sign in (Privy), USDC balance, get started. `need` is the USDC this screen needs. */
+/** The player's wallet: sign in, USDC balance, get started. `need` is the USDC this screen needs. */
 export function WalletCard({ chain, note, need = 1 }: { chain: ReturnType<typeof useChain>; note: string; need?: number }) {
-  const { wallet, me, bal, hasPlayer, busy, setup, faucet, sponsor } = chain;
+  const { wallet, me, bal, hasPlayer, busy, setup, faucet, sponsor, info } = chain;
   const [sending, setSending] = useState(false);
   const ready = hasPlayer && (bal ?? 0) >= need;
   if (wallet.status === 'setup' || wallet.status === 'error') {
@@ -174,7 +168,7 @@ export function WalletCard({ chain, note, need = 1 }: { chain: ReturnType<typeof
     return (
       <Card style={{ padding: 16 }}>
         <Txt v="label">Sign in to play for USDC</Txt>
-        <Txt v="small" style={{ marginTop: 4 }}>Email or Google. Privy makes your Clashy wallet: it holds USDC only, with no seed phrase and no SOL. Every fee is on us.</Txt>
+        <Txt v="small" style={{ marginTop: 4 }}>Email or Google, or your Base wallet. Your Clashy wallet holds USDC only, with no seed phrase and no ETH. Every fee is on us.</Txt>
         <Btn title="Sign in" kind="white" style={{ marginTop: 12 }} onPress={() => wallet.login?.()} />
       </Card>
     );
@@ -182,19 +176,20 @@ export function WalletCard({ chain, note, need = 1 }: { chain: ReturnType<typeof
   if (!me) {
     return <Card style={{ padding: 14 }}><Txt v="small">{wallet.status === 'creating' ? 'Making your Clashy wallet…' : 'Loading your wallet…'}</Txt></Card>;
   }
+  const explorerUrl = addrUrl(me);
   return (
     <Card style={{ padding: 14 }}>
       <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Txt v="small" lines={1}>{wallet.signer?.kind === 'privy' ? `Privy · ${wallet.signer.label}` : wallet.signer?.label}</Txt>
-          <Txt v="label">{short(me.toBase58())}</Txt>
+          <Txt v="label">{short(me)}</Txt>
         </View>
         <View style={{ alignItems: 'flex-end' }}><Txt v="small">Balance</Txt><Txt v="label">{bal === null ? '…' : `${bal.toFixed(2)} USDC`}</Txt></View>
       </Row>
-      <Txt v="small" style={{ marginTop: 8 }}>{note} · fees and rent paid by Clashy{sponsor ? '' : ' (relay offline)'} · program {short(PROGRAM_ID.toBase58())}</Txt>
+      <Txt v="small" style={{ marginTop: 8 }}>{note} · gas paid by Clashy{sponsor ? '' : ' (relay offline)'} · {IS_LOCAL_NET ? 'Base mainnet fork' : 'Base'}{info ? ` · arena ${short(info.arena)}` : ''}</Txt>
       {!ready ? (
         <Btn
-          title={busy === 'setup' ? 'Setting up…' : (bal ?? 0) < need ? (faucet ? 'Get 100 test USDC and start' : `Add ${need} USDC to start`) : 'Create player account'}
+          title={busy === 'setup' ? 'Setting up…' : (bal ?? 0) < need ? (faucet ? 'Get 100 test USDC and start' : `Add ${need} USDC to start`) : 'Pick your name'}
           kind="white" style={{ marginTop: 10 }} disabled={!!busy || !sponsor || (!faucet && (bal ?? 0) < need)} onPress={setup(need)}
         />
       ) : null}
@@ -202,7 +197,7 @@ export function WalletCard({ chain, note, need = 1 }: { chain: ReturnType<typeof
       <Row style={{ marginTop: 12, gap: 16, flexWrap: 'wrap' }}>
         {wallet.addFunds ? <Pressable onPress={wallet.addFunds} hitSlop={8}><Txt v="small" color={C.brandSoft}>Add USDC</Txt></Pressable> : null}
         {(bal ?? 0) > 0 ? <Pressable onPress={() => setSending((v) => !v)} hitSlop={8}><Txt v="small" color={C.brandSoft}>{sending ? 'Close' : 'Send USDC'}</Txt></Pressable> : null}
-        <Pressable onPress={() => Linking.openURL(`https://explorer.solana.com/address/${me.toBase58()}${IS_LOCAL_NET ? `?cluster=custom&customUrl=${encodeURIComponent(NET.base)}` : ''}`)} hitSlop={8}><Txt v="small" color={C.muted}>Explorer</Txt></Pressable>
+        {explorerUrl ? <Pressable onPress={() => Linking.openURL(explorerUrl)} hitSlop={8}><Txt v="small" color={C.muted}>Basescan</Txt></Pressable> : null}
         {wallet.exportKey ? <Pressable onPress={wallet.exportKey} hitSlop={8}><Txt v="small" color={C.muted}>Export key</Txt></Pressable> : null}
         {wallet.logout ? <Pressable onPress={wallet.logout} hitSlop={8}><Txt v="small" color={C.muted}>Sign out</Txt></Pressable> : null}
       </Row>
@@ -214,13 +209,17 @@ export function TxStrip({ txs }: { txs: Tx[] }) {
   return (
     <>
       <Txt v="h2" style={{ marginTop: 22, marginBottom: 8 }}>Transactions</Txt>
-      {txs.length === 0 ? <Txt v="small">Every action here is a real transaction, paid for by Clashy's sponsor. They show up here with their layer, latency and an explorer link.</Txt> : txs.map((t) => (
-        <Pressable key={t.sig} onPress={() => Linking.openURL(explorer(t.sig, t.layer))} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
-          <View style={{ backgroundColor: t.layer === 'Rollup' ? 'rgba(171,159,242,0.18)' : C.s2, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 3 }}><Txt v="small" color={t.layer === 'Rollup' ? C.brandSoft : C.ink} style={{ fontSize: 11 }}>{t.layer}</Txt></View>
-          <View style={{ flex: 1 }}><Txt v="small" color={C.ink}>{t.label}{t.n ? ` ×${t.n}` : ''}</Txt><Txt v="small" style={{ fontSize: 11 }}>{short(t.sig)}</Txt></View>
-          <Txt v="small" color={t.ms < 200 ? C.up : C.muted}>{t.n ? 'avg ' : ''}{t.ms} ms</Txt>
-        </Pressable>
-      ))}
+      {txs.length === 0 ? <Txt v="small">Every action here is a real Base transaction, paid for by Clashy's relay. They show up here with their latency and a Basescan link on mainnet.</Txt> : txs.map((t) => {
+        const url = explorer(t.sig);
+        return (
+          <Pressable key={t.sig} onPress={() => url && Linking.openURL(url)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: C.line }}>
+            <View style={{ backgroundColor: C.s2, borderRadius: 7, paddingHorizontal: 7, paddingVertical: 3 }}><Txt v="small" color={C.ink} style={{ fontSize: 11 }}>{t.layer}</Txt></View>
+            <View style={{ flex: 1 }}><Txt v="small" color={C.ink}>{t.label}{t.n ? ` ×${t.n}` : ''}</Txt><Txt v="small" style={{ fontSize: 11 }}>{short(t.sig)}</Txt></View>
+            <Txt v="small" color={t.ms < 1500 ? C.up : C.muted}>{t.n ? 'avg ' : ''}{t.ms} ms</Txt>
+          </Pressable>
+        );
+      })}
     </>
   );
 }
+

@@ -42,7 +42,7 @@ export function RoyaleLobby({ best }: { best: number | null }) {
         <View style={{ marginTop: 12 }}>
           <Card style={{ padding: 14 }}>
             <Txt v="label">Royale for USDC</Txt>
-            <Txt v="small" color="#B9B9C2" style={{ marginTop: 6, lineHeight: 18 }}>2 USDC entry, 2 to 16 players. MagicBlock VRF rolls the coin, every round is called on a MagicBlock rollup, and the survivors split the pot on Solana. Fees are on Clashy.</Txt>
+            <Txt v="small" color="#B9B9C2" style={{ marginTop: 6, lineHeight: 18 }}>2 USDC entry, 2 to 16 players. Pyth Entropy rolls the coin, every round is called on Base and ends on a signed Pyth price, and the survivors split the pot. Fees are on Clashy.</Txt>
           </Card>
           <Btn title="Open the USDC Royale" kind="brand" style={{ marginTop: 10 }} onPress={() => router.push('/onchain-royale')} />
           <Txt v="small" style={{ marginTop: 14, marginBottom: 6 }}>Ranks: rank points come from on-chain duels</Txt>

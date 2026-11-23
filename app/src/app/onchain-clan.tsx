@@ -1,10 +1,9 @@
-// Squad chest: a shared USDC chest on Solana, trades proposed by any member, votes weighted by each member's
-// chest shares, and the captain executing passed votes at the live oracle price. Positions are scored at the
+// Squad chest: a shared USDC chest on Base (ClashyClans), trades proposed by any member, votes weighted by each member's
+// chest shares, and passed votes executed at a signed Pyth Pro price. Positions are scored at the
 // oracle price (paper P&L on the chest's notional); that P&L is the squad's score in squad wars.
 // Wars: a captain stakes part of the chest against a rival squad; the rival captain accepts with the same
 // stake; when the window ends the squad with the better return takes the pot (minus rake) into its chest.
-// Opened from the Squads tab with ?clan=<pubkey>. Creating and joining squads lives in /squads/discover.
-import { Buffer } from 'buffer';
+// Opened from the Squads tab with ?clan=<squad id>. Creating and joining squads lives in /squads/discover.
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
@@ -13,9 +12,9 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  BN, COIN_SYMBOLS, NET, P, PROGRAM_ID, PublicKey, USDC, USDC_MINT, usdcAta, base, basePriceOf, byClan, clanName, pnlBps,
+  COIN_SYMBOLS, NET, USDC, clanName, pnlBps, priceOf, priceUpdate, read, readMany, same, type Address,
 } from '@/chain/client';
-import { reader } from '@/chain/reads';
+import { allClans } from '@/chain/reads';
 import { clanLevel, readClanServer, usePoll, useProfiles, type Profile } from '@/chain/social';
 import { TxStrip, WalletCard, errText, short, useChain } from '@/chain/useChain';
 import { TourScroll, TourTarget, useScreenTour, useTourScroll } from '@/tour';
@@ -31,10 +30,12 @@ import { Sheet } from '@/ui/sheet';
 import { CARD, GOLD, HAIR, crestSrc } from '@/ui/squads/parts';
 import { C, F, FONT, S, fmtUsd } from '@/ui/tokens';
 
-type ClanView = { key: PublicKey; name: string; captain: PublicKey; crest: number; members: number; chest: number; shares: number; openVotes: number; positionsOpen: number; score: number; proposals: number; war: PublicKey; wins: number; losses: number };
-type PropView = { key: PublicKey; id: number; proposer: PublicKey; coin: number; side: number; lev: number; sizeBps: number; yes: number; no: number; deadline: number; status: number; myVote: boolean };
-type WarView = { key: PublicKey; a: PublicKey; b: PublicKey; nonce: number; stake: number; startTs: number; endTs: number; baseA: number; baseB: number; chestA: number; chestB: number; returnBps: number[]; status: number; winner: number };
-type PosView = { key: PublicKey; id: number; coin: number; side: number; lev: number; notional: number; entry: number; exit: number; pnl: number; open: boolean; closedAt: number };
+/** key: the squad id as a string; war: the squad's war id + 1 (0 = none). */
+type ClanView = { key: string; id: number; name: string; captain: Address; crest: number; members: number; chest: number; shares: number; openVotes: number; positionsOpen: number; score: number; proposals: number; war: number; wins: number; losses: number };
+type PropView = { key: string; id: number; proposer: Address; coin: number; side: number; lev: number; sizeBps: number; yes: number; no: number; deadline: number; status: number; myVote: boolean };
+/** a, b: squad ids. `nonce` is the war id (the board sorts by it). */
+type WarView = { key: string; id: number; a: string; b: string; nonce: number; stake: number; startTs: number; endTs: number; baseA: number; baseB: number; chestA: number; chestB: number; returnBps: number[]; status: number; winner: number };
+type PosView = { key: string; pos: number; id: number; coin: number; side: number; lev: number; notional: number; entry: number; exit: number; pnl: number; open: boolean; closedAt: number };
 /** Where an action's error is shown: next to the thing that was tapped. */
 type Spot = 'chest' | 'trades' | 'war' | 'leave';
 
@@ -52,7 +53,7 @@ export default function OnchainClan() {
   const insets = useSafeAreaInsets();
   const col = useDeskColumn(820);
   const chain = useChain();
-  const { me: wallet, sponsor, progs, bal, busy, guard, onBase, err, setErr, tick, txs } = chain;
+  const { me: wallet, sponsor, bal, busy, guard, send, err, setErr, tick, txs } = chain;
   // ?clan=<pubkey>: act on that squad (players can be in many); otherwise the main squad (Player.clan)
   const { clan: wantClan } = useLocalSearchParams<{ clan?: string }>();
 
@@ -87,58 +88,56 @@ export default function OnchainClan() {
 
   const profiles = useProfiles();
   const names: Map<string, Profile> = profiles.status === 'ready' ? profiles.data : new Map();
-  const loadKey = `${wallet?.toBase58() ?? 'none'}:${wantClan ?? ''}`;
+  const loadKey = `${wallet ?? 'none'}:${wantClan ?? ''}`;
 
   useEffect(() => {
     // squads are public: read them whether or not this device has signed in
-    const rp = progs?.base ?? reader;
     let alive = true;
     const load = async () => {
       try {
-        const toView = (key: PublicKey, c: any): ClanView => ({
-          key, name: clanName(c.name), captain: c.captain, crest: c.crest, members: c.members, chest: Number(c.chest), shares: Number(c.shares), openVotes: c.openVotes, positionsOpen: c.positionsOpen,
-          score: Number(c.scorePnl), proposals: Number(c.proposals), war: c.war, wins: c.wins, losses: c.losses,
-        });
-        const all = (await rp.account.clan.all()).map((a) => toView(a.publicKey, a.account));
-        const player = wallet ? await rp.account.player.fetch(P.player(wallet)).catch(() => null) : null;
-        let myKey = player && !player.clan.equals(PublicKey.default) ? player.clan : null;
-        if (wantClan && wallet) {
-          let want: PublicKey | null = null;
-          try { want = new PublicKey(wantClan); } catch { want = null; }
-          if (want && (await base.getAccountInfo(P.member(want, wallet)))) myKey = want;
-        }
-        const my = myKey ? all.find((c) => c.key.equals(myKey)) ?? null : null;
-        const px = await Promise.all([0, 1, 2].map((i) => basePriceOf(rp, i).catch(() => null)));
+        const all: ClanView[] = (await allClans()).map(({ id, c }) => ({
+          key: String(id), id, name: clanName(c.name), captain: c.captain, crest: c.crest, members: c.members, chest: Number(c.chest), shares: Number(c.shares), openVotes: c.openVotes,
+          positionsOpen: c.positionsOpen, score: Number(c.scorePnl), proposals: Number(c.proposals), war: c.war, wins: c.wins, losses: c.losses,
+        }));
+        let myId = wallet ? Number(await read('profiles', 'clanOf', [wallet])) : 0;
+        if (wantClan && wallet && Number(wantClan) >= 1 && (await read('clans', 'isMember', [Number(wantClan), wallet]))) myId = Number(wantClan);
+        const my = myId ? all.find((c) => c.id === myId) ?? null : null;
+        const px = await Promise.all([0, 1, 2].map((i) => priceOf(i).catch(() => null)));
         if (!alive) return;
         setClans(all.sort((a, b) => b.chest - a.chest));
         setMine(my);
         setPrices(px);
         setLoadErr(undefined);
         if (!my || !wallet) { setProps([]); setPositions([]); setMyDeposit(0); setMyShares(0); setWars([]); setLoadedFor(loadKey); return; }
-        const [m, ps, pos, warsA, warsB] = await Promise.all([
-          rp.account.member.fetch(P.member(my.key, wallet)).catch(() => null),
-          rp.account.proposal.all(byClan(my.key)),
-          rp.account.clanPosition.all(byClan(my.key)),
-          rp.account.war.all([{ memcmp: { offset: 8, bytes: my.key.toBase58() } }]),
-          rp.account.war.all([{ memcmp: { offset: 40, bytes: my.key.toBase58() } }]),
+        const [m, np, npos, nw] = await Promise.all([
+          read('clans', 'members', [my.id, wallet]) as Promise<[boolean, bigint, bigint, number]>,
+          read('clans', 'proposalCount', [my.id]), read('clans', 'positionCount', [my.id]), read('clans', 'warCount'),
         ]);
-        const votes = await base.getMultipleAccountsInfo(ps.map((p) => P.vote(p.publicKey, wallet)));
+        const pids = Array.from({ length: Number(np) }, (_, i) => i);
+        const posIds = Array.from({ length: Number(npos) }, (_, i) => i);
+        const wids = Array.from({ length: Number(nw) }, (_, i) => i);
+        const [ps, votes, pos, ws] = await Promise.all([
+          readMany(pids.map((i) => ({ k: 'clans' as const, fn: 'proposal', args: [my.id, i] }))),
+          readMany(pids.map((i) => ({ k: 'clans' as const, fn: 'voted', args: [my.id, i, wallet] }))),
+          readMany(posIds.map((i) => ({ k: 'clans' as const, fn: 'position', args: [my.id, i] }))),
+          readMany(wids.map((i) => ({ k: 'clans' as const, fn: 'war', args: [BigInt(i)] }))),
+        ]);
         if (!alive) return;
-        setMyDeposit(m ? Number(m.deposit) : 0);
-        setMyShares(m ? Number(m.shares) : 0);
-        setWars([...warsA, ...warsB].map((w) => ({
-          key: w.publicKey, a: w.account.clanA, b: w.account.clanB, nonce: Number(w.account.nonce), stake: Number(w.account.stake),
-          startTs: Number(w.account.startTs), endTs: Number(w.account.endTs), baseA: Number(w.account.baseA), baseB: Number(w.account.baseB),
-          chestA: Number(w.account.chestA), chestB: Number(w.account.chestB), returnBps: w.account.returnBps.map((x: BN) => Number(x)),
-          status: w.account.status, winner: w.account.winner,
+        setMyDeposit(Number(m[1]));
+        setMyShares(Number(m[2]));
+        setWars(ws.map((w, i) => ({ w, i })).filter(({ w }) => w.clanA === my.id || w.clanB === my.id).map(({ w, i }) => ({
+          key: String(i), id: i, a: String(w.clanA), b: String(w.clanB), nonce: i, stake: Number(w.stake),
+          startTs: Number(w.endTs) - Number(w.duration), endTs: Number(w.endTs), baseA: Number(w.baseA), baseB: Number(w.baseB),
+          // ClashyClans: 0 proposed, 1 live, 2 settled, 3 cancelled (the screen shows cancelled ones as done)
+          chestA: Number(w.chestA), chestB: Number(w.chestB), returnBps: w.returnBps.map((x: bigint) => Number(x)), status: w.status === 3 ? 4 : w.status, winner: w.winner,
         })).sort((x, y) => y.nonce - x.nonce));
         setProps(ps.map((p, i) => ({
-          key: p.publicKey, id: Number(p.account.id), proposer: p.account.proposer, coin: p.account.coin, side: p.account.side, lev: p.account.lev,
-          sizeBps: p.account.sizeBps, yes: Number(p.account.yes), no: Number(p.account.no), deadline: Number(p.account.deadline), status: p.account.status, myVote: !!votes[i],
+          key: `${my.id}:${i}`, id: i, proposer: p.proposer, coin: p.coin, side: p.side, lev: p.lev,
+          sizeBps: p.sizeBps, yes: Number(p.yes), no: Number(p.no), deadline: Number(p.deadline), status: p.status, myVote: Number(votes[i]) !== 0,
         })).sort((a, b) => b.id - a.id));
-        setPositions(pos.map((p) => ({
-          key: p.publicKey, id: Number(p.account.proposal), coin: p.account.coin, side: p.account.side, lev: p.account.lev, notional: Number(p.account.notional),
-          entry: Number(p.account.entryPrice) / 1e6, exit: Number(p.account.exitPrice) / 1e6, pnl: Number(p.account.pnl), open: p.account.open, closedAt: Number(p.account.closedAt),
+        setPositions(pos.map((p, i) => ({
+          key: `${my.id}:p${i}`, pos: i, id: Number(p.proposal), coin: p.coin, side: p.side, lev: p.lev, notional: Number(p.notional),
+          entry: Number(p.entryPrice) / 1e6, exit: Number(p.exitPrice) / 1e6, pnl: Number(p.pnl), open: p.open, closedAt: Number(p.closedAt),
         })).sort((a, b) => Number(b.open) - Number(a.open) || b.id - a.id));
         setLoadedFor(loadKey);
       } catch (e) { if (alive) { setLoadErr(`Cannot read squads from ${NET.label}: ${errText(e)}`); setLoadedFor(loadKey); } }
@@ -147,80 +146,75 @@ export default function OnchainClan() {
     const h = setInterval(load, 2000);
     const c = setInterval(() => setNow(Date.now() / 1000), 500);
     return () => { alive = false; clearInterval(h); clearInterval(c); };
-  }, [progs, wallet, tick, wantClan]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wallet, tick, wantClan]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // members (and their names) for the avatar row
-  const server = usePoll(() => (mine ? readClanServer(mine.key) : Promise.resolve(null)), 6000, [mine?.key.toBase58(), tick]);
+  const server = usePoll(() => (mine ? readClanServer(mine.id) : Promise.resolve(null)), 6000, [mine?.key, tick]);
 
-  const captain = !!(mine && wallet && mine.captain.equals(wallet));
-  const warLocked = !!mine && !mine.war.equals(PublicKey.default);
+  const captain = !!(mine && wallet && same(mine.captain, wallet));
+  const warLocked = !!mine && mine.war !== 0;
 
   /** Runs a guarded action and remembers where its error belongs. */
   const at = (s: Spot, fn: () => Promise<void>) => { setSpot(s); return fn(); };
 
-  const leave = guard('leave', () => onBase(`Leave ${mine!.name}`, () => progs!.base.methods.leaveClan().accountsPartial({ wallet: wallet!, clan: mine!.key, member: P.member(mine!.key, wallet!), rentPayer: sponsor! }).rpc()));
+  const leave = guard('leave', () => send(`Leave ${mine!.name}`, 'clans', 'leaveClan', [mine!.id]));
   const propose = guard('propose', async () => {
-    const prop = P.proposal(mine!.key, mine!.proposals);
-    const what = `${dir === 1 ? 'Long' : 'Short'} ${COIN_SYMBOLS[+coin]} · ${+size / 100}% of chest`;
-    await onBase(`Propose ${what}`, () => progs!.base.methods.propose(+coin, dir, +lev, +size, new BN(VOTE_SECS)).accountsPartial({ wallet: wallet!, payer: sponsor!, clan: mine!.key, member: P.member(mine!.key, wallet!), proposal: prop }).rpc());
+    const what = `${dir === 1 ? 'long' : 'short'} ${COIN_SYMBOLS[+coin]} ${lev}× with ${+size / 100}% of the chest`;
+    await send(`Propose ${what}`, 'clans', 'propose', [mine!.id, +coin, dir, +lev, +size, BigInt(VOTE_SECS)]);
     setProposing(false);
   });
-  const vote = (p: PropView, yes: boolean) => guard(`vote-${p.id}`, () => onBase(`Vote ${yes ? 'yes' : 'no'} on #${p.id}`, () => progs!.base.methods.vote(yes).accountsPartial({ wallet: wallet!, payer: sponsor!, clan: mine!.key, member: P.member(mine!.key, wallet!), proposal: p.key, vote: P.vote(p.key, wallet!) }).rpc()))();
-  const execute = (p: PropView) => guard(`exec-${p.id}`, () => onBase(`Execute #${p.id} at the oracle price`, () => progs!.base.methods.executeProposal().accountsPartial({ captain: wallet!, payer: sponsor!, clan: mine!.key, proposal: p.key, position: P.position(mine!.key, p.id), price: P.baseFeed(p.coin), war: warLocked ? mine!.war : null }).rpc()))();
-  const reject = (p: PropView) => guard(`rej-${p.id}`, () => onBase(`Close failed vote #${p.id}`, () => progs!.base.methods.rejectProposal().accountsPartial({ clan: mine!.key, proposal: p.key }).rpc()))();
-  const closePos = (p: PosView) => guard(`close-${p.id}`, () => onBase(`Close position #${p.id}`, () => progs!.base.methods.closePosition().accountsPartial({ closer: wallet!, clan: mine!.key, position: p.key, price: P.baseFeed(p.coin), war: warLocked ? mine!.war : null }).rpc()))();
+  const vote = (p: PropView, yes: boolean) => guard(`vote-${p.id}`, () => send(`Vote ${yes ? 'yes' : 'no'} on #${p.id}`, 'clans', 'vote', [mine!.id, p.id, yes]))();
+  const execute = (p: PropView) => guard(`exec-${p.id}`, async () => { await send(`Execute #${p.id} at a signed Pyth price`, 'clans', 'executeProposal', [mine!.id, p.id, await priceUpdate(p.coin)]); })();
+  const reject = (p: PropView) => guard(`rej-${p.id}`, () => send(`Close failed vote #${p.id}`, 'clans', 'rejectProposal', [mine!.id, p.id]))();
+  const closePos = (p: PosView) => guard(`close-${p.id}`, async () => { await send(`Close position #${p.id}`, 'clans', 'closePosition', [mine!.id, p.pos, await priceUpdate(p.coin)]); })();
 
-  const byKey = (k: PublicKey) => clans.find((c) => c.key.equals(k));
+  const byKey = (k: string) => clans.find((c) => c.key === k);
   const declare = guard('declare', async () => {
     const b = clans.find((c) => c.name === rival);
     if (!b) throw new Error('Pick a rival squad');
-    const nonce = Date.now();
-    const war = PublicKey.findProgramAddressSync([Buffer.from('war'), mine!.key.toBuffer(), b.key.toBuffer(), new BN(nonce).toArrayLike(Buffer, 'le', 8)], PROGRAM_ID)[0];
-    await onBase(`Declare war on ${b.name}`, () => progs!.base.methods.declareWar(new BN(nonce), new BN(WAR_STAKE_USDC * USDC), new BN(+warLen))
-      .accountsPartial({ captain: wallet!, payer: sponsor!, clanA: mine!.key, clanB: b.key, chestA: P.chest(mine!.key), war, vault: P.vault(war), usdcMint: USDC_MINT }).rpc());
+    await send(`Declare war on ${b.name}`, 'clans', 'declareWar', [mine!.id, b.id, BigInt(WAR_STAKE_USDC * USDC), BigInt(+warLen)]);
     setChallenging(false);
   });
-  const acceptWar = (w: WarView) => guard(`accept-${w.nonce}`, () => onBase(`Accept war from ${byKey(w.a)?.name ?? 'rival'}`, () => progs!.base.methods.acceptWar()
-    .accountsPartial({ captain: wallet!, clanA: w.a, clanB: w.b, chestB: P.chest(w.b), war: w.key, vault: P.vault(w.key) }).rpc()))();
-  const cancelWar = (w: WarView) => guard(`cancelwar-${w.nonce}`, () => onBase('Withdraw the declaration', () => progs!.base.methods.cancelWar()
-    .accountsPartial({ captain: wallet!, clanA: w.a, chestA: P.chest(w.a), war: w.key, vault: P.vault(w.key), rentPayer: sponsor! }).rpc()))();
+  const acceptWar = (w: WarView) => guard(`accept-${w.nonce}`, () => send(`Accept war from ${byKey(w.a)?.name ?? 'rival'}`, 'clans', 'acceptWar', [BigInt(w.id)]))();
+  const cancelWar = (w: WarView) => guard(`cancelwar-${w.nonce}`, () => send('Withdraw the declaration', 'clans', 'cancelWar', [BigInt(w.id)]))();
   const settleWar = (w: WarView) => guard(`settlewar-${w.nonce}`, async () => {
-    const cfg = await progs!.base.account.config.fetch(P.config);
-    await onBase('Settle the war', () => progs!.base.methods.settleWar()
-      .accountsPartial({ clanA: w.a, clanB: w.b, chestA: P.chest(w.a), chestB: P.chest(w.b), war: w.key, vault: P.vault(w.key), treasury: cfg.treasury, rentPayer: sponsor! }).rpc());
+    // every open position is closed at a signed price first (anyone may once the war is over), then the war settles
+    for (const p of positions.filter((x) => x.open)) await send(`Close position #${p.id}`, 'clans', 'closePosition', [mine!.id, p.pos, await priceUpdate(p.coin)]);
+    await send('Settle the war', 'clans', 'settleWar', [BigInt(w.id)]);
   })();
 
-  // chest moves from the number pad: the drawer shows the program's error itself, so these throw instead of guarding
+  // chest moves from the number pad: the drawer shows the contract's error itself, so these throw instead of guarding
   const addToChest = async (n: number) => {
-    if (!progs || !wallet || !mine) throw new Error('Sign in first');
+    if (!wallet || !mine) throw new Error('Sign in first');
     if (warLocked) throw new Error('The chest is locked while your squad is at war. Add once it settles.');
-    await onBase(`Deposit ${n} USDC to the chest`, () => progs.base.methods.depositChest(new BN(Math.round(n * USDC))).accountsPartial({ wallet, clan: mine.key, member: P.member(mine.key, wallet), chest: P.chest(mine.key), walletUsdc: usdcAta(wallet) }).rpc());
+    const units = BigInt(Math.round(n * USDC));
+    await send(`Deposit ${n} USDC to the chest`, 'clans', 'depositChest', [mine.id, units], { usdc: units });
   };
   const myWorth = mine && mine.shares ? Math.floor((myShares * mine.chest) / mine.shares) : 0;
   const takeOut = async (n: number) => {
-    if (!progs || !wallet || !mine) throw new Error('Sign in first');
+    if (!wallet || !mine) throw new Error('Sign in first');
     if (warLocked) throw new Error('The chest is locked while your squad is at war. Take out once it settles.');
     if (mine.openVotes > 0) throw new Error('Take-outs wait until every open vote is closed.');
     const want = Math.round(n * USDC);
     // shares are redeemed pro rata; within a cent of everything means all of them (no dust left behind)
     const shares = want >= myWorth - 10_000 ? myShares : Math.min(myShares, Math.floor((want * mine.shares) / mine.chest));
     if (shares <= 0) throw new Error('That is less than one share of the chest. Try a bigger amount.');
-    await onBase(shares === myShares ? 'Cash out my shares' : `Cash out ${n} USDC of my shares`, () => progs.base.methods.withdrawChest(new BN(shares)).accountsPartial({ wallet, clan: mine.key, member: P.member(mine.key, wallet), chest: P.chest(mine.key), walletUsdc: usdcAta(wallet) }).rpc());
+    await send(shares === myShares ? 'Cash out my shares' : `Cash out ${n} USDC of my shares`, 'clans', 'withdrawChest', [mine.id, BigInt(shares)]);
   };
 
   const activeWars = wars.filter((w) => w.status <= 1);
   const warOver = activeWars.some((w) => w.status === 1 && now >= w.endTs);
   const pastWars = wars.filter((w) => w.status === 2).slice(0, 3);
-  const rivals = clans.filter((c) => mine && !c.key.equals(mine.key) && c.war.equals(PublicKey.default) && (!rivalQ.trim() || c.name.toLowerCase().includes(rivalQ.trim().toLowerCase()))).slice(0, 8);
+  const rivals = clans.filter((c) => mine && c.key !== mine.key && c.war === 0 && (!rivalQ.trim() || c.name.toLowerCase().includes(rivalQ.trim().toLowerCase()))).slice(0, 8);
 
   const openProps = props.filter((p) => p.status === 0);
   const pastProps = props.filter((p) => p.status !== 0).slice(0, 4);
-  const nameOf = (k: PublicKey) => (wallet && k.equals(wallet) ? 'you' : names.get(k.toBase58())?.name ?? short(k.toBase58()));
+  const nameOf = (k: Address) => (wallet && same(k, wallet) ? 'you' : names.get(k.toLowerCase())?.name ?? short(k));
 
   const status = chain.wallet.status;
   const loading = status === 'loading' || status === 'creating' || (status === 'in' && (!wallet || loadedFor !== loadKey));
   const level = mine ? clanLevel(mine.wins, mine.members, usd(mine.chest)) : null;
-  const memberKeys = server.status === 'ready' && server.data && mine && server.data.key.equals(mine.key) ? server.data.members : null;
+  const memberKeys = server.status === 'ready' && server.data && mine && server.data.key === mine.key ? server.data.members : null;
   const sharePct = mine && mine.shares ? (myShares / mine.shares) * 100 : 0;
   const errHere = (s: Spot) => (err && spot === s ? <ErrorLine msg={err} /> : null);
   const ts = useTourScroll<ComponentRef<typeof ScrollView>>();
@@ -266,7 +260,7 @@ export default function OnchainClan() {
         ) : status === 'setup' || status === 'error' ? (
           <ArtCard art={<ClayLoop name="stash" size={110} style={{ borderRadius: 24 }} />} title="Setup required" body={chain.wallet.error ?? 'The wallet could not start on this device.'} />
         ) : status === 'out' ? (
-          <ArtCard art={<ClayLoop name="clubhouse" size={150} style={{ borderRadius: 28 }} />} title="Sign in to see your squad" body="Your squad's chest, its trade votes and its wars live on Solana. Sign in with email or Google; every fee is on Clashy.">
+          <ArtCard art={<ClayLoop name="clubhouse" size={150} style={{ borderRadius: 28 }} />} title="Sign in to see your squad" body="Your squad's chest, its trade votes and its wars live on Base. Sign in with email or Google; every fee is on Clashy.">
             <Btn title="Sign in" kind="white" h={52} onPress={() => chain.wallet.login?.()} />
           </ArtCard>
         ) : !mine ? (
@@ -325,8 +319,8 @@ export default function OnchainClan() {
               const failed = (left === 0 && p.yes <= p.no) || now > p.deadline + 3600;
               const sym = COIN_SYMBOLS[p.coin] ?? '…';
               return (
-                <TradeCard key={p.key.toBase58()} sym={sym} side={p.side} sizePct={p.sizeBps / 100} notional={usd((mine.chest * p.sizeBps) / 10_000)}
-                  proposer={names.get(p.proposer.toBase58())} proposerName={nameOf(p.proposer)}
+                <TradeCard key={p.key} sym={sym} side={p.side} sizePct={p.sizeBps / 100} notional={usd((mine.chest * p.sizeBps) / 10_000)}
+                  proposer={names.get(p.proposer.toLowerCase())} proposerName={nameOf(p.proposer)}
                   yes={mine.shares ? p.yes / mine.shares : 0} no={mine.shares ? p.no / mine.shares : 0} left={left}>
                   {!p.myVote && left > 0 ? (
                     <Row style={{ gap: 8 }}>
@@ -350,7 +344,7 @@ export default function OnchainClan() {
                   const px = prices[p.coin] ?? null;
                   const live = p.open && px ? (p.notional * pnlBps(p.entry, px, p.side, p.lev)) / 10_000 : p.pnl;
                   return (
-                    <PositionCard key={p.key.toBase58()} sym={COIN_SYMBOLS[p.coin] ?? '…'} side={p.side} notional={usd(p.notional)} entry={p.entry} now={p.open ? px : p.exit} open={p.open} pnl={usd(Math.round(live))}
+                    <PositionCard key={p.key} sym={COIN_SYMBOLS[p.coin] ?? '…'} side={p.side} notional={usd(p.notional)} entry={p.entry} now={p.open ? px : p.exit} open={p.open} pnl={usd(Math.round(live))}
                       action={p.open && (captain || warOver) ? <Btn title={busy === `close-${p.id}` ? 'Closing…' : 'Close at the current price'} kind="white" h={44} style={{ borderRadius: 22 }} disabled={!!busy} onPress={() => at('trades', () => closePos(p))} /> : undefined} />
                   );
                 })}
@@ -360,7 +354,7 @@ export default function OnchainClan() {
               <Row style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
                 <Txt v="small" style={{ fontSize: 11.5 }}>Past votes</Txt>
                 {pastProps.map((p) => (
-                  <View key={p.key.toBase58()} style={{ borderRadius: 9, paddingHorizontal: 8, height: 24, justifyContent: 'center', backgroundColor: p.status === 1 ? C.upBg : C.s2 }}>
+                  <View key={p.key} style={{ borderRadius: 9, paddingHorizontal: 8, height: 24, justifyContent: 'center', backgroundColor: p.status === 1 ? C.upBg : C.s2 }}>
                     <Txt v="small" color={p.status === 1 ? C.up : C.muted} style={{ fontSize: 11, ...FONT.semi }}>{p.side === 1 ? '▲' : '▼'} {COIN_SYMBOLS[p.coin] ?? '…'} {p.status === 1 ? 'placed' : 'failed'}</Txt>
                   </View>
                 ))}
@@ -372,7 +366,7 @@ export default function OnchainClan() {
               right={captain && activeWars.length === 0 ? <HeadAction label="Challenge" color={C.opp} disabled={!!busy} onPress={() => { setErr(undefined); setChallenging(true); }} /> : undefined} />
             {errHere('war')}
             {activeWars.map((w, wi) => {
-              const weA = w.a.equals(mine.key);
+              const weA = w.a === mine.key;
               const A = byKey(w.a); const B = byKey(w.b);
               const us = weA ? A : B; const them = weA ? B : A;
               const left = Math.max(0, Math.ceil(w.endTs - now));
@@ -382,10 +376,10 @@ export default function OnchainClan() {
               const openPnl = positions.filter((p) => p.open).reduce((sum, p) => { const px = prices[p.coin]; return sum + (px ? (p.notional * pnlBps(p.entry, px, p.side, p.lev)) / 10_000 : 0); }, 0);
               const chestStart = weA ? w.chestA : w.chestB;
               const rUsLive = rUs + (chestStart ? (openPnl * 10_000) / chestStart : 0);
-              const themName = them?.name ?? short((weA ? w.b : w.a).toBase58());
+              const themName = them?.name ?? `squad #${weA ? w.b : w.a}`;
               const live = w.status === 1;
               return (
-                <TourTarget key={w.key.toBase58()} id={wi === 0 ? 'clan-war' : `clan-war-${wi}`} style={{ marginBottom: 10 }}>
+                <TourTarget key={w.key} id={wi === 0 ? 'clan-war' : `clan-war-${wi}`} style={{ marginBottom: 10 }}>
                 <Animated.View entering={FadeInDown.springify()} style={{ borderRadius: 28, backgroundColor: '#0E0E13', borderWidth: 1, borderColor: live ? 'rgba(240,70,140,0.45)' : HAIR, padding: 16, overflow: 'hidden' }}>
                   <LinearGradient colors={['rgba(240,70,140,0.18)', 'rgba(14,14,19,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 160 }} />
                   <View style={{ alignItems: 'center', marginBottom: 14 }}>
@@ -430,10 +424,10 @@ export default function OnchainClan() {
             {pastWars.length ? (
               <View style={{ marginTop: 8 }}>
                 {pastWars.map((w) => {
-                  const weA = w.a.equals(mine.key);
+                  const weA = w.a === mine.key;
                   const won = (w.winner === 1 && weA) || (w.winner === 2 && !weA);
                   const them = byKey(weA ? w.b : w.a);
-                  return <PastWar key={w.key.toBase58()} result={w.winner === 3 ? 'tied' : won ? 'won' : 'lost'} rival={them?.name ?? 'rival'} us={pctTxt(w.returnBps[weA ? 0 : 1])} them={pctTxt(w.returnBps[weA ? 1 : 0])} />;
+                  return <PastWar key={w.key} result={w.winner === 3 ? 'tied' : won ? 'won' : 'lost'} rival={them?.name ?? 'rival'} us={pctTxt(w.returnBps[weA ? 0 : 1])} them={pctTxt(w.returnBps[weA ? 1 : 0])} />;
                 })}
               </View>
             ) : null}
@@ -442,8 +436,8 @@ export default function OnchainClan() {
             <SectionHead title="Members" sub={`${mine.members} in the squad · ${mine.wins}W ${mine.losses}L in wars`} />
             {memberKeys ? (
               <TourTarget id="clan-members">
-              <MemberRow members={[...memberKeys].sort((a, b) => Number(mine.captain.equals(b)) - Number(mine.captain.equals(a))).map((k) => ({
-                key: k.toBase58(), p: names.get(k.toBase58()), name: names.get(k.toBase58())?.name ?? short(k.toBase58()), captain: mine.captain.equals(k), me: !!wallet && k.equals(wallet),
+              <MemberRow members={[...memberKeys].sort((a, b) => Number(same(mine.captain, b)) - Number(same(mine.captain, a))).map((k) => ({
+                key: k, p: names.get(k.toLowerCase()), name: names.get(k.toLowerCase())?.name ?? short(k), captain: same(mine.captain, k), me: !!wallet && same(k, wallet),
               }))} />
               </TourTarget>
             ) : server.status === 'error' ? <ErrorLine msg={server.error} onRetry={server.reload} /> : (
@@ -467,10 +461,10 @@ export default function OnchainClan() {
 
       {/* wallet and on-chain proof */}
       <Sheet open={proof} onClose={() => setProof(false)} title="Wallet and proof">
-        <WalletCard chain={chain} note="chests hold USDC · trades scored at the oracle price" need={5} />
+        <WalletCard chain={chain} note="chests hold USDC · trades scored at signed Pyth prices" need={5} />
         <Txt v="small" style={{ marginTop: 10, lineHeight: 18 }}>
-          Every action here is a real Solana transaction on {NET.label}: chest deposits and take-outs, share-weighted votes, trades placed and closed at the on-chain oracle price, and war stakes held in a program escrow.
-          {mine ? ` Squad account ${short(mine.key.toBase58())}.` : ''}
+          Every action here is a real Base transaction on {NET.label}: chest deposits and take-outs, share-weighted votes, trades placed and closed at signed Pyth Pro prices checked on chain, and war stakes held in the squad contract.
+          {mine ? ` Squad #${mine.key}.` : ''}
         </Txt>
         <TxStrip txs={txs} />
       </Sheet>
@@ -507,7 +501,7 @@ export default function OnchainClan() {
         <SearchBar value={rivalQ} onChange={setRivalQ} placeholder="Find a rival squad" />
         <View style={{ marginTop: 10 }}>
           {rivals.length ? rivals.map((c) => (
-            <RivalRow key={c.key.toBase58()} crest={c.crest} name={c.name} on={rival === c.name} onPress={() => setRival(c.name)}
+            <RivalRow key={c.key} crest={c.crest} name={c.name} on={rival === c.name} onPress={() => setRival(c.name)}
               line={`${c.members} member${c.members === 1 ? '' : 's'} · chest ${fmtUsd(usd(c.chest))} · trades ${usd(c.score) >= 0 ? '+' : '−'}${fmtUsd(Math.abs(usd(c.score)))}`} />
           )) : <Txt v="small" style={{ textAlign: 'center', paddingVertical: 14 }}>{rivalQ ? 'No squad by that name is free to fight.' : `No other squads are free to fight on ${NET.label} yet.`}</Txt>}
         </View>

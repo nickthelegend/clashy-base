@@ -1,6 +1,6 @@
-// On-chain knockout duel: the real `clashy` program on Solana + a MagicBlock Ephemeral Rollup.
-// Two devices (or two browser tabs) are two real players. Every step is a signed transaction; the strip at
-// the bottom shows each signature, which layer it ran on, how long it took, and an explorer link.
+// On-chain knockout duel on Base: ClashyArena, with Pyth Entropy rolling the coin and signed Pyth Pro prices for the
+// entry, knockouts and the bell. Two devices (or two browser tabs) are two real players. Every step is a signed
+// transaction sent by Clashy's relay; the strip at the bottom shows each hash and how long it took.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -9,44 +9,44 @@ import { Image } from 'expo-image';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  BN, COIN_SYMBOLS, DUEL_STATUS, NET, P, USDC, USDC_MINT, fmtUsdc, openDuels, priceOf, random32, readDuel, sha256, usdcAta, type DuelView, PublicKey,
+  COIN_SYMBOLS, CRYPTO_MASK, STOCK_MASK, USDC, eventFrom, fmtUsdc, isZero, openDuels, pickHash, priceOf, random32, readDuel, rollFee, same,
+  type DuelView, type Hex,
 } from '@/chain/client';
-import { reader } from '@/chain/reads';
-import { TxStrip, WalletCard, errText, short, useChain } from '@/chain/useChain';
+import { TxStrip, WalletCard, errText, useChain } from '@/chain/useChain';
 import { ClayLoop } from '@/ui/clay';
-import { FX, Fill, Hit } from '@/ui/fx';
+import { FX, Hit } from '@/ui/fx';
 import { WinExtras } from '@/ui/result';
 import { Sheet } from '@/ui/sheet';
 import { ProfileAvatar } from '@/ui/feed';
 import { useProfiles } from '@/chain/social';
 import { Taunts } from '@/ui/taunts';
-import { CallButtons, CoinRoll, CoinToken, FaceOff, LiveBoard, ModeRow, OpenClash, PERPS_LEVERAGE, Searching, clashLev, coinName, perpsNonce, symbolsIn } from '@/ui/clash';
+import { CallButtons, CoinRoll, CoinToken, FaceOff, LiveBoard, ModeRow, OpenClash, PERPS_LEVERAGE, Searching, coinName, symbolsIn } from '@/ui/clash';
 import { Lottie } from '@/ui/lottie';
 import { ART, BackBtn, Btn, ErrorLine, LiveChart, LiveDot, Row, Txt } from '@/ui/kit';
 import { useDeskColumn } from '@/ui/layout';
-import { C, F, FONT, S } from '@/ui/tokens';
+import { C, FONT, S } from '@/ui/tokens';
 import { TourScroll, TourTarget, useScreenTour, useTourScroll } from '@/tour';
 
-type Secrets = { seed: number[]; salt?: number[]; side?: number; lev?: number };
-/** The program's DUEL_SETUP_SECS: after this a matched duel that never reached the rollup can be aborted. */
+type Secrets = { salt?: Hex; side?: number; lev?: number; coin?: number };
+/** ClashyArena's SETUP_SECS: after this a matched duel that never went live can be aborted. */
 const DUEL_SETUP_SECS = 600;
 /** Each player's stake, in USDC. */
 const STAKE_USDC = 5;
 /** Three kinds of clash: a 60 s call on crypto, a slow one-hour call on a real stock (both without leverage), or perps:
  *  60 s on crypto with leverage, where a side that loses its whole stake is liquidated and loses on the spot. */
 const MODES = {
-  crypto: { mask: 0b0000_0111, secs: 60, label: 'Crypto · 60 s', note: 'SOL, BTC or ETH' },
-  stocks: { mask: 0b1111_1000, secs: 3600, label: 'Stocks · 1 hour', note: 'NVIDIA, Tesla, Apple, S&P 500 or Alphabet' },
-  perps: { mask: 0b0000_0111, secs: 60, label: 'Perps · 60 s', note: 'SOL, BTC or ETH with leverage' },
+  crypto: { mask: CRYPTO_MASK, secs: 60, label: 'Crypto · 60 s', note: 'BTC, ETH or VVV' },
+  stocks: { mask: STOCK_MASK, secs: 3600, label: 'Stocks · 1 hour', note: 'NVIDIA, Apple, Amazon, Alphabet or Meta' },
+  perps: { mask: CRYPTO_MASK, secs: 60, label: 'Perps · 60 s', note: 'BTC, ETH or VVV with leverage' },
 } as const;
 type Mode = keyof typeof MODES;
 const isMode = (m: unknown): m is Mode => typeof m === 'string' && m in MODES;
-const secretKey = (duel: PublicKey) => `clashy:chain:secret:${duel.toBase58()}`;
+const secretKey = (duel: string) => `clashy:base:secret:${duel}`;
 
 export default function OnChainDuel() {
   const insets = useSafeAreaInsets();
   const col = useDeskColumn(820);
-  const chain = useChain(['Check duel']);
+  const chain = useChain();
   // the Arena drawer links here as /clash?mode=perps (or stocks / crypto)
   const params = useLocalSearchParams<{ mode?: string }>();
   const [mode, setMode] = useState<Mode>(isMode(params.mode) ? params.mode : 'crypto');
@@ -56,20 +56,13 @@ export default function OnChainDuel() {
    *  ended (settled or cancelled) gives way to the lobby once, instead of showing its old result. */
   const freshFromPicker = useRef(!!params.mode);
   const [stake, setStake] = useState(STAKE_USDC);
-  const { me: wallet, sponsor, progs, bal, hasPlayer, txs, err, setErr, busy, guard, onBase, onEr } = chain;
+  const { me: wallet, sponsor, bal, hasPlayer, txs, err, setErr, busy, guard, send } = chain;
   const [board, setBoard] = useState<DuelView[]>([]);
   const [boardErr, setBoardErr] = useState<string>();
-  const [active, setActive] = useState<PublicKey | null>(null);
+  const [active, setActive] = useState<string | null>(null);
   const [duel, setDuel] = useState<DuelView | null>(null);
   const [price, setPrice] = useState<number | null>(null);
   const inflight = useRef(new Set<string>());
-  /** When this device first saw the duel matched (for the VRF fallback timer). */
-  const matchedAt = useRef<number | null>(null);
-  /** When this device first saw the finished duel back on Solana (the joiner's settle backup timer). */
-  const homeAt = useRef<number | null>(null);
-  /** When this device first saw the duel in its current step; the joiner steps in if the creator stalls there. */
-  const stepSeen = useRef<{ key: string; at: number }>({ key: '', at: 0 });
-  const [vrf, setVrf] = useState<{ queue: PublicKey; required: boolean } | null>(null);
   const [proof, setProof] = useState(false);
   /** Prices seen while the clash is live, for the chart. */
   const [hist, setHist] = useState<number[]>([]);
@@ -79,105 +72,53 @@ export default function OnChainDuel() {
   /** The roll lands for a beat before the call buttons take over. */
   const [rolledSeen, setRolledSeen] = useState(false);
 
-  // the challenge board
-  // the board is public: shown whether or not this device has signed in
+  // the challenge board is public: shown whether or not this device has signed in
   useEffect(() => {
-    const rp = progs?.base ?? reader;
     let alive = true;
     const tick = async () => {
-      try { const b = await openDuels(rp); if (alive) { setBoard(b); setBoardErr(undefined); } }
+      try { const b = await openDuels(); if (alive) { setBoard(b); setBoardErr(undefined); } }
       catch (e) { if (alive) setBoardErr(`Cannot read the challenge board: ${errText(e)}`); }
     };
     tick();
     const h = setInterval(tick, 3000);
     return () => { alive = false; clearInterval(h); };
-  }, [progs]);
-  useEffect(() => { AsyncStorage.getItem('clashy:chain:active').then((v) => v && setActive(new PublicKey(v))).catch(() => {}); }, []);
+  }, []);
+  useEffect(() => { AsyncStorage.getItem('clashy:base:active').then((v) => v && setActive(v)).catch(() => {}); }, []);
 
-  // the active duel's state machine, polled every second
+  // the active duel's state machine, polled every second. The roll arrives from Pyth Entropy; the start, any knockout
+  // and the settle come from Clashy's keeper with signed Pyth Pro prices. This device only seals and reveals its pick.
   useEffect(() => {
-    if (!active || !progs || !wallet || !sponsor) return;
+    if (!active || !wallet || !sponsor) return;
     let alive = true;
     const step = async () => {
-      const d = await readDuel(progs.base, active).catch(() => null);
+      const d = await readDuel(active).catch(() => null);
       if (!alive || !d) return;
       setDuel(d);
-      if (d.coin < 8) setPrice(await priceOf(progs.base, d.coin).catch(() => null));
-      const me = d.creator.equals(wallet) ? 0 : d.joiner.equals(wallet) ? 1 : -1;
+      if (d.coin < COIN_SYMBOLS.length) setPrice(await priceOf(d.coin).catch(() => null));
+      const me = same(d.creator, wallet) ? 0 : same(d.joiner, wallet) ? 1 : -1;
       // a duel remembered on this device from another wallet (signed in as someone else): not ours to show
       if (me < 0) { setActiveDuel(null); return; }
       const raw = await AsyncStorage.getItem(secretKey(active));
       const sec: Secrets | null = raw ? JSON.parse(raw) : null;
-      const stepKey = `${d.status}:${d.picksRevealed}:${d.onEr}:${d.vrfPending}`;
-      if (stepSeen.current.key !== stepKey) stepSeen.current = { key: stepKey, at: Date.now() };
-      // the creator's device drives each step; if it stalls 8 s (closed tab, lost connection), the joiner's device does it
-      const driver = me === 0 || Date.now() - stepSeen.current.at > 8_000;
       const once = async (tag: string, fn: () => Promise<unknown>) => {
         if (inflight.current.has(tag)) return;
         inflight.current.add(tag);
         try { await fn(); } catch (e) {
           inflight.current.delete(tag);
-          // the other device often wins a race (both may settle); only a failure that left the duel where it was is real
-          const now = await readDuel(progs.base, active).catch(() => null);
-          if (now && (now.status !== d.status || now.onEr !== d.onEr || now.seedsRevealed !== d.seedsRevealed || now.picksRevealed !== d.picksRevealed)) return;
+          const now = await readDuel(active).catch(() => null);
+          if (now && now.picksRevealed !== d.picksRevealed) return;
           setErr(errText(e));
         }
       };
-      // MATCHED: the creator asks MagicBlock VRF to roll the coin; its oracle answers the callback.
-      // Only if VRF is not required and no answer came within 15 s do both players reveal their seeds.
-      if (d.status === 1) {
-        matchedAt.current ??= Date.now();
-        let cfg = vrf;
-        if (!cfg) {
-          const c = await progs.base.account.config.fetch(P.config);
-          cfg = { queue: c.vrfQueue, required: c.vrfRequired };
-          setVrf(cfg);
-        }
-        if (driver && !d.vrfPending) {
-          await once('vrf', () => onBase('Request VRF roll', () => progs.base.methods.requestCoinRoll([...random32()]).accountsPartial({ player: wallet, payer: sponsor, duel: active, oracleQueue: cfg.queue }).rpc()));
-        }
-        if (!cfg.required && sec && !(d.seedsRevealed & (1 << me)) && Date.now() - matchedAt.current > 15_000) {
-          await once(`seed-${me}`, () => onBase('Reveal roll seed (VRF fallback)', () => progs.base.methods.revealSeed(sec.seed).accountsPartial({ signer: wallet, duel: active }).rpc()));
-        }
-      } else {
-        matchedAt.current = null;
-      }
-      // ROLLED: once both picks are committed, reveal mine
+      // ROLLED: once both picks are sealed, reveal mine
       if (d.status === 2 && sec?.salt && d.picksCommitted === 0b11 && !(d.picksRevealed & (1 << me))) {
-        await once(`reveal-${me}`, () => onBase('Reveal sealed pick', () => progs.base.methods.revealPick(sec.side!, sec.lev!, sec.salt!).accountsPartial({ signer: wallet, duel: active }).rpc()));
-      }
-      // both revealed: the creator hands the duel to the rollup, then starts it there
-      if (d.status === 2 && d.picksRevealed === 0b11 && driver && !d.onEr) {
-        await once('delegate', () => onBase('Delegate duel to the rollup', () => progs.base.methods.delegateDuel(d.creator, new BN(d.nonce)).accountsPartial({ player: wallet, payer: sponsor, duel: active }).remainingAccounts([{ pubkey: NET.erValidator, isSigner: false, isWritable: false }]).rpc()));
-      }
-      if (d.status === 2 && d.picksRevealed === 0b11 && driver && d.onEr) {
-        await once('start', () => onEr('Start duel on the rollup', progs.er.methods.startDuel().accountsPartial({ signer: wallet, duel: active, price: P.feed(d.coin) })));
-      }
-      // LIVE: both devices ask for a check every 2 s (idempotent, signed by the sponsor alone); the finishing check commits and undelegates
-      // the creator's device checks; at the bell the joiner's checks too, so neither side alone picks the closing moment
-      // (audit H1; the full fix, a price sampled at the bell, is in docs/AUDIT.md)
-      const backup = me === 1 && Date.now() / 1000 >= d.startTs + d.lenSecs;
-      // nobody could finish it two minutes after the bell (prices stopped, the keeper is down): void it, both stakes come back
-      if (d.status === 3 && d.onEr && Date.now() / 1000 > d.startTs + d.lenSecs + 120) {
-        await once('void', () => onEr('Refund a stuck duel', progs.er.methods.voidDuel().accountsPartial({ payer: sponsor, duel: active })));
-      }
-      if (d.status === 3 && d.onEr && (me === 0 || backup) && Date.now() % 2000 < 1000) {
-        await onEr('Check duel', progs.er.methods.checkDuel().accountsPartial({ payer: sponsor, duel: active, price: P.feed(d.coin) })).catch((e) => setErr(`Checking the duel failed: ${errText(e)}`));
-      }
-      // FINISHED and home on Solana: either player settles
-      // FINISHED and home: the creator settles; the joiner settles only if it is still unsettled 6 s later
-      if (d.status === 4 && !d.onEr) homeAt.current ??= Date.now(); else homeAt.current = null;
-      if (d.status === 4 && !d.onEr && (me === 0 || Date.now() - (homeAt.current ?? Date.now()) > 6000)) {
-        await once('settle', () => onBase('Settle on Solana', async () => {
-          const cfg = await progs.base.account.config.fetch(P.config);
-          return progs.base.methods.settleDuel().accountsPartial({ duel: active, vault: P.vault(active), creatorUsdc: usdcAta(d.creator), joinerUsdc: usdcAta(d.joiner), creatorPlayer: P.player(d.creator), joinerPlayer: P.player(d.joiner), treasury: cfg.treasury, rentPayer: sponsor }).rpc();
-        }));
+        await once(`reveal-${me}`, () => send('Reveal sealed pick', 'arena', 'revealPick', [d.id, sec.coin ?? d.coin, sec.side!, sec.lev!, sec.salt!]));
       }
     };
     step();
     const h = setInterval(step, 1000);
     return () => { alive = false; clearInterval(h); };
-  }, [active, wallet, sponsor, progs]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [active, wallet, sponsor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!duel || duel.status !== 3 || price === null) { if (!duel || duel.status < 3) setHist([]); return; }
@@ -189,11 +130,11 @@ export default function OnChainDuel() {
     if (rolledSeen) return;
     const h = setTimeout(() => setRolledSeen(true), 1800);
     return () => clearTimeout(h);
-  }, [duel?.status, duel?.key.toBase58()]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [duel?.status, duel?.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const setActiveDuel = async (key: PublicKey | null) => {
+  const setActiveDuel = async (key: string | null) => {
     setActive(key); setDuel(null); inflight.current.clear();
-    if (key) await AsyncStorage.setItem('clashy:chain:active', key.toBase58()); else await AsyncStorage.removeItem('clashy:chain:active');
+    if (key) await AsyncStorage.setItem('clashy:base:active', key); else await AsyncStorage.removeItem('clashy:base:active');
   };
   useEffect(() => {
     if (!freshFromPicker.current || !duel) return;
@@ -202,66 +143,55 @@ export default function OnChainDuel() {
   }, [duel?.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = guard('open', async () => {
-    if (!progs || !wallet || !sponsor) return;
-    // a perps clash carries its leverage in the nonce, so the board and the joiner see it before anyone picks
-    const nonce = mode === 'perps' ? perpsNonce(lev) : Date.now();
-    const key = P.duel(wallet, nonce);
-    const seed = random32();
-    await AsyncStorage.setItem(secretKey(key), JSON.stringify({ seed: [...seed] } satisfies Secrets));
-    const seedHash = [...(await sha256(seed))];
-    await onBase('Open duel · escrow USDC stake', () => progs.base.methods.openDuel(new BN(nonce), new BN(stake * USDC), MODES[mode].mask, MODES[mode].secs, new BN(900), seedHash)
-      .accountsPartial({ creator: wallet, payer: sponsor, duel: key, vault: P.vault(key), creatorUsdc: usdcAta(wallet), usdcMint: USDC_MINT }).rpc());
-    await setActiveDuel(key);
+    if (!wallet || !sponsor) return;
+    const units = BigInt(stake * USDC);
+    // a perps clash carries its leverage on chain, so the board and the joiner see it before anyone picks
+    const hash = await send('Open duel · escrow USDC stake', 'arena', 'openDuel', [0, units, MODES[mode].mask, MODES[mode].secs, 900n, mode === 'perps' ? lev : 1], { usdc: units });
+    const ev = await eventFrom(hash, 'arena', 'DuelOpened');
+    await setActiveDuel(String(ev.id));
   });
   const join = (d: DuelView) => guard('join', async () => {
-    if (!progs || !wallet) return;
-    const seed = random32();
-    await AsyncStorage.setItem(secretKey(d.key), JSON.stringify({ seed: [...seed] } satisfies Secrets));
-    await onBase('Join duel · escrow USDC stake', async () => progs.base.methods.joinDuel([...(await sha256(seed))]).accountsPartial({ joiner: wallet, duel: d.key, vault: P.vault(d.key), joinerUsdc: usdcAta(wallet) }).rpc());
+    if (!wallet) return;
+    // the relay pays the Pyth Entropy fee for the coin roll that this join asks for
+    await send('Join duel · escrow USDC stake · roll the coin', 'arena', 'joinDuel', [d.id], { usdc: BigInt(d.stake), value: await rollFee() });
     await setActiveDuel(d.key);
   })();
   const pick = (side: 1 | 2, lev: number) => guard('pick', async () => {
-    if (!progs || !wallet || !active) return;
-    const raw = await AsyncStorage.getItem(secretKey(active));
-    const sec: Secrets = raw ? JSON.parse(raw) : { seed: [] };
+    if (!wallet || !active || !duel) return;
     const salt = random32();
-    // the program binds the hash to this duel and this player, so a rival cannot copy it
-    const hash = await sha256(active.toBytes(), wallet.toBytes(), new Uint8Array([side]), new Uint8Array(new Uint16Array([lev]).buffer), salt);
-    await AsyncStorage.setItem(secretKey(active), JSON.stringify({ ...sec, salt: [...salt], side, lev } satisfies Secrets));
-    await onBase('Commit sealed pick', () => progs.base.methods.commitPick([...hash]).accountsPartial({ signer: wallet, duel: active }).rpc());
+    // the hash binds this arena, chain, duel and player, so a rival cannot copy it
+    const hash = await pickHash(duel.id, wallet, duel.coin, side, lev, salt);
+    await AsyncStorage.setItem(secretKey(active), JSON.stringify({ salt, side, lev, coin: duel.coin } satisfies Secrets));
+    await send('Commit sealed pick', 'arena', 'commitPick', [duel.id, hash]);
   })();
   const cancel = guard('cancel', async () => {
-    if (!progs || !wallet || !active || !sponsor) return;
-    await onBase('Cancel · refund USDC stake', () => progs.base.methods.cancelDuel().accountsPartial({ signer: wallet, duel: active, vault: P.vault(active), creatorUsdc: usdcAta(wallet), rentPayer: sponsor }).rpc());
+    if (!wallet || !duel) return;
+    await send('Cancel · refund USDC stake', 'arena', 'cancelDuel', [duel.id]);
     await setActiveDuel(null);
   });
-  // a matched duel that never reaches the rollup can be aborted by anyone after the program's 10 min setup window:
-  // both stakes refunded (or, if only one player revealed after both locked, that player takes the pot)
+  // a matched duel that never goes live can be aborted by anyone after the 10 min setup window: both stakes
+  // refunded (or, if only one player revealed after both sealed, that player takes the pot)
   const abort = guard('abort', async () => {
-    if (!progs || !duel || !sponsor) return;
-    const cfg = await progs.base.account.config.fetch(P.config);
-    await onBase('Abort the stuck duel · refund', () => progs.base.methods.abortDuel().accountsPartial({
-      duel: duel.key, vault: P.vault(duel.key), creatorUsdc: usdcAta(duel.creator), joinerUsdc: usdcAta(duel.joiner), treasury: cfg.treasury, rentPayer: sponsor,
-    }).rpc());
+    if (!duel) return;
+    await send('Abort the stuck duel · refund', 'arena', 'abortDuel', [duel.id]);
   });
-  // +3 s: the program needs its own clock strictly past the window, and the chain's clock can trail this device's by a second or two
-  const setupLeft = duel && (duel.status === 1 || duel.status === 2) && !duel.onEr ? duel.matchedAt + DUEL_SETUP_SECS + 3 - Date.now() / 1000 : null;
-  const me = duel && wallet ? (duel.creator.equals(wallet) ? 0 : duel.joiner.equals(wallet) ? 1 : -1) : -1;
-  const sym = duel && duel.coin < COIN_SYMBOLS.length ? COIN_SYMBOLS[duel.coin] : '…';
+  // +3 s: the contract needs the chain's clock strictly past the window, and it can trail this device's by a second or two
+  const setupLeft = duel && (duel.status === 1 || duel.status === 2) && duel.picksRevealed !== 3 ? duel.matchedAt + DUEL_SETUP_SECS + 3 - Date.now() / 1000 : null;
+  const me = duel && wallet ? (same(duel.creator, wallet) ? 0 : same(duel.joiner, wallet) ? 1 : -1) : -1;
   const ready = hasPlayer && (bal ?? 0) >= stake;
-  const myPnl = duel && me >= 0 ? duel.pnlBps[me] / 100 : 0;
-  const theirPnl = duel && me >= 0 ? duel.pnlBps[1 - me] / 100 : 0;
+  const myPnl = duel && me >= 0 ? duel.pnlBps[me]! / 100 : 0;
+  const theirPnl = duel && me >= 0 ? duel.pnlBps[1 - me]! / 100 : 0;
 
   const sym2 = duel ? (COIN_SYMBOLS[duel.coin] ?? '…') : '…';
-  const meProf = wallet ? names.get(wallet.toBase58()) : undefined;
+  const meProf = wallet ? names.get(wallet.toLowerCase()) : undefined;
   const rivalKey = duel && me >= 0 ? (me === 0 ? duel.joiner : duel.creator) : null;
-  const rivalProf = rivalKey && !rivalKey.equals(PublicKey.default) ? names.get(rivalKey.toBase58()) : undefined;
+  const rivalProf = rivalKey && !isZero(rivalKey) ? names.get(rivalKey.toLowerCase()) : undefined;
   const left = duel && duel.status === 3 && duel.startTs ? Math.max(0, duel.startTs + duel.lenSecs - Date.now() / 1000) : duel && duel.status === 4 ? 0 : null;
   const won = duel && duel.status === 5 && duel.winner === me + 1;
   const tie = duel && duel.status === 5 && duel.winner === 3;
-  const others = board.filter((d) => !wallet || !d.creator.equals(wallet));
+  const others = board.filter((d) => !wallet || !same(d.creator, wallet));
   /** The leverage this clash was opened at (1 = a plain clash); both players pick at it. */
-  const duelLev = duel ? clashLev(duel.nonce) : 1;
+  const duelLev = duel ? duel.duelLev || 1 : 1;
   const perps = duelLev > 1;
   const koMe = !!duel && me >= 0 && !!(duel.ko & (1 << me));
   const koThem = !!duel && me >= 0 && !!(duel.ko & (1 << (1 - me)));
@@ -297,14 +227,14 @@ export default function OnChainDuel() {
                 {duel.ko ? <Txt v="label" color={koMe && !koThem ? C.down : koThem && !koMe ? C.up : C.ink} style={{ textAlign: 'center' }}>{koMe && koThem ? 'Both sides liquidated' : koMe ? `Liquidated · your ${duel.lev[me]}× position lost its whole stake` : `Liquidated · ${rivalProf?.name ?? 'your rival'} lost it all at ${duel.lev[1 - me]}×`}</Txt> : null}
                 <Text style={{ ...FONT.display, fontSize: 30, color: C.ink }}>{won ? `+${fmtUsdc(duel.stake * 2 - Math.floor((duel.stake * 2 * 300) / 10_000))}` : tie ? `${fmtUsdc(duel.stake)} back` : `−${fmtUsdc(duel.stake)}`}</Text>
                 <Txt v="small" style={{ marginTop: 6, textAlign: 'center' }}>{coinName(sym2)} {duel.entryPrice.toFixed(2)} → {duel.exitPrice.toFixed(2)} · you {koMe ? 'liquidated' : `${myPnl >= 0 ? '+' : ''}${myPnl.toFixed(2)}%`}{duel.lev[me] > 1 ? ` at ${duel.lev[me]}×` : ''} · {rivalProf?.name ?? 'rival'} {koThem ? 'liquidated' : `${theirPnl >= 0 ? '+' : ''}${theirPnl.toFixed(2)}%`}{duel.lev[1 - me] > 1 ? ` at ${duel.lev[1 - me]}×` : ''}</Txt>
-                {won && active ? <WinExtras chain={chain} duel={active} winnings={(duel.stake * 2 - Math.floor((duel.stake * 2 * 300) / 10_000)) / USDC} /> : null}
+                {won && active ? <WinExtras chain={chain} duel={duel.id} winnings={(duel.stake * 2 - Math.floor((duel.stake * 2 * 300) / 10_000)) / USDC} /> : null}
                 <Btn title="Clash again" kind="white" h={56} style={{ marginTop: 14, alignSelf: 'stretch', borderRadius: 20 }} onPress={() => setActiveDuel(null)} />
               </Animated.View>
             ) : duel && duel.status === 6 ? (
               <Animated.View entering={FadeInDown.springify()} style={{ alignItems: 'center', backgroundColor: '#15151B', borderRadius: 26, padding: 18, marginBottom: 6 }}>
                 <Image source={ART.stash} style={{ width: 90, height: 90 }} contentFit="contain" />
                 <Text style={{ ...FONT.display, fontSize: 26, color: C.ink, marginTop: 6 }}>{fmtUsdc(duel.stake)} IS BACK</Text>
-                <Txt v="small" style={{ textAlign: 'center', marginTop: 4 }}>{duel.joiner.equals(PublicKey.default) ? 'Nobody took your clash in time, so your stake went straight back to your wallet.' : 'The clash never got going, so both stakes went back. No one lost a cent.'}</Txt>
+                <Txt v="small" style={{ textAlign: 'center', marginTop: 4 }}>{isZero(duel.joiner) ? 'Nobody took your clash in time, so your stake went straight back to your wallet.' : 'The clash never got going, so both stakes went back. No one lost a cent.'}</Txt>
                 <Btn title="Find another rival" kind="white" style={{ marginTop: 12, alignSelf: 'stretch' }} onPress={() => setActiveDuel(null)} />
               </Animated.View>
             ) : null}
@@ -321,11 +251,11 @@ export default function OnChainDuel() {
 
                 <Txt v="small" style={{ ...FONT.semi, color: C.dim, marginTop: 22, marginBottom: 8 }}>Pick a game</Txt>
                 <TourTarget id="clash-modes" style={{ gap: 8 }}>
-                  <ModeRow index={0} title="Crypto" sub="60 seconds · SOL, BTC or ETH, up or down" on={mode === 'crypto'} onPress={() => setMode('crypto')}
-                    art={<Row style={{ gap: -14 }}><CoinToken sym="SOL" size={30} /><CoinToken sym="BTC" size={30} /></Row>} />
+                  <ModeRow index={0} title="Crypto" sub="60 seconds · BTC, ETH or VVV, up or down" on={mode === 'crypto'} onPress={() => setMode('crypto')}
+                    art={<Row style={{ gap: -14 }}><CoinToken sym="ETH" size={30} /><CoinToken sym="BTC" size={30} /></Row>} />
                   <ModeRow index={1} title="Perps" tag="Up to 50×" sub="60 seconds with leverage · liquidated means out" on={mode === 'perps'} onPress={() => setMode('perps')}
-                    art={<Row style={{ gap: -14 }}><CoinToken sym="ETH" size={30} /><CoinToken sym="SOL" size={30} /></Row>} />
-                  <ModeRow index={2} title="Stocks" sub="1 hour · NVIDIA, Tesla, Apple, S&P or Alphabet" on={mode === 'stocks'} onPress={() => setMode('stocks')}
+                    art={<Row style={{ gap: -14 }}><CoinToken sym="ETH" size={30} /><CoinToken sym="BTC" size={30} /></Row>} />
+                  <ModeRow index={2} title="Stocks" sub="1 hour · NVIDIA, Apple, Amazon, Alphabet or Meta" on={mode === 'stocks'} onPress={() => setMode('stocks')}
                     art={<ClayLoop name="stocks" size={60} />} />
                 </TourTarget>
 
@@ -387,7 +317,7 @@ export default function OnChainDuel() {
                     <Txt v="small" style={{ textAlign: 'center', marginTop: 6 }}>No open clashes right now. Start one and the first rival in takes you on.</Txt>
                   </View>
                 ) : others.map((d) => (
-                  <OpenClash key={d.key.toBase58()} who={names.get(d.creator.toBase58())} stake={d.stake / USDC} secs={d.lenSecs} mask={d.poolMask ?? 0b111} lev={clashLev(d.nonce)} disabled={!ready || !!busy} onJoin={() => join(d)} />
+                  <OpenClash key={d.key} who={names.get(d.creator.toLowerCase())} stake={d.stake / USDC} secs={d.lenSecs} mask={d.poolMask ?? 0b111} lev={d.duelLev || 1} disabled={!ready || !!busy} onJoin={() => join(d)} />
                 ))}
                 </TourTarget>
               </>
@@ -399,7 +329,7 @@ export default function OnChainDuel() {
               <View style={{ alignItems: 'center' }}>
                 <Searching><View style={{ borderRadius: 70, borderWidth: 4, borderColor: C.brand, padding: 3 }}><ProfileAvatar p={meProf} size={110} /></View></Searching>
                 <Text style={{ ...FONT.display, fontSize: 36, color: C.ink, marginTop: 34 }}>Finding a rival</Text>
-                <Txt v="small" style={{ textAlign: 'center' }}>Your {fmtUsdc(duel.stake)} is in escrow on Solana. The first player to join takes you on.</Txt>
+                <Txt v="small" style={{ textAlign: 'center' }}>Your {fmtUsdc(duel.stake)} is in escrow on Base. The first player to join takes you on.</Txt>
                 {me === 0 ? <Pressable onPress={cancel} disabled={!!busy} style={{ marginTop: 18 }}><Txt v="label" color={C.muted}>{busy === 'cancel' ? 'Cancelling…' : 'Cancel and get it back'}</Txt></Pressable> : null}
               </View>
             ) : duel.status === 1 || (duel.status === 2 && !rolledSeen) ? (
@@ -428,9 +358,9 @@ export default function OnChainDuel() {
               </View>
             ) : (
               <>
-                <LiveBoard me={meProf} rival={rivalProf} myPnl={myPnl} theirPnl={theirPnl} myCall={duel.side[me]} theirCall={duel.side[1 - me]} sym={sym2} price={price} entry={duel.entryPrice} left={left} onRollup={duel.status === 3}
+                <LiveBoard me={meProf} rival={rivalProf} myPnl={myPnl} theirPnl={theirPnl} myCall={duel.side[me]} theirCall={duel.side[1 - me]} sym={sym2} price={price} entry={duel.entryPrice} left={left} live={duel.status === 3}
                   perps={perps || duel.lev.some((l) => l > 1) ? { myLev: duel.lev[me] || duelLev, theirLev: duel.lev[1 - me] || duelLev, myKo: koMe, theirKo: koThem } : undefined} />
-                {duel.status === 3 || duel.status === 4 ? <Taunts rival={rivalKey && !rivalKey.equals(PublicKey.default) ? rivalKey : null} since={duel.startTs || duel.matchedAt} rivalName={rivalProf?.name ?? 'your rival'} /> : null}
+                {duel.status === 3 || duel.status === 4 ? <Taunts rival={rivalKey && !isZero(rivalKey) ? rivalKey : null} since={duel.startTs || duel.matchedAt} rivalName={rivalProf?.name ?? 'your rival'} /> : null}
                 {price !== null ? (
                   <View style={{ marginTop: 18, backgroundColor: '#0E0E13', borderRadius: 24, paddingVertical: 10, overflow: 'hidden' }}>
                     <LiveChart data={[duel.entryPrice, ...hist, price]} w={Math.min(winW, 820) - 2 * S.gutter} h={230} refLine={duel.entryPrice} refLabel="start" color={myPnl >= theirPnl ? C.brand : C.opp} />
@@ -451,7 +381,7 @@ export default function OnChainDuel() {
 
       <Sheet open={proof} onClose={() => setProof(false)} title="Wallet and on-chain proof">
         <WalletCard chain={chain} note={`${STAKE_USDC} USDC each · 3% rake`} need={STAKE_USDC} />
-        <Txt v="small" style={{ marginTop: 10 }}>Every step of a clash is a real transaction: stakes in a Solana escrow, the coin from MagicBlock VRF, the live scoring on a MagicBlock rollup, the payout back on Solana.</Txt>
+        <Txt v="small" style={{ marginTop: 10 }}>Every step of a clash is a real Base transaction: stakes in a USDC escrow, the coin from Pyth Entropy, the entry, knockouts and the bell on signed Pyth Pro prices, the payout in the same contract.</Txt>
         <TxStrip txs={txs} />
       </Sheet>
     </View>
