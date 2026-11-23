@@ -1,5 +1,5 @@
 // Live market data for the landing. No mocks: Coinbase Exchange public REST for majors,
-// DexScreener for trending Solana tokens. Errors surface as text, never as invented prices.
+// DexScreener for trending Base tokens. Errors surface as text, never as invented prices.
 import { useEffect, useRef, useState } from 'react';
 
 export type Coin = { id: string; symbol: string; image?: string; price: number; change24h: number };
@@ -7,9 +7,9 @@ const CB = 'https://api.exchange.coinbase.com';
 const DS = 'https://api.dexscreener.com';
 
 export const MAJORS = [
-  { id: 'SOL', product: 'SOL-USD', image: 'https://assets.coingecko.com/coins/images/4128/large/solana.png' },
-  { id: 'BTC', product: 'BTC-USD', image: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png' },
   { id: 'ETH', product: 'ETH-USD', image: 'https://assets.coingecko.com/coins/images/279/large/ethereum.png' },
+  { id: 'BTC', product: 'BTC-USD', image: 'https://assets.coingecko.com/coins/images/1/large/bitcoin.png' },
+  { id: 'VVV', product: 'VVV-USD', image: 'https://coin-images.coingecko.com/coins/images/54023/large/VVV_Token_Transparent.png' },
 ] as const;
 export type MajorId = (typeof MAJORS)[number]['id'];
 
@@ -35,10 +35,12 @@ type DsPair = { baseToken: { address: string; symbol: string }; priceUsd?: strin
 export const smallIcon = (u?: string) => (u ? u.replace(/width=\d+&height=\d+&quality=\d+/, 'width=128&height=128&quality=80') : u);
 
 export async function fetchTrending(limit = 14): Promise<Coin[]> {
-  const boosts = await json<{ chainId: string; tokenAddress: string }[]>(`${DS}/token-boosts/top/v1`);
-  const mints = [...new Set(boosts.filter((b) => b.chainId === 'solana').map((b) => b.tokenAddress))].slice(0, limit);
-  if (!mints.length) return [];
-  const pairs = await json<DsPair[]>(`${DS}/tokens/v1/solana/${mints.join(',')}`);
+  // Base has few boosted tokens at a time, so read both the top and the latest boosts.
+  type Boost = { chainId: string; tokenAddress: string };
+  const [top, latest] = await Promise.all([json<Boost[]>(`${DS}/token-boosts/top/v1`), json<Boost[]>(`${DS}/token-boosts/latest/v1`)]);
+  const addrs = [...new Set([...top, ...latest].filter((b) => b.chainId === 'base').map((b) => b.tokenAddress))].slice(0, limit);
+  if (!addrs.length) return [];
+  const pairs = await json<DsPair[]>(`${DS}/tokens/v1/base/${addrs.join(',')}`);
   const best = new Map<string, DsPair>();
   for (const p of pairs) { const prev = best.get(p.baseToken.address); if (!prev || (p.volume?.h24 ?? 0) > (prev.volume?.h24 ?? 0)) best.set(p.baseToken.address, p); }
   return [...best.values()].map((p) => ({ id: p.baseToken.address, symbol: p.baseToken.symbol, image: smallIcon(p.info?.imageUrl), price: Number(p.priceUsd), change24h: p.priceChange?.h24 ?? 0 })).filter((c) => Number.isFinite(c.price));

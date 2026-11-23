@@ -7,9 +7,8 @@ import { useEffect, useRef, useState } from 'react'
 
 export type Market = { id: string; label: string; symbol: string }
 export const MARKETS: Market[] = [
-  { id: 'sol', label: 'SOL', symbol: 'SOLUSDT' },
-  { id: 'btc', label: 'BTC', symbol: 'BTCUSDT' },
   { id: 'eth', label: 'ETH', symbol: 'ETHUSDT' },
+  { id: 'btc', label: 'BTC', symbol: 'BTCUSDT' },
 ]
 
 export type Tick = { t: number; p: number }

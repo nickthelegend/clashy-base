@@ -96,19 +96,19 @@ function Bubble({ b, sy }: { b: (typeof BUBBLES)[number]; sy: MotionValue<number
 }
 
 function LiveCard() {
-  const majors = usePoll(() => Promise.all([fetchMajor('SOL'), fetchMajor('BTC')]), 6000);
-  const [sol, btc] = majors.data ?? [];
-  const lead = sol && btc ? (sol.change24h >= btc.change24h ? 0 : 1) : -1;
+  const majors = usePoll(() => Promise.all([fetchMajor('ETH'), fetchMajor('BTC')]), 6000);
+  const [eth, btc] = majors.data ?? [];
+  const lead = eth && btc ? (eth.change24h >= btc.change24h ? 0 : 1) : -1;
   return (
     <motion.div className="livecard" initial={{ opacity: 0, y: 60 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 1, ease, delay: 1.1 }}>
       <div className="livecard-top"><span className="pill pill-live"><span className="dot" />Live prices</span><span className="xs">Coinbase · 24h</span></div>
       <div className="livecard-q">Who is having the better day?</div>
-      {majors.error && !sol ? <div className="xs" style={{ color: 'var(--dn)' }}>Price feed: {majors.error}</div> : (
+      {majors.error && !eth ? <div className="xs" style={{ color: 'var(--dn)' }}>Price feed: {majors.error}</div> : (
         <div className="livecard-row">
-          {[sol, btc].map((c, i) => (
+          {[eth, btc].map((c, i) => (
             <a key={i} href="#race" className={`livecard-side ${lead === i ? 'lead' : ''}`}>
               <img src={MAJORS[i].image} alt="" width={28} height={28} />
-              <div><div className="livecard-sym">{i === 0 ? 'SOL' : 'BTC'}</div><div className="xs">{c ? fmtUsd(c.price) : '…'}</div></div>
+              <div><div className="livecard-sym">{i === 0 ? 'ETH' : 'BTC'}</div><div className="xs">{c ? fmtUsd(c.price) : '…'}</div></div>
               <div className="livecard-pct" style={{ color: c && c.change24h < 0 ? 'var(--dn)' : 'var(--up)' }}>{c ? fmtPct(c.change24h) : ''}</div>
             </a>
           ))}
@@ -133,7 +133,7 @@ function Hero() {
           <W d={0.44}><span className="grad">not the house.</span></W>
         </h1>
         <motion.p className="lead" style={{ margin: '26px auto 0', textAlign: 'center' }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7, duration: 0.8, ease }}>
-          Clashy is a PvP trading game on Solana. Quick match a rival, one coin gets rolled, you pick long or short, best move in 60 seconds wins. Duels, royales, rooms and week-long clan wars.
+          Clashy is a PvP trading game on Base. Quick match a rival, one coin gets rolled, you pick long or short, best move in 60 seconds wins. Duels, royales, rooms and week-long clan wars.
         </motion.p>
         <motion.div className="hero-cta" style={{ justifyContent: 'center' }} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.85, duration: 0.8, ease }}>
           <a className="cta" href="#race">Race two coins now <span className="cta-arrow"><Arrow /></span></a>
@@ -175,7 +175,7 @@ function Ticker() {
 
 /* ───────── how a duel works: dark, pinned; step list fills as you scroll ───────── */
 const STEPS = [
-  { tab: 'Match', art: 'tile-duel.png', t: 'Quick match. One coin.', b: 'You get matched with a rival and MagicBlock VRF rolls one coin for both of you. Pick long or short and your leverage.', shot: 'match-pick', glow: '#5B6CFF' },
+  { tab: 'Match', art: 'tile-duel.png', t: 'Quick match. One coin.', b: 'You get matched with a rival and Pyth Entropy rolls one coin for both of you. Pick long or short and your leverage.', shot: 'match-pick', glow: '#5B6CFF' },
   { tab: 'Duel', art: 'vs.png', t: 'Sixty seconds. Live.', b: 'Both lines race from 0% on the same clock. Your health bar drains as you get close to your knockout line.', shot: 'duel', glow: '#F0468C' },
   { tab: 'Win', art: 'win-trophy.png', t: 'Best % takes the pot.', b: 'Touch your knockout line and you are out. Survive and beat their move at the bell, and the pot is yours.', shot: 'result-win', glow: '#FFC94A' },
   { tab: 'Climb', art: 'crown.png', t: 'Climb the season.', b: 'Every ranked win moves you up ten tiers, Exit Liquidity to The House, with medals for the top of every season.', shot: 'ranks', glow: '#30D158' },
@@ -258,7 +258,7 @@ function How() {
 /* ───────── games rail: every game, its clay piece and the real screen (or a clip) ───────── */
 type Game = { k: string; who: string; t: string; b: string; c: string; art: string; loop?: string; clip?: string; shot?: string; live: boolean };
 const RAIL: Game[] = [
-  { k: 'Knockout duel', who: '1 v 1 · quick match · 60 s', t: 'One coin. One winner.', b: 'Matched in seconds. VRF rolls one coin for both of you. Long or short, survive the knockout line.', c: '#5B6CFF', loop: 'tile-duel-loop', art: 'tile-duel.png', clip: 'duel', live: true },
+  { k: 'Knockout duel', who: '1 v 1 · quick match · 60 s', t: 'One coin. One winner.', b: 'Matched in seconds. Pyth Entropy rolls one coin for both of you. Long or short, survive the knockout line.', c: '#5B6CFF', loop: 'tile-duel-loop', art: 'tile-duel.png', clip: 'duel', live: true },
   { k: 'Double or Nothing', who: 'After any win', t: 'Let it ride.', b: 'Roll the whole pot into the next duel. ×2, ×4, ×8… one loss ends the streak.', c: '#FFC94A', art: 'tile-double.png', shot: 'result-win', live: true },
   { k: 'Royale', who: '5–20 players · 10 s rounds', t: 'Last one standing.', b: 'Up or down every 10 seconds. The whole screen is the button. Wrong call costs a heart.', c: '#F0468C', loop: 'tile-royale-loop', art: 'tile-royale.png', clip: 'royale', live: true },
   { k: 'Diamond Hands', who: 'Hold as long as you dare', t: 'Sell before it catches you.', b: 'Buy with leverage and hold. A knockout trails your peak. Your score is what you sell at.', c: '#5AC8FA', loop: 'tile-diamond-loop', art: 'tile-diamond.png', clip: 'diamond', live: true },
@@ -343,7 +343,7 @@ function Gameplay() {
         <div className="sec-head" style={{ alignItems: 'center', textAlign: 'center' }}>
           <Reveal><span className="kicker">Recorded from the app</span></Reveal>
           <Reveal delay={0.05}><h2 className="h-l">No mockups.<br /><span className="grad">This is the game.</span></h2></Reveal>
-          <Reveal delay={0.1}><p className="lead" style={{ margin: '0 auto' }}>Every clip is the Clashy app running on live Coinbase prices. Practice is free today; real pots open on Solana mainnet at launch.</p></Reveal>
+          <Reveal delay={0.1}><p className="lead" style={{ margin: '0 auto' }}>Every clip is the Clashy app running on live Coinbase prices. Practice is free today; real pots open on Base mainnet at launch.</p></Reveal>
         </div>
         <div className="play-row">
           {items.map((it, k) => (
@@ -362,10 +362,10 @@ function Gameplay() {
 /* ───────── real fights: how a real-money game runs and settles ───────── */
 function RealFights() {
   const steps = [
-    { n: '01', t: 'Pick your pot', b: 'Set a pot range or go all in. Your stake goes into a Solana escrow before the game starts.', art: 'coins-pile.png' },
-    { n: '02', t: 'One coin, rolled', b: 'You get matched, and MagicBlock VRF rolls the coin for both of you. Nobody chooses it.', art: 'vs.png' },
-    { n: '03', t: 'Sealed picks, live fight', b: 'Long or short stays sealed (commit-reveal) until both of you lock. Then the duel moves to a MagicBlock rollup and is scored live.', art: 'ko-burst.png' },
-    { n: '04', t: 'Settled on Solana', b: 'The winner takes the pot minus 3%. The result is committed to Solana with a receipt anyone can check.', art: 'win-trophy.png' },
+    { n: '01', t: 'Pick your pot', b: 'Set a pot range or go all in. Your USDC stake goes into an escrow contract on Base before the game starts.', art: 'coins-pile.png' },
+    { n: '02', t: 'One coin, rolled', b: 'You get matched, and Pyth Entropy rolls the coin for both of you. Nobody chooses it.', art: 'vs.png' },
+    { n: '03', t: 'Sealed picks, live fight', b: 'Long or short stays sealed (commit-reveal) until both of you lock. Then the duel is scored live, every move a Base transaction.', art: 'ko-burst.png' },
+    { n: '04', t: 'Settled on Base', b: 'The winner takes the pot minus 3%. The result is settled on Base with a receipt anyone can check.', art: 'win-trophy.png' },
   ];
   const receipt = ['Entry fill', 'Exit fill', 'Size and leverage', 'Trading P&L', 'Venue fees', 'Funding', 'Pot (after 3% rake)', 'Net'];
   return (
@@ -374,7 +374,7 @@ function RealFights() {
         <div className="sec-head">
           <Reveal><span className="kicker">Real fights</span></Reveal>
           <Reveal delay={0.05}><h2 className="h-l">Real pots.<br /><span className="grad">Real receipts.</span></h2></Reveal>
-          <Reveal delay={0.1}><p className="lead">How a money game runs once Clashy is live on Solana mainnet. Today the same games are free practice on live prices.</p></Reveal>
+          <Reveal delay={0.1}><p className="lead">How a money game runs once Clashy is live on Base mainnet. Today the same games are free practice on live prices.</p></Reveal>
         </div>
         <div className="realf-grid">
           <div className="realf-steps">
@@ -433,7 +433,7 @@ function Ranks() {
 /* ───────── live race demo ───────── */
 const LEN = 60;
 function Race() {
-  const [a, setA] = useState<MajorId>('SOL');
+  const [a, setA] = useState<MajorId>('ETH');
   const [b, setB] = useState<MajorId>('BTC');
   const [run, setRun] = useState<'idle' | 'live' | 'done'>('idle');
   const [sa, setSa] = useState<number[]>([]);
@@ -550,7 +550,7 @@ function Statement() {
           <Reveal delay={0.08}><p className="lead" style={{ marginTop: 24 }}>Casinos, perp exchanges and prediction apps put you against the house. In Clashy the other side is a person you can see: your friend, your rival, the other clan.</p></Reveal>
           <Reveal delay={0.14}>
             <ul className="vs-list">
-              {[['Who you play', 'A person, never the house'], ['Your coin', 'Any coin, on both sides'], ['Your crew', 'Duels, clans, wars and bounties built in'], ['Speed', 'Every tick on a MagicBlock Ephemeral Rollup']].map(([k, v]) => <li key={k}><span className="xs">{k}</span><span>{v}</span></li>)}
+              {[['Who you play', 'A person, never the house'], ['Your coin', 'Any coin, on both sides'], ['Your crew', 'Duels, clans, wars and bounties built in'], ['Speed', 'Every move a Base transaction (200 ms blocks)']].map(([k, v]) => <li key={k}><span className="xs">{k}</span><span>{v}</span></li>)}
             </ul>
           </Reveal>
         </div>
@@ -563,18 +563,18 @@ function Statement() {
 /* ───────── tech ───────── */
 function Tech() {
   const t = [
-    { t: 'Ephemeral Rollups', b: 'Every duel and Royale runs on a MagicBlock rollup: live checks and knockouts in about 10 ms, then committed back and settled on Solana.' },
+    { t: '200 ms blocks', b: 'Every move in a duel or Royale is a Base transaction. Entry price, knockouts and the bell use signed Pyth Pro prices checked on chain, so nobody, Clashy included, can pick a price.' },
     { t: 'Sealed picks', b: 'Your long or short is a hash on chain until both players lock in, then both reveal. Nobody copies your call.' },
-    { t: 'Verifiable randomness', b: 'The coin in every duel and Royale comes from MagicBlock VRF, and only its oracle can answer, so nobody can rig a room.' },
-    { t: 'USDC in, no SOL', b: 'Sign in with email or Google and Privy makes your wallet. It holds USDC only: Clashy pays every network fee, and nothing pops up mid-duel.' },
+    { t: 'Verifiable randomness', b: 'The coin in every duel and Royale is rolled by Pyth Entropy, verifiable randomness on Base, so nobody can rig a room.' },
+    { t: 'USDC in, no ETH', b: 'Sign in with email or Google and Privy makes your wallet, or bring a Base wallet. You hold USDC only: Clashy\'s relay pays the gas, and nothing pops up mid-duel.' },
   ];
   return (
     <section className="sec" id="tech">
       <div className="wrap">
         <div className="sec-head">
           <Reveal><span className="kicker">Under the hood</span></Reveal>
-          <Reveal delay={0.05}><h2 className="h-l">Real time, on Solana.</h2></Reveal>
-          <Reveal delay={0.1}><p className="lead">The on-chain program already runs duels, Royales, clan chests and clan wars end to end on a local MagicBlock stack with VRF. Mainnet comes next; until then the practice games run on live prices with no money.</p></Reveal>
+          <Reveal delay={0.05}><h2 className="h-l">Real time, on Base.</h2></Reveal>
+          <Reveal delay={0.1}><p className="lead">The contracts already run duels, Royales, clan chests and clan wars end to end on a local fork of Base mainnet. Mainnet comes next; until then the practice games run on live prices with no money.</p></Reveal>
         </div>
         <div className="tech">
           {t.map((x, k) => <Reveal key={x.t} delay={k * 0.07}><div><span className="num">0{k + 1}</span><h3 className="h-s">{x.t}</h3><p className="sm">{x.b}</p></div></Reveal>)}
@@ -592,7 +592,7 @@ function Final() {
       <div className="wrap" style={{ textAlign: 'center' }}>
         <Reveal><div className="final-win"><ClayLoop name="win-loop" /></div></Reveal>
         <Reveal><h2 className="final2-h">Find your rival.<br /><span className="grad">Make the first call.</span></h2></Reveal>
-        <Reveal delay={0.1}><p className="lead" style={{ margin: '24px auto 0' }}>Coming to iOS, Android, the Solana dApp Store and the web. The practice games already run on live prices.</p></Reveal>
+        <Reveal delay={0.1}><p className="lead" style={{ margin: '24px auto 0' }}>Coming to iOS, Android and the web. The practice games already run on live prices.</p></Reveal>
         <Reveal delay={0.15}><div className="hero-cta" style={{ justifyContent: 'center' }}><a className="cta" href="#race">Race two coins now <span className="cta-arrow"><Arrow /></span></a></div></Reveal>
         <div className="xs" style={{ marginTop: 14 }}>App Store and Google Play · coming soon</div>
       </div>

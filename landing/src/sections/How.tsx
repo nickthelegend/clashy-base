@@ -114,15 +114,15 @@ function ScreenPick() {
 }
 
 function ScreenDecide() {
-  const sol = useLivePrice(MARKETS[0])
+  const eth = useLivePrice(MARKETS[0])
   return (
     <div className="ps-pad">
       <div className="ps-h">Coin rolled</div>
       <div className="ps-roll">
-        <img src="/coins/sol.webp" alt="" width="56" height="56" />
-        <b>SOL</b>
-        <span>{sol.price != null ? <Money value={sol.price} decimals={2} /> : 'loading…'}</span>
-        <em>MagicBlock VRF · same coin for both</em>
+        <img src="/coins/eth.webp" alt="" width="56" height="56" />
+        <b>ETH</b>
+        <span>{eth.price != null ? <Money value={eth.price} decimals={2} /> : 'loading…'}</span>
+        <em>Pyth Entropy · same coin for both</em>
       </div>
       <div className="ps-sides">
         <span className="long">▲ Long</span>
@@ -144,8 +144,8 @@ function ScreenBattle() {
     <div className="ps-pad">
       <div className="ps-clock">0:42</div>
       {[
-        ['nova', 'you · long SOL', 64, '+64%', 'up'],
-        ['shark', 'rexx · short SOL', 22, '−64%', 'down'],
+        ['nova', 'you · long ETH', 64, '+64%', 'up'],
+        ['shark', 'rexx · short ETH', 22, '−64%', 'down'],
       ].map(([a, n, w, v, c]) => (
         <div className="ps-bar" key={n as string}>
           <img src={`/art/av-${a}.webp`} alt="" width="30" height="30" />

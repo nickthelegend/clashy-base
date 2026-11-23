@@ -7,7 +7,7 @@ import { ClayLoop } from '../ClayLoop'
 // The Arena: a free Knockout Duel practice on real prices, played the way the app's quick match works
 // (specs/clashy-onchain.md §1): you get matched, ONE coin is rolled for both of you, each picks long or
 // short, and the best % in 60 s wins unless someone hits their knockout line first. In the app the roll
-// is MagicBlock VRF; here it's a device-random "practice roll" and the practice rival takes the other side.
+// is Pyth Entropy on Base; here it's a device-random "practice roll" and the practice rival takes the other side.
 // No wallet, no money, nothing on-chain. Prices: live Binance spot trades.
 
 type Side = 'long' | 'short'
@@ -154,7 +154,7 @@ export function ArenaWidget() {
               <div className="rival-note panel-sec">
                 <img src="/art/av-shark.webp" alt="" width="36" height="36" />
                 <p>
-                  Quick match against a <b>practice rival</b>. In the app it's a real person and the coin is rolled by MagicBlock VRF.
+                  Quick match against a <b>practice rival</b>. In the app it's a real person and the coin is rolled by Pyth Entropy.
                 </p>
               </div>
               <button className="btn btn-white arena-go" onClick={findDuel} disabled={phase === 'rolling'}>

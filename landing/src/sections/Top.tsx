@@ -124,7 +124,7 @@ export function Hero() {
 // The product card over a frosted stack, like tab.markets' event card. Prices are live; the
 // players and the pot preview a real-money duel, and the card says those come later.
 function HeroCard() {
-  const sol = useLivePrice(MARKETS[0])
+  const eth = useLivePrice(MARKETS[0])
   const reduce = useReducedMotion()
   return (
     <motion.div className="hcard-stage" initial={reduce ? false : { opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.7, duration: 0.9, ease: [0.22, 1, 0.36, 1] }}>
@@ -142,7 +142,7 @@ function HeroCard() {
           </span>
           <span className="sample">Preview · real-money duels come later</span>
         </div>
-        <h3 className="hcard-title">SOL rolled for both of you. Long or short?</h3>
+        <h3 className="hcard-title">ETH rolled for both of you. Long or short?</h3>
         <div className="hcard-who">
           <img src="/art/av-nova.webp" alt="" width="26" height="26" />
           <img src="/art/av-shark.webp" alt="" width="26" height="26" />
@@ -153,13 +153,13 @@ function HeroCard() {
         <div className="hcard-picks">
           <div className="pick on">
             <span>
-              <img src="/coins/sol.webp" alt="" width="18" height="18" /> you · ▲ Long
+              <img src="/coins/eth.webp" alt="" width="18" height="18" /> you · ▲ Long
             </span>
-            {sol.price != null ? <Money value={sol.price} decimals={2} /> : <span className="cents">…</span>}
+            {eth.price != null ? <Money value={eth.price} decimals={2} /> : <span className="cents">…</span>}
           </div>
           <div className="pick">
             <span>
-              <img src="/coins/sol.webp" alt="" width="18" height="18" /> rexx · ▼ Short
+              <img src="/coins/eth.webp" alt="" width="18" height="18" /> rexx · ▼ Short
             </span>
             <span className="cents">same coin</span>
           </div>

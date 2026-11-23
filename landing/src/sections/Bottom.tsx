@@ -77,7 +77,7 @@ export function Break() {
         </h2>
         <p>
           Trading arcades put you against a house pool that keeps your loss. Clashy's real-money duels, coming later, put a person
-          on the other side: the USDC pot sits in escrow on Solana and the winner takes it, minus a small rake. Until then the
+          on the other side: the USDC pot sits in escrow on Base and the winner takes it, minus a small rake. Until then the
           public beta is free, on practice money.
         </p>
       </div>
@@ -104,7 +104,7 @@ export function Join() {
           Make the first move.
         </motion.h2>
         <motion.div className="join-side" {...r}>
-          <p>The public beta is open at play.clashy.fun: 150 games on live prices, free with practice money. Real-money duels come later, and apps for iOS, Android and the Solana dApp Store are on the way.</p>
+          <p>The public beta is open at play.clashy.fun: 150 games on live prices, free with practice money. Real-money duels come later, and apps for iOS and Android are on the way.</p>
           <a className="btn btn-primary" href="https://play.clashy.fun">
             Play free
             <span className="arrow" aria-hidden="true">
@@ -148,8 +148,8 @@ export function Footer() {
           <div>
             <span className="label">Learn</span>
             <a href="#features-rail">Features</a>
-            <a href="https://docs.magicblock.gg" target="_blank" rel="noreferrer">
-              MagicBlock ↗
+            <a href="https://base.org" target="_blank" rel="noreferrer">
+              Base ↗
             </a>
           </div>
           <div>
