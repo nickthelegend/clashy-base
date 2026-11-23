@@ -1,88 +1,45 @@
-# Clashy's backend in Docker. See docs/SYSTEM-DESIGN.md for how the pieces fit and docker/README.md for how to run it.
+# Clashy's backend on Base in Docker: the relay (gasless sends, keeper, Pyth-on-Base tape), the social server and the
+# web build, plus Caddy with automatic HTTPS (profile prod). The chain is Base itself (mainnet) or the local fork from
+# scripts/fork.sh on the host. See docs/BASE.md.
 #
-#   docker compose up -d                       relay + crank + social + web, against a chain on the host (Mac dev:
-#                                              chain/scripts/localnet.sh runs natively; set CHAIN_HOST=chain on Linux)
-#   docker compose --profile chain up -d       + the local chain itself: Solana test validator with MagicBlock's
-#                                              delegation program, the MagicBlock Ephemeral Rollup and VRF oracle
-#                                              (x86_64 Linux hosts: Anza ships no Linux arm64 validator)
-#   docker compose --profile prod up -d        + Caddy with automatic HTTPS in front of everything (one small VM)
+#   docker compose up -d                  relay + social + web against CLASHY_RPC (default: the host's fork on :8762)
+#   docker compose --profile prod up -d   + Caddy on :80/:443 for CLASHY_DOMAIN
 #
-# Keys never go into an image: the relay and crank read chain/.keys (mounted read-only) on the local stack, or the
-# files CLASHY_SPONSOR / CLASHY_AUTHORITY point at elsewhere. Secrets come from chain/.env and .env (both gitignored).
-name: clashy
-
-x-chain-env: &chain-env
-  CLASHY_BASE: ${CLASHY_BASE:-http://${CHAIN_HOST:-host.docker.internal}:8999}
-  CLASHY_ER: ${CLASHY_ER:-http://${CHAIN_HOST:-host.docker.internal}:7799}
-  # the local stack's rules (test-USDC faucet, local keys): off unless .env says CLASHY_LOCAL=1, and refused against a
-  # real network's RPC (audit H2)
-  CLASHY_LOCAL: ${CLASHY_LOCAL:-0}
-  CLASHY_APP_ORIGIN: ${CLASHY_APP_ORIGIN:-*}
+# Keys never go into an image: on the fork the relay reads packages/relay/.fork (mounted read-only); on mainnet it reads
+# CLASHY_RELAYER_KEY / CLASHY_KEEPER_KEY from .env (gitignored).
+name: clashy-base
 
 services:
+  relay:
+    build: { context: ., dockerfile: packages/relay/Dockerfile }
+    environment:
+      CLASHY_RPC: ${CLASHY_RPC:-http://host.docker.internal:8762}
+      CLASHY_UPSTREAM_RPC: ${CLASHY_UPSTREAM_RPC:-https://base-rpc.publicnode.com}
+      CLASHY_DEPLOYMENT: /app/deployments/${CLASHY_DEPLOYMENT_NAME:-fork}.json
+      CLASHY_RELAYER_KEY: ${CLASHY_RELAYER_KEY:-}
+      CLASHY_KEEPER_KEY: ${CLASHY_KEEPER_KEY:-}
+    volumes:
+      - ./deployments:/app/deployments:ro
+      - ./packages/relay/.fork:/app/packages/relay/.fork
+    ports: ["127.0.0.1:8797:8797"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    restart: unless-stopped
+    mem_limit: 256m
+
   social:
     build: { context: ., dockerfile: server/Dockerfile }
     environment:
+      PORT: 8798
       CLASHY_ENV: ${CLASHY_ENV:-local}
       CLASHY_SOCIAL_SECRET: ${CLASHY_SOCIAL_SECRET:-}
       CLASHY_TRUST_PROXY: ${CLASHY_TRUST_PROXY:-0}
       CLASHY_APP_ORIGIN: ${CLASHY_APP_ORIGIN:-*}
-      # the archive's writer; must match the indexer's
-      CLASHY_INDEXER_SECRET: ${CLASHY_INDEXER_SECRET:-}
-      # empty: SQLite on the social-data volume (testnet). Set it (Supabase Postgres) for mainnet.
+      # empty: SQLite on the social-data volume. Set it (Supabase Postgres) for mainnet.
       CLASHY_DATABASE_URL: ${CLASHY_DATABASE_URL:-}
     volumes: [social-data:/data]
-    ports: ["127.0.0.1:8791:8791"]
+    ports: ["127.0.0.1:8798:8798"]
     restart: unless-stopped
     mem_limit: 160m
-
-  relay:
-    build: { context: ., dockerfile: chain/Dockerfile }
-    image: clashy-chain-services
-    command: ["npx", "tsx", "scripts/sponsor.ts"]
-    environment:
-      <<: *chain-env
-      CLASHY_RELAY_BIND: 0.0.0.0
-      CLASHY_ROLE: relay
-    # chain/.env for local secrets; deploy/<target>.env (CLASHY_DEPLOY_ENV, set by deploy/up.sh) overrides it
-    env_file: [{ path: chain/.env, required: false }, { path: "${CLASHY_DEPLOY_ENV:-deploy/none.env}", required: false }]
-    volumes:
-      - ./chain/.keys:/app/chain/.keys:ro
-      - ./chain/.localnet:/app/chain/.localnet
-    ports: ["127.0.0.1:8790:8790"]
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    restart: unless-stopped
-    mem_limit: 320m
-
-  crank:
-    image: clashy-chain-services
-    depends_on: [relay]
-    command: ["npx", "tsx", "scripts/crank.ts"]
-    environment:
-      <<: *chain-env
-      CLASHY_ROLE: crank
-    # chain/.env for local secrets; deploy/<target>.env (CLASHY_DEPLOY_ENV, set by deploy/up.sh) overrides it
-    env_file: [{ path: chain/.env, required: false }, { path: "${CLASHY_DEPLOY_ENV:-deploy/none.env}", required: false }]
-    volumes:
-      - ./chain/.keys:/app/chain/.keys:ro
-      - ./chain/.localnet:/app/chain/.localnet
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    restart: unless-stopped
-    mem_limit: 320m
-
-  # copies the rollup's calls board and squad channels into the social server's archive (read-only on chain, no keys)
-  indexer:
-    image: clashy-chain-services
-    depends_on: [relay, social]
-    command: ["npx", "tsx", "scripts/indexer.ts"]
-    environment:
-      <<: *chain-env
-      CLASHY_SOCIAL: http://social:8791
-      CLASHY_INDEXER_SECRET: ${CLASHY_INDEXER_SECRET:-}
-    env_file: [{ path: "${CLASHY_DEPLOY_ENV:-deploy/none.env}", required: false }]
-    extra_hosts: ["host.docker.internal:host-gateway"]
-    restart: unless-stopped
-    mem_limit: 256m
 
   web:
     image: nginx:1.27-alpine
@@ -92,20 +49,6 @@ services:
     ports: ["127.0.0.1:8080:80"]
     restart: unless-stopped
     mem_limit: 64m
-
-  chain:
-    profiles: [chain]
-    build: { context: ., dockerfile: docker/localchain/Dockerfile }
-    platform: linux/amd64
-    environment:
-      CLASHY_BIND: 0.0.0.0
-    volumes:
-      - ./chain/.keys:/app/chain/.keys:ro
-      - ./chain/target/deploy:/app/chain/target/deploy:ro
-      - ./chain/.localnet:/app/chain/.localnet
-    ports: ["127.0.0.1:8999:8999", "127.0.0.1:9000:9000", "127.0.0.1:7799:7799", "127.0.0.1:7800:7800"]
-    restart: unless-stopped
-    mem_limit: 4g
 
   caddy:
     profiles: [prod]

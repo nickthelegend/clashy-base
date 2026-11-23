@@ -1,120 +1,118 @@
-# Clashy
+# Clashy on Base
 
-**Trade against people, not the house.** Clashy is a mobile-first PvP trading game on Solana: 1v1 Knockout Duels,
-Draw the Line rooms and monthly Clan Wars, with every move on a MagicBlock Ephemeral Rollup and settlement on Solana.
-Domain: clashy.fun. Entry for MagicBlock's Solana Blitz v10 (Entertainment Finance).
+**Trade against people, not the house.** Clashy is a PvP trading game: 1v1 clashes on live crypto and stock prices,
+Royale tables, and squads with shared chests and wars. Stakes are USDC, gas is on us, and every move is a Base
+transaction. Entry for **Base Stocks Maxxing · Meme & Community Economies** (due Dec 5 2026, 23:59 UTC).
 
-## Status: in development, local chain only
+> **Where this code comes from.** Clashy was built in November 2026 for Solana (MagicBlock's Blitz v10).
+> Its screens, game kit, art and social server were imported from our own repo (`projects/clashy` at e833c62). This is
+> the first commit here, and it is disclosed. During Stocks Maxxing we replaced the whole chain layer with Base:
+> - new Solidity contracts;
+> - a relay and keeper;
+> - Pyth Pro prices and Pyth Entropy randomness;
+> - a USDC escrow;
+> - Coinbase's tokenized stocks;
+> - the app's wallet and reads.
+>
+> No Solana code is left in this repo.
 
-> **Made before kickoff.** The website, art, app and on-chain program were written Nov 15–16, 2026, before the Solana
-> Blitz v10 kickoff on Nov 20. Code written before kickoff may not be eligible; check the event rules before submitting.
+## Status (Nov 24 2026)
 
-- **On-chain:** the Anchor program runs end to end on a local MagicBlock stack (Solana validator + Ephemeral Rollup):
-  escrowed knockout duels, sealed picks, live scoring on the rollup, settlement with rake and Elo, clans with vote-run
-  chest trades, clan wars and Royale tournaments. **Money is USDC only**: players never hold SOL, a sponsor relay pays
-  every fee and rent. 5/5 end-to-end, 5/5 relay and 11/11 unit tests pass, every test player at 0 SOL. See
-  [chain/README.md](chain/README.md) and [chain/TESTING.md](chain/TESTING.md).
-- **MagicBlock VRF rolls every coin**, proven locally with MagicBlock's own `vrf-oracle`.
-- **Not deployed** to devnet or mainnet (devnet BLOCKED on devnet SOL). No real money moves anywhere.
-- **v2 (Nov 19, 2026):**
-  - **Trades:** tap any trade for its own page: profit and ROI, real candles with Open and Close pins, details, and
-    Copy trade.
-  - **Charts:** every chart has a crosshair (hover or drag).
-  - **Desktop:** an order-book trading terminal on wide screens.
-  - **Social:** Instagram-style Chats with DMs, notifications and follow requests; Follow and Message on profiles;
-    Edit profile.
-  - **Stickers:** a Telegram-style emoji + sticker keyboard in every DM and squad chat, with 10 clay sticker packs
-    (Clashy, Perps, Solana, Solana DeFi, Solana Apps, MagicBlock, BONK, dogwifhat, Meme Zoo, Supercycle). It has
-    search, recents, favourites, a long-press preview and sticker suggestions as you type. Emoji-only messages show big.
-    Live taunts in a clash go to your rival in real time.
-  - **Chat:** WhatsApp-style threads in DMs and squad channels. Bubbles have tails, with the time and read ticks
-    inside. A faint Clashy doodle wallpaper sits behind them. Swipe a message to reply. Long-press it over a
-    blurred chat for six quick reactions (or any emoji), Reply, Copy and the author's profile. A scroll-to-bottom
-    button counts new messages. The composer has an emoji key, 📎 shortcuts (Clash, Stickers, Emoji, Profile or
-    the squad page), a field that grows as you type, and a round send button that is a quick 🔥 when empty.
-    Replies and reactions are ordinary messages underneath, so squad ones are on chain too.
-  - **Guided tour:** on first run, a spotlight walkthrough shows a new player every item on Home and every tab: each
-    tab button, the Play tab's game tiles one by one, the squad chest and challenges, and the stats, rank and history on
-    You. The screen dims, the item is cut out with a lavender ring, and a white card (XORR's walkthrough style) gives a
-    short title, one line on what to do, "3 of 37", Back, Next and Skip. It switches tabs and scrolls by itself, and
-    skips anything that isn't on screen. 25 inner screens and every game get their own short tour on the first visit.
-    Replay it from Settings → Take the tour again. Code: [app/src/tour/](app/src/tour/).
-  - **Games:** 150 games on live prices ([docs/GAMES.md](docs/GAMES.md)): memecoins, perps, US stocks, crypto and party
-    games. Some examples:
-    - tap trading on a price grid (Tap Grid, Meme Grid), More or Less lines (More or Less, Power Play), a tower climb,
-      Mines on the day's red markets, roulette on the move;
-    - replays of real candles (Rewind, Call the Close, Who's That Chart), one live candle (Candle Call, Wick Duel),
-      whole-path calls (Path Pick), same-or-split pairs (In Sync), and a pre-set exit (Exit Plan);
-    - races (Meme Sprint, Pair Pick, Chip War);
-    - cash-outs (Rocket, Rug Radar, Leverage Ladder);
-    - liquidation games (Knockout, Safe Zone);
-    - quick calls in a streak (Hot Streak, Gauntlet);
-    - instant quizzes (Cap or No Cap, Better Day);
-    - brackets, bingo, drafts, and a royale against seven bots.
+- **Everything runs on a local fork of Base mainnet.** It uses real USDC, the real Pyth Pro verifier, real signed prices
+  read from Base mainnet, the real Pyth Entropy contract, and real Uniswap pools for Coinbase's tokenized stocks.
+- **Not on Base mainnet yet.** It is **BLOCKED** on a funded deployer, about 0.015 ETH. Nothing goes on mainnet
+  without Nick's go. See [What's blocked](#whats-blocked).
+- **Tests:** 27/27 contract tests on the fork, 2/2 end-to-end relay tests on the fork, plus the social server's own.
+  [TESTING.md](TESTING.md) has the real counts and commands.
+- **US players are blocked** from anything with real money (the event's rule). The game copy and the
+  responsible-play floor are unchanged from Clashy: 18+, daily stake limit, breaks.
 
-    They run on 32 engines, all driven by one shared stream of Phoenix and Pacifica mark prices (about 110 markets), plus
-    Jupiter data for pump.fun coins. Fixed payouts are priced from each market's live volatility. All games use
-    practice money against Clashy Bot (which picks at random) or solo, and each round ends on a receipt of real prices.
-    Ideas came from two Grok sessions and research on what ships today (tap trading, PrizePicks, chart-replay
-    quizzes), and the game icons are new clay art. Code: [app/src/games/](app/src/games/) and `app/games`.
-  - **Game kit:** every piece the games are built from, in one import (`@/games/kit`): style tokens, the round API,
-    bell and market helpers, real past candles, the price and candle charts, the controls, and the screen pieces (game
-    cards, hero, result card). [docs/GAME-KIT.md](docs/GAME-KIT.md) lists them and how to add a game or an engine;
-    /games/kit shows them all live.
-  - **Squads:** a squad podium, and squad search in the search drawer.
-  - **Art:** Lottie onboarding and a squad war scene.
-  - **Backend:** the social server ([server/](server/)) and the whole backend in Docker
-    ([docker/README.md](docker/README.md)).
-  - **Security audit:** [docs/AUDIT.md](docs/AUDIT.md), done with Trail of Bits' Solana and insecure-defaults
-    checklists by three independent reviewers. All 4 Criticals are fixed with tests. The open Highs are the gate for
-    mainnet.
-  - **Archive and database:** every call and squad message is archived by `chain/scripts/indexer.ts`. Storage is
-    SQLite on testnet and Supabase Postgres on mainnet (`CLASHY_DATABASE_URL`).
-  - **Deploying:** `bash deploy/up.sh testnet|mainnet` (settings in `deploy/*.env.example`), followed by a read-only
-    preflight.
-  - **System design and costs:** [docs/SYSTEM-DESIGN.md](docs/SYSTEM-DESIGN.md). It covers 100 players (load-tested
-    at p95 8 ms with 0 errors) and a 6.58 SOL exact-size mainnet deploy (measured), not 12 SOL.
-- **App:** the practice games run on live prices with no money. Three screens play the real program on the local
-  stack: **On-chain duel**, **On-chain Royale** and **On-chain clan** (chest, votes, wars). On web you sign in with
-  **Privy** (email or Google); Privy makes a Solana wallet that holds USDC, signs silently inside the game, and lets you
-  send USDC out or export the key. Locally the relay hands out 100 test USDC. Automated runs use device test keys.
+## What runs where
+
+| Piece | What it does | On Base |
+|---|---|---|
+| `ClashyArena` | **Knockout duel** and **Coin clash**. Pyth Entropy rolls one coin for both, or each player seals their own. Picks are sealed, then revealed. The first player knocked out (-100% at their leverage) loses; otherwise the better P&L at the bell wins. The pot minus 3% goes to the winner | USDC escrow, every step a tx |
+| `ClashyRoyale` | 2–16 players and one Entropy-rolled coin. Each round everyone calls up or down; a wrong or missing call costs a life. The players left on the most lives split the pot | USDC escrow |
+| `ClashyClans` | **Squads**: a USDC chest with shares, members' trade proposals and share-weighted votes, chest trades scored at signed prices, and **squad wars** (the clan skirmish) that stake part of two chests | USDC escrow |
+| `ClashyProfiles` | Unique handle, avatar, Elo, rank points, streaks, plus the player's own daily limit and breaks, enforced on every stake | |
+| `ClashySocial` | The public calls board and squad chat, as events | |
+| `ClashyStash` | A savings jar: manual saves, round-ups and a share of wins. It buys and sells **Coinbase's tokenized stocks** (NVDAc, AAPLc, AMZNc, GOOGLc, METAc, MSFTc) through Uniswap v3 | real B20 stock tokens |
+| `ERC2771Forwarder` | Players sign typed data; the relay sends it and pays the gas. USDC moves in by permit | |
+| `packages/relay` | Gasless sends, the fork faucet, the keeper (starts, knocks out and settles games), and the **Pyth-on-Base tape** | off chain |
+| `server/` | DMs, follows and notifications (off chain on purpose: private and high-volume) | off chain |
+
+**Prices are signed and checked on chain.** Other Base apps (Veranta's keepers) post signed Pyth Pro updates in Base
+mainnet transactions, about one every 0.4 s. The relay reads them from Base blocks. ClashyArena verifies each update
+with Pyth Pro's verifier (`0xACeA…F481`) and only accepts one stamped inside its step's window:
+- the **entry**: within 15 s after both picks are revealed;
+- a **knockout**: any time between the start and the bell, and the earliest one counts;
+- the **exit**: within 15 s after the bell.
+
+The keeper can delay a game, but it can't choose a price.
+
+**Randomness is Pyth Entropy.** On mainnet it uses Pyth's default provider (`0x52De…6506`). Pyth's keeper doesn't
+watch a local fork, so on the fork our relay registers as an Entropy provider with its own hash chain and reveals as
+one. That runs through the real Entropy contract.
+
+**Every move is on chain.** With 200 ms Base blocks there's no need for off-chain moves: open, join, seal, reveal,
+start, knockout, settle, Royale calls, squad votes, posts and chat are all Base transactions. Between moves, the app
+draws the live P&L line from the same Pyth prices. That line is what you watch; settlement uses only the signed price.
+
+Verified addresses and the full reasoning: `research/base-stocksmaxxing/clashy-base-plan.md` in the grokbot workspace.
+
+## Deployments
+
+| Network | Status | Contracts |
+|---|---|---|
+| Base mainnet fork (local, chain id 31337) | Runs on demand | `node packages/relay/src/deploy.ts` writes `deployments/fork.json` (forwarder, profiles, arena, royale, clans, social, stash) |
+| Base mainnet (8453) | **BLOCKED**: funded deployer | — |
+
+## Run it
+
+```bash
+bash scripts/fork.sh                                   # Base mainnet fork on :8762
+node packages/relay/src/deploy.ts                      # deploy to the fork (keys in packages/relay/.fork, gitignored)
+node packages/relay/src/index.ts                       # relay + keeper + tape on :8797
+PORT=8798 node server/src/index.ts                     # social server
+cd app && bash ../scripts/app-web.sh                   # Expo web against the fork, device test wallet
+```
+
+Tests: `cd packages/contracts && ~/.foundry/bin/base-forge test` (Foundry's Base build: Coinbase's B20 stock
+tokens are Base precompiles that stock Foundry can't run), and `node --test packages/relay/test/e2e.test.ts` against
+the running stack.
 
 ## Layout
 
 | Path | What |
 |---|---|
-| `app/` | Expo app (iOS, Android, web): duels, 9 practice games, clans, ranks, chat, and the On-chain duel screen |
-| `chain/` | Anchor program `clashy`, local MagicBlock stack launcher (with the local USDC mint), price crank, sponsor relay, mainnet-fork Phoenix trade, tests |
-| `server/` | Social server: DMs, follows, follow requests, notifications, bios (Node, built-in SQLite, wallet sign-in) |
-| `docker/`, `docker-compose.yml` | The backend in containers: relay, crank, social, web, the local chain, Caddy |
-| `web/` | Landing page (Vite + React + motion) |
-| `landing/` | Second landing page variant with the clay animation clips |
-| `assets/` | Brand, 3D/clay art and clay animation clips (`assets/SOURCES.md` says how each was made) |
-| `docs/` | Game design, mini-games, real-trades plan, art kit |
+| `app/` | The Expo app (iOS, Android, web): clashes, 150 practice games, Royale, squads, chat, Stash, profile |
+| `packages/contracts/` | Foundry: the six contracts, fork tests, the Pyth Pro tape fixture and how it was made |
+| `packages/relay/` | Relay, keeper, tape, fork deploy, end-to-end test |
+| `server/` | Social server (DMs, follows, notifications, bios), Base wallet sign-in |
+| `web/`, `landing/` | Landing pages |
+| `assets/`, `docs/` | Art, game design, the game kit, the games list |
 
-## Website
+## Practice prices on Base
 
-```bash
-cd web
-npm install
-npm run dev      # http://localhost:5173
-npm run build && npm run lint
-```
+The 150 practice games and the order-book desk read Base sources:
+- signed Pyth Pro prices posted on Base;
+- Veranta's (ex-Avantis) Base perps list;
+- Coinbase Exchange's public L2 books for crypto (paper fills walk the real book);
+- GeckoTerminal for Base memecoins and Coinbase's tokenized-stock pools.
 
-Layout follows fomo.family's page order with Clashy's own brand:
-1. Hero: the sliced wordmark, a line, two CTAs, the duel-light swords.
-2. **Arena:** a live Knockout Duel demo on real prices (`web/src/components/arena/`): SOL, BTC or ETH; long or short at
-   250×, 500× or 1000×; both knockout lines on one chart; a 60 s bell; this browser's record.
-3. Six feature cards (leaderboard, knockout duels, draw the line, clan wars, servers, MagicBlock).
-4. An honest comparison with house-pool apps such as REKT.
-5. Closing CTA over the face-off scene, then the footer.
+Each price carries its source. A market with no real book on Base says so, and Clashy never makes up depth.
 
-Reusable components live in `web/src/components`: Nav, Hero, Wordmark, SectionHead, FeatureCard/FeatureGrid,
-ArenaWidget, LeaderboardStrip, CompareStrip, DownloadCTA, StoreBadges, Money, Footer.
+## What's blocked
 
-Theme: v12, matching the app. Pure black `#000`, surfaces `#111113`/`#1C1C1F`, Inter, indigo `#5B6CFF` (you), pink
-`#F0468C` (your rival), green `#30D158` / red `#FF453A` for long and short.
+| Need | For |
+|---|---|
+| Funded Base deployer (~0.015 ETH) and a relay key with a little ETH | Mainnet deploy, gas for players |
+| Pyth API key (free Pyth Terminal account) | 200 ms prices in the app, and coins beyond the 13 already posted on Base (TSLA, Base memes) |
+| Privy app id and origins | Email/Google sign-in. Until then: a browser wallet on Base (Coinbase Wallet, MetaMask), or the device test wallet on the fork |
+| A server and DNS | Hosting the relay, keeper and social server |
+| Nick's go | Mainnet, real-money play (geofenced), any token |
 
 ## Credits
 
-3D art generated with ChatGPT. MIT License, Copyright (c) 2026 Nivesh Gajengi.
+3D art generated with ChatGPT. Stock logos come from Coinbase's tokenized-stock list; the VVV logo is from CoinGecko.
+MIT License, Copyright (c) 2026 Nivesh Gajengi.

@@ -1,0 +1,49 @@
+# Clashy on Base: Stocks Maxxing submission worksheet
+
+Rules read on Nov 23–24 2026: https://www.base.org/stocksmaxxing and https://www.base.org/stocksmaxxing/rules. The
+partner prize terms, each with its source, are in `grokbot/research/base-stocksmaxxing/clashy-base-partners.md`.
+
+**Nothing has been submitted or posted.** Nick publishes the X post and fills in the form himself. No repository is
+public, and no remote was added.
+
+| Field | Value / Nick's action |
+|---|---|
+| Track | **Meme & Community Economies** (one submission per track per team; a project wins in one track only) |
+| Project name | Clashy |
+| One line | Trade against people, not the house: 1v1 clashes, Royale and squad wars on live crypto and stock prices, with USDC stakes on Base |
+| X post | Nick posts a public X post with the demo video, tagging @buildonbase. The Quest Page asks for a Loom demo |
+| Form | The submission form link is **not confirmed**; the only Google Form linked today is the application form. Deadline: **Dec 5 2026, 23:59 UTC** (the application form says 11:59 pm EST; use the earlier time) |
+| Repo | Nick makes it public when he chooses |
+| Live app | BLOCKED: needs a server and DNS, plus a mainnet deploy (funded deployer) |
+| Contracts on Base | BLOCKED: mainnet deploy needs about 0.015 ETH and Nick's go |
+| US users | Blocked from real-money play: geofence plus terms (the event requires it) |
+| Token | None. Launching one is optional for the Base prize; every token-launchpad partner prize needs one, and Nick decides |
+
+## Description draft (≤ 1,500 characters)
+
+Clashy is a PvP trading game on Base. You don't play the house; you play people. Quick match: two players stake USDC,
+Pyth Entropy rolls one coin (BTC, ETH, VVV or a stock like NVDA), each seals long or short at the same leverage, and
+the clock runs. The first one knocked out loses. Otherwise the better P&L at the bell takes the pot, minus 3%. Royale
+puts up to 16 players on one coin, calling every round; wrong calls cost lives. Squads pool USDC into a chest, vote on
+trades together, and stake their chests in wars.
+
+Every move is a Base transaction, and gas is on us: players sign, our relay pays, and stakes move in by USDC permit.
+Prices are signed Pyth Pro updates checked on chain by Pyth's verifier, with a time window per step (entry, knockout,
+bell), so nobody, us included, can pick a price. The Stash side feature saves round-ups and a share of wins into
+Coinbase's tokenized stocks through Uniswap.
+
+Built on Base: USDC, Pyth Pro, Pyth Entropy, Coinbase tokenized stocks, Uniswap v3, ERC-2771.
+
+## X post draft (Nick edits and posts)
+
+Every trading app makes you fight the house. Clashy makes you fight people.
+
+1v1 clashes on BTC, ETH and NVDA, Royale tables, squad wars. USDC stakes on @base, signed Pyth prices, gas on us.
+
+@buildonbase #StocksMaxxing
+
+[demo video]
+
+## Build-in-public ($6,000, community vote)
+
+A daily @ClashyFun post tagging @buildonbase, each one with a real clip or a basescan link. Nick approves every batch.

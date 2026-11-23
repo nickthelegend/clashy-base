@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "clashy-base-web", "runtimeExecutable": "bash", "runtimeArgs": ["scripts/app-web.sh"], "port": 8082 }
+  ]
+}
