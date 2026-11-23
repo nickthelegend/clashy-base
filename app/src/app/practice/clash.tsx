@@ -1,6 +1,6 @@
 // Practice clash: /practice/clash. The real 60-second clash against Clashy Bot, with practice money: pick a coin, a
-// mode (classic, or perps at 5x to 50x) and a stake, then call higher or lower. The live price is the rollup price
-// feed real clashes settle on; Clashy Bot takes the other side of your call. The stake comes from
+// mode (classic, or perps at 5x to 50x) and a stake, then call higher or lower. The live price is the signed Pyth price
+// on Base that real clashes settle on; Clashy Bot takes the other side of your call. The stake comes from
 // the Practice paper balance; nothing is sent on chain. When you're ready, the result screen sends you to a real clash.
 import * as Haptics from 'expo-haptics';
 import { router, type Href } from 'expo-router';
@@ -53,10 +53,10 @@ export default function PracticeClash() {
   const pr = usePractice();
   const w = useWallet();
   const profiles = useProfiles();
-  const me: Profile | undefined = w.signer && profiles.status === 'ready' ? profiles.data.get(w.signer.publicKey.toBase58()) : undefined;
+  const me: Profile | undefined = w.signer && profiles.status === 'ready' ? profiles.data.get(w.signer.address.toLowerCase()) : undefined;
 
   const live = pr.book?.liveClash ?? null;
-  const [coin, setCoin] = useState<PracticeCoin>(live?.coin ?? 'SOL');
+  const [coin, setCoin] = useState<PracticeCoin>(live?.coin ?? 'BTC');
   const [lev, setLev] = useState<number>(1);
   const [stake, setStake] = useState<number>(10);
   const [err, setErr] = useState<string>();
@@ -102,7 +102,7 @@ export default function PracticeClash() {
   const start = async (call: Call) => {
     setErr(undefined); setResult(null);
     const f = feed.last;
-    if (!f || !feedFresh(f)) { setErr(`Waiting for a live ${coin} price. The crank pushes one every second; if this lasts, it is stopped.`); return; }
+    if (!f || !feedFresh(f)) { setErr(`Waiting for a live ${coin} price. Signed prices land on Base about every half second; if this lasts, the relay can't read Base.`); return; }
     const bot = botCall(call);
     setBusy(true);
     try {
@@ -136,7 +136,7 @@ export default function PracticeClash() {
           <Animated.View entering={FadeIn.duration(220)} style={{ marginTop: 18 }}>
             <LiveBoard me={me ?? ({ name: 'You' } as Profile)} rival={{ name: BOT_NAME } as Profile} rivalPic={<BotPic />}
               myPnl={ret ? ret.you * 100 : 0} theirPnl={ret ? ret.bot * 100 : 0} myCall={live.call === 'up' ? 1 : 2} theirCall={live.botCall === 'up' ? 1 : 2}
-              sym={live.coin} price={price} entry={live.entry} left={left} onRollup={left !== null && left > 0}
+              sym={live.coin} price={price} entry={live.entry} left={left} live={left !== null && left > 0}
               perps={live.lev > 1 ? { myLev: live.lev, theirLev: live.lev, myKo: false, theirKo: false } : undefined} />
             <View style={{ marginTop: 16, marginHorizontal: -4 }}>
               {price !== null ? (
@@ -243,7 +243,7 @@ export default function PracticeClash() {
               <BarBtn title="Lower ▼" bg={C.down} fg="#fff" onPress={() => start('down')} disabled={busy || !pr.ready || !feed.fresh} h={60} />
             </View>
             </TourTarget>
-            {feed.error ? <ErrorLine msg={feed.error} /> : !feed.fresh && feed.last ? <ErrorLine msg={`The ${coin} feed hasn't moved in over 10 s, so a clash can't start. The crank pushes prices every second; it may be stopped.`} /> : null}
+            {feed.error ? <ErrorLine msg={feed.error} /> : !feed.fresh && feed.last ? <ErrorLine msg={`The ${coin} price on Base hasn't moved in over 10 s, so a clash can't start. Signed prices land about every half second; the relay may not be reading Base.`} /> : null}
             {err ? <ErrorLine msg={err} /> : null}
             <Txt v="small" style={{ marginTop: 12, textAlign: 'center', lineHeight: 18 }}>
               {BOT_NAME} is a bot. It always takes the other side of your call, so the price decides: if it ends exactly where it started, it's a dead heat, as in a real clash. Real players choose their own call.

@@ -11,18 +11,21 @@ const T = {
   cyan: '#64D2FF', purple: '#BF5AF2', yellow: '#FFD60A', mint: '#7CE38B', rose: '#FF8FB1', aqua: '#7FE7D6', violet: '#B79BFF',
 } as const;
 
+// Markets with a price on Base: the Coinbase tokenized stocks (NVDA, TSLA, AAPL, MSFT, AMZN, META, GOOGL, MSTR, SNDK,
+// SPCX, ANT) price all day; Veranta's other stocks, indexes, metals, oil and FX only while their Pyth price is posted
+// on Base. Coins price from Coinbase Exchange. A pair without a live price on both sides isn't rolled.
 const PAIRS = {
-  stocks: [['NVDA', 'AMD'], ['AAPL', 'MSFT'], ['META', 'GOOGL'], ['AMZN', 'MSFT'], ['COIN', 'MSTR'], ['HOOD', 'COIN'], ['TSLA', 'NVDA'], ['PLTR', 'ORCL'], ['NFLX', 'META']],
-  chips: [['NVDA', 'AMD'], ['TSM', 'INTC'], ['MU', 'AVGO'], ['AMD', 'INTC'], ['NVDA', 'TSM'], ['AVGO', 'AMD']],
+  stocks: [['NVDA', 'AAPL'], ['AAPL', 'MSFT'], ['META', 'GOOGL'], ['AMZN', 'MSFT'], ['MSTR', 'NVDA'], ['SPCX', 'ANT'], ['TSLA', 'NVDA'], ['SNDK', 'NVDA'], ['META', 'AMZN']],
+  chips: [['NVDA', 'AMD'], ['SNDK', 'MU'], ['MU', 'AVGO'], ['AMD', 'INTC'], ['NVDA', 'SNDK'], ['AVGO', 'AMD']],
   index: [['SPY', 'NVDA'], ['QQQ', 'TSLA'], ['SPY', 'AAPL'], ['QQQ', 'META'], ['SPY', 'MSFT'], ['QQQ', 'AMZN']],
   crypto: [['SOL', 'ETH'], ['BTC', 'ETH'], ['SOL', 'SUI'], ['HYPE', 'SOL'], ['XRP', 'ADA'], ['LINK', 'AAVE'], ['BTC', 'SOL'], ['NEAR', 'SUI']],
-  memes: [['kBONK', 'WIF'], ['kPEPE', 'kSHIB'], ['FARTCOIN', 'PUMP'], ['PENGU', 'PIPPIN'], ['TRUMP', 'DOGE'], ['WIF', 'PENGU'], ['USELESS', 'FARTCOIN'], ['DOGE', 'kSHIB']],
-  macro: [['GOLD', 'SILVER'], ['SPY', 'QQQ'], ['GOLD', 'BTC'], ['WTIOIL', 'GOLD'], ['EURUSD', 'GBPUSD'], ['COPPER', 'SILVER']],
+  memes: [['DEGEN', 'TOSHI'], ['BONK', 'WIF'], ['PEPE', 'SHIB'], ['FARTCOIN', 'PUMP'], ['KEYCAT', 'DEGEN'], ['TRUMP', 'DOGE'], ['WIF', 'PENGU'], ['DOGE', 'SHIB']],
+  macro: [['GOLD', 'SILVER'], ['SPY', 'QQQ'], ['GOLD', 'BTC'], ['WTIOIL', 'GOLD'], ['EURUSD', 'GBPUSD'], ['BRENT', 'WTIOIL']],
 };
 /** Every symbol in a set of pairs, once. */
 const flat = (pp: string[][]) => [...new Set(pp.flat())];
 const MAG7 = ['AAPL', 'MSFT', 'AMZN', 'META', 'GOOGL', 'NVDA', 'TSLA'];
-const MACRO = ['GOLD', 'SILVER', 'WTIOIL', 'COPPER', 'EURUSD', 'GBPUSD', 'USDJPY', 'SPY', 'QQQ'];
+const MACRO = ['GOLD', 'SILVER', 'WTIOIL', 'BRENT', 'EURUSD', 'GBPUSD', 'USDJPY', 'SPY', 'QQQ'];
 const EVERYTHING: PoolKey[] = ['majors', 'alts', 'memes', 'stocks', 'commodities', 'fx'];
 
 type P = NonNullable<GameDef['p']>;
@@ -72,7 +75,7 @@ function rules(e: EngineId, secs: number, p: P, vs: GameDef['vs']): [string, str
       const q = m === 'mcap' ? 'is worth more' : m === 'liquidity' ? 'has the deeper pool' : m === 'holders' ? 'has more holders' : 'did better today (24 h change)';
       return ['Two markets, side by side.', `Tap the one that ${q}.`, `Right grows the pot ${num(p, 'step', 1.8)}×. Cash out any time. Wrong loses it.`];
     }
-    case 'capguess': return ['A pump.fun coin and a number.', `Is its real ${p.metric === 'holders' ? 'holder count' : 'market cap'} higher or lower?`, `Right grows the pot ${num(p, 'step', 1.8)}×. Cash out any time. Wrong loses it.`];
+    case 'capguess': return ['A token trending on Base and a number.', `Is its real ${p.metric === 'holders' ? 'holder count' : 'market cap'} higher or lower?`, `Right grows the pot ${num(p, 'step', 1.8)}×. Cash out any time. Wrong loses it.`];
     case 'ko': return ['Pick long or short and your leverage.', `${bot} takes the other side at the same leverage.`, `First one liquidated loses. Nobody? Profit at the bell after ${len(secs)} wins 2×.`];
     case 'royale': return [`You and ${num(p, 'bots', 7)} bots, ${num(p, 'hearts', 3)} hearts each, one market.`, `Every ${num(p, 'callSecs', 10)} seconds everyone calls up or down before the window closes. Wrong costs a heart.`, `Last one standing wins ${((num(p, 'bots', 7) + 1) * 0.97).toFixed(2)}×.`];
     case 'flip': return [`Open long or short at ${num(p, 'lev', 10)}×. ${bot} opens the other side.`, 'You can flip your side once, any time.', `Better P&L after ${len(secs)} wins 2×.`];
@@ -164,10 +167,10 @@ const SPECS: Spec[] = [
   ['breakout', 'Breakout', 'Will the alt break the box?', 'range', 'perps', 'alts', 120, T.orange, { mode: 'stay' }],
   ['alt-season', 'Alt Season', 'Six alts. Pick the runner.', 'race', 'perps', 'alts', 120, T.green, { n: 6 }],
   ['fx-duel', 'FX Duel', 'Currencies at 100×. Your call.', 'updown', 'perps', 'fx', 120, T.sky, { lev: 100 }],
-  ['oil-knockout', 'Oil Knockout', 'Oil, gold and copper. Last one liquidated wins.', 'ko', 'perps', 'commodities', 180, T.orange, { levs: [500, 1000, 2000] }],
+  ['oil-knockout', 'Oil Knockout', 'Oil, gold and silver. Last one liquidated wins.', 'ko', 'perps', 'commodities', 180, T.orange, { levs: [500, 1000, 2000] }],
 
   /* ---------- stocks (20) ---------- */
-  ['pair-pick', 'Pair Pick', 'NVDA or AMD? Pick your side.', 'race', 'stocks', 'stocks', 300, T.green, { pairs: PAIRS.stocks }, { badge: 'Hot' }],
+  ['pair-pick', 'Pair Pick', 'NVDA or AAPL? Pick your side.', 'race', 'stocks', 'stocks', 300, T.green, { pairs: PAIRS.stocks }, { badge: 'Hot' }],
   ['mag7-mix', 'Mag 7 Mix', 'Draft the Magnificent Seven.', 'draft', 'stocks', MAG7, 600, T.gold, { n: 7, k: 3, snake: true }],
   ['sector-draft', 'Sector Draft', 'Draft your three-stock basket.', 'draft', 'stocks', 'stocks', 900, T.purple, { n: 9, k: 3 }],
   ['index-edge', 'Index Edge', 'Beat the index, or ride it.', 'race', 'stocks', ['stocks', 'indexes'], 600, T.sky, { pairs: PAIRS.index }],

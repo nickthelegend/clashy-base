@@ -63,7 +63,7 @@ export function MarketCallCard({ id, trade, seq }: { id: string; trade?: TradeTa
       <View style={{ flex: 1, minWidth: 0 }}>
         <Txt v="label" lines={1}>{m ? (m.kind === 'perp' ? m.symbol : m.name) : '…'}</Txt>
         <Txt v="small" lines={1} style={{ marginTop: 1 }}>
-          {!m ? 'Reading the market' : m.kind === 'perp' ? `${VENUES[m.venue ?? 'jupiter'].name} perp · up to ${m.maxLev}x` : `${m.symbol} · ${kindLabel[m.kind].toLowerCase()}`}
+          {!m ? 'Reading the market' : m.kind === 'perp' ? `${VENUES[m.venue ?? 'veranta'].name} perp · up to ${m.maxLev}x` : `${m.symbol} · ${m.kind === 'meme' ? kindLabel.meme : kindLabel[m.kind].toLowerCase()}`}
         </Txt>
       </View>
       <View style={{ alignItems: 'flex-end' }}>

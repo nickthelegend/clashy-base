@@ -20,7 +20,7 @@ import { GS, GT } from './tokens';
 
 /* ---------- markets ---------- */
 const STOCKISH = new Set<string>([...POOLS.stocks, ...POOLS.indexes]);
-/** A market's real logo (Phoenix's), a stock wordmark tile, or its initial. */
+/** A market's real logo (a stock's GeckoTerminal logo on Base), a stock wordmark tile, or its initial. */
 export function Logo({ sym, info, size = 40 }: { sym: string; info: Map<string, Info> | null; size?: number }) {
   const i = info?.get(sym);
   const stock = STOCKISH.has(sym);

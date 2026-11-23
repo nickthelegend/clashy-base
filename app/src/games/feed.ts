@@ -1,18 +1,26 @@
-// Live prices for the games (Nov 20). One poll reads every market Phoenix lists (crypto, memecoins, US stocks, gold,
-// oil, FX: about 110 perps) plus Pacifica's for the few Phoenix doesn't have, through the Clashy relay's 1.5 s cache.
-// Every game screen shares that one stream, and each market keeps the last 20 minutes of ticks so a chart starts full.
+// Live prices for the games (Nov 24, Base). One poll every 1.5 s reads the signed Pyth Pro prices posted on Base (the
+// Clashy relay decodes them from Base blocks, about every 0.4 s: BTC, ETH, US stocks, the euro and whatever else apps
+// post there) and Coinbase Exchange's public 24 h stats (the last trade and the 24 h open of every USD market), through
+// the relay's cache. Every few seconds it also reads the Coinbase tokenized stocks' busiest Base pools on GeckoTerminal,
+// for the stocks Pyth on Base doesn't cover and for their 24 h change. Every game screen shares that one stream, and
+// each market keeps the last 20 minutes of ticks so a chart starts full.
 //
-// Prices are the venues' real mark prices. Nothing here fills in a price it didn't receive: a market that stops
-// answering goes stale, and the games refuse to start or settle on a stale price.
+// Pyth on Base leads where it has a fresh price; Coinbase Exchange then prices crypto; GeckoTerminal the tokenized
+// stocks. Nothing here fills in a price it didn't receive: a market that stops answering goes stale (a Pyth price
+// carries its own age), and the games refuse to start or settle on a stale price.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { loadPacifica, loadPhoenix, pacificaQuotes, phoenixQuotes, type VenueMarket } from '@/chain/venues';
+import {
+  BASE_STOCKS, coinbaseNames, coinbaseStats, geckoPools, geckoTokens, loadVeranta, pythMarks, pythSym, type VenueMarket,
+} from '@/chain/venues';
 
 export type Tick = { t: number; p: number };
 export type Mark = { p: number; t: number; ch24?: number };
 
-/** Pacifica's names for what Phoenix calls something else. */
-export const PAC_ALIAS: Record<string, string> = { XAU: 'GOLD', XAG: 'SILVER', CL: 'WTIOIL', SP500: 'SPY', SKHYNIX: 'SKHY' };
+/** Veranta's (and Pyth's) names for markets the games call something else. */
+export const GAME_ALIAS: Record<string, string> = { XAU: 'GOLD', XAG: 'SILVER', WTI: 'WTIOIL', CLLF7: 'WTIOIL', BRENTF7: 'BRENT', US500: 'SPY', US100: 'QQQ' };
 const POLL_MS = 1500;
+/** The tokenized stocks' pools on GeckoTerminal: every fourth poll (6 s), as its rate limit allows. */
+const GECKO_EVERY = 4;
 /** A price older than this can't start or settle a round. */
 export const STALE_MS = 8000;
 const KEEP_MS = 20 * 60_000;
@@ -24,33 +32,71 @@ let version = 0;
 const subs = new Set<() => void>();
 let users = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
+let polls = 0;
 
 const emit = () => { version += 1; subs.forEach((f) => f()); };
 function push(sym: string, p: number, t: number, ch24?: number) {
   const prev = marks.get(sym);
+  // an older price never replaces a newer one (a Pyth price that hasn't moved on Base keeps its own time)
+  if (prev && t < prev.t) { if (ch24 !== undefined) marks.set(sym, { ...prev, ch24 }); return; }
   marks.set(sym, { p, t, ch24: ch24 ?? prev?.ch24 });
   const h = hist.get(sym) ?? [];
   if (!h.length || h[h.length - 1]!.p !== p || t - h[h.length - 1]!.t > 4000) h.push({ t, p });
   while (h.length && t - h[0]!.t > KEEP_MS) h.shift();
   hist.set(sym, h);
 }
+const gameSym = (s: string) => GAME_ALIAS[s] ?? s;
+/** Our symbol for a Pyth price on Base: Veranta's name for that feed when it lists it, else the feed's own. */
+let byFeed = new Map<string, string>();
+const tapeSym = (symbol: string) => gameSym(byFeed.get(symbol) ?? pythSym(symbol) ?? '');
+/** Symbols Coinbase must never price: its ticker for a stock or a commodity names some other coin (DASH, STX, ANT…). */
+const NOT_COINBASE = () => new Set<string>([...POOLS.stocks, ...POOLS.indexes, ...POOLS.commodities, ...POOLS.fx, ...BASE_STOCKS.map((s) => s.symbol)]);
+/** The stocks' busiest Base pools, found once (GeckoTerminal's own ranking). */
+let stockPools: Promise<{ pool: string; token: string; sym: string }[]> | null = null;
+const findStockPools = () => {
+  stockPools ??= geckoTokens(BASE_STOCKS.map((s) => s.token)).then((r) => BASE_STOCKS.flatMap((s) => {
+    const pool = r[s.token]?.topPool;
+    return pool ? [{ pool, token: s.token, sym: s.symbol }] : [];
+  }));
+  stockPools.catch(() => { stockPools = null; });
+  return stockPools;
+};
 
 async function poll() {
-  const t = Date.now();
-  const [phx, pac] = await Promise.all([phoenixQuotes().catch((e: Error) => e), pacificaQuotes().catch((e: Error) => e)]);
+  const now = Date.now();
+  const gecko = polls++ % GECKO_EVERY === 0;
+  const [tape, cb, pools] = await Promise.all([
+    pythMarks().catch((e: Error) => e),
+    coinbaseStats().catch((e: Error) => e),
+    gecko ? findStockPools().then((ps) => geckoPools(ps).then((r) => ps.flatMap((p) => (r[p.token] ? [{ sym: p.sym, ...r[p.token]! }] : [])))).catch((e: Error) => e) : null,
+  ]);
   const errs: string[] = [];
-  if (phx instanceof Error) errs.push(phx.message);
-  else for (const [sym, q] of Object.entries(phx)) push(sym, q.mark, t);
-  if (pac instanceof Error) errs.push(pac.message);
-  else for (const [raw, q] of Object.entries(pac)) {
-    const sym = PAC_ALIAS[raw] ?? raw;
-    if (sym === 'SOL-USDC') continue;
-    // Phoenix's mark leads where both list it; Pacifica adds its 24 h change, and the markets Phoenix doesn't have
-    const onPhx = !(phx instanceof Error) && phx[sym];
-    if (onPhx) { const m = marks.get(sym); if (m && q.change24h !== undefined) marks.set(sym, { ...m, ch24: q.change24h }); }
-    else push(sym, q.mark, t, q.change24h);
+  const pyth = new Set<string>();
+  if (tape instanceof Error) errs.push(tape.message);
+  else for (const m of tape) {
+    const sym = tapeSym(m.symbol);
+    if (!sym) continue;
+    push(sym, m.price, now - m.age);
+    if (m.age < STALE_MS) pyth.add(sym);
   }
-  error = errs.length === 2 ? errs[0] : undefined;
+  if (cb instanceof Error) errs.push(cb.message);
+  else {
+    const skip = NOT_COINBASE();
+    for (const [sym, q] of Object.entries(cb)) {
+      if (skip.has(sym)) continue;
+      const ch = q.open ? (q.last / q.open - 1) * 100 : undefined;
+      // Pyth on Base leads where it has a fresh price; Coinbase adds the 24 h change, and every coin Pyth doesn't post
+      if (pyth.has(sym)) { const m = marks.get(sym); if (m && ch !== undefined) marks.set(sym, { ...m, ch24: ch }); }
+      else push(sym, q.last, now, ch);
+    }
+  }
+  if (pools instanceof Error) errs.push(pools.message);
+  else for (const p of pools ?? []) {
+    if (pyth.has(p.sym)) { const m = marks.get(p.sym); if (m && p.change24h !== undefined) marks.set(p.sym, { ...m, ch24: p.change24h }); }
+    else push(p.sym, p.price, now, p.change24h);
+  }
+  // an error only when no source answered: one being down leaves the others' markets live
+  error = !(tape instanceof Error) || !(cb instanceof Error) ? undefined : errs[0];
   emit();
 }
 
@@ -62,7 +108,7 @@ function loop() {
 }
 function start() {
   users += 1;
-  if (users === 1) { void poll().catch((e: Error) => { error = e.message; emit(); }); loop(); }
+  if (users === 1) { void loadInfo()?.catch(() => {}); void poll().catch((e: Error) => { error = e.message; emit(); }); loop(); }
   return () => { users -= 1; if (users <= 0 && timer) { clearTimeout(timer); timer = undefined; } };
 }
 
@@ -98,28 +144,39 @@ export type Feed = typeof feed & { v?: number };
 export type Info = { sym: string; name: string; icon?: string; assetClass?: string; maxLev: number };
 let infoP: Promise<Map<string, Info>> | null = null;
 let infoAt = 0;
+/** Names and leverage caps: Veranta's markets (the perps on Base), Coinbase's names for its coins, and the tokenized
+ *  stocks' names and logos on Base. */
 function loadInfo() {
   if (infoP && Date.now() - infoAt < 10 * 60_000) return infoP;
   infoAt = Date.now();
-  infoP = Promise.all([loadPhoenix().catch(() => [] as VenueMarket[]), loadPacifica().catch(() => [] as VenueMarket[])]).then(([phx, pac]) => {
+  infoP = Promise.all([
+    loadVeranta().catch(() => [] as VenueMarket[]),
+    coinbaseNames().catch(() => new Map<string, string>()),
+    geckoTokens(BASE_STOCKS.map((s) => s.token)).catch(() => ({} as Awaited<ReturnType<typeof geckoTokens>>)),
+  ]).then(([vrt, names, stocks]) => {
     const m = new Map<string, Info>();
-    for (const v of phx) m.set(v.sym, { sym: v.sym, name: v.name, icon: v.icon, assetClass: v.assetClass, maxLev: v.maxLev });
-    for (const v of pac) {
-      const sym = PAC_ALIAS[v.sym] ?? v.sym;
-      if (!m.has(sym)) m.set(sym, { sym, name: v.name, maxLev: v.maxLev });
+    byFeed = new Map(vrt.flatMap((v) => (v.pyth ? [[v.pyth, v.sym] as [string, string]] : [])));
+    for (const v of vrt) {
+      const sym = gameSym(v.sym);
+      m.set(sym, { sym, name: (v.assetClass === 'crypto' ? names.get(v.sym) : undefined) ?? v.sym, assetClass: v.assetClass, maxLev: v.maxLev });
     }
-    if (!m.size) { infoP = null; throw new Error("Can't load the market list from Phoenix or Pacifica right now."); }
+    for (const s of BASE_STOCKS) {
+      const g = stocks[s.token];
+      m.set(s.symbol, { ...m.get(s.symbol), sym: s.symbol, name: s.name, icon: g?.icon, assetClass: 'equity', maxLev: m.get(s.symbol)?.maxLev ?? 1 });
+    }
+    for (const [sym, name] of names) if (!m.has(sym)) m.set(sym, { sym, name, assetClass: 'crypto', maxLev: 1 });
+    if (!m.size) { infoP = null; throw new Error("Can't load the market list from Veranta or Coinbase Exchange right now."); }
     return m;
   });
   return infoP;
 }
 
 const NICE: Record<string, string> = {
-  kBONK: 'Bonk', kPEPE: 'Pepe', kSHIB: 'Shiba Inu', FARTCOIN: 'Fartcoin', PUMP: 'Pump', WIF: 'dogwifhat', PENGU: 'Pudgy Penguins',
-  TRUMP: 'Official Trump', PIPPIN: 'Pippin', USELESS: 'Useless', ANSEM: 'Ansem', SOL: 'Solana', BTC: 'Bitcoin', ETH: 'Ethereum',
-  GOLD: 'Gold', SILVER: 'Silver', WTIOIL: 'Crude oil', SPY: 'S&P 500', QQQ: 'Nasdaq 100', EURUSD: 'Euro / dollar', GBPUSD: 'Pound / dollar', USDJPY: 'Dollar / yen',
+  BONK: 'Bonk', PEPE: 'Pepe', SHIB: 'Shiba Inu', FARTCOIN: 'Fartcoin', PUMP: 'Pump', WIF: 'dogwifhat', PENGU: 'Pudgy Penguins',
+  TRUMP: 'Official Trump', DEGEN: 'Degen', TOSHI: 'Toshi', KEYCAT: 'Keyboard Cat', AERO: 'Aerodrome', SOL: 'Solana', BTC: 'Bitcoin', ETH: 'Ethereum',
+  GOLD: 'Gold', SILVER: 'Silver', WTIOIL: 'Crude oil', BRENT: 'Brent crude', SPY: 'S&P 500', QQQ: 'Nasdaq 100', EURUSD: 'Euro / dollar', GBPUSD: 'Pound / dollar', USDJPY: 'Dollar / yen',
 };
-/** The display name and logo of each symbol (Phoenix's metadata), loaded once and shared. */
+/** The display name and logo of each symbol, loaded once and shared. */
 export function useInfo(): { info: Map<string, Info> | null; error?: string } {
   const [state, set] = useState<{ info: Map<string, Info> | null; error?: string }>({ info: null });
   useEffect(() => {
@@ -130,17 +187,19 @@ export function useInfo(): { info: Map<string, Info> | null; error?: string } {
   return state;
 }
 export const nameOf = (info: Map<string, Info> | null, sym: string) => NICE[sym] ?? info?.get(sym)?.name ?? sym;
-/** What a symbol is shown as: kBONK is 1,000 BONK on the venues, so it's shown as BONK. */
-export const tickerOf = (sym: string) => (/^k[A-Z]/.test(sym) ? sym.slice(1) : sym);
+/** What a symbol is shown as (every game symbol is already its plain ticker). */
+export const tickerOf = (sym: string) => sym;
 
-/** The pools games roll from: every symbol here trades on Phoenix or Pacifica. */
+/** The pools games roll from. Coins: Coinbase Exchange's USD markets (Base's own memes first). Stocks: the Coinbase
+ *  tokenized stocks on Base and the stocks Veranta lists, live whenever their price is on Base. Indexes, commodities and
+ *  FX: Veranta's markets, live whenever their Pyth price is posted on Base. */
 export const POOLS = {
-  majors: ['SOL', 'BTC', 'ETH'],
-  alts: ['HYPE', 'SUI', 'XRP', 'DOGE', 'BNB', 'AVAX', 'LINK', 'NEAR', 'TAO', 'ZEC', 'JUP', 'ENA', 'LTC', 'ADA', 'AAVE', 'UNI', 'RENDER', 'ONDO'],
-  memes: ['FARTCOIN', 'kBONK', 'kPEPE', 'kSHIB', 'PUMP', 'WIF', 'PENGU', 'TRUMP', 'PIPPIN', 'USELESS', 'DOGE'],
-  stocks: ['NVDA', 'TSLA', 'AAPL', 'MSFT', 'AMZN', 'META', 'GOOGL', 'NFLX', 'AMD', 'COIN', 'MSTR', 'PLTR', 'HOOD', 'AVGO', 'TSM', 'ORCL', 'MU', 'INTC'],
+  majors: ['BTC', 'ETH', 'SOL'],
+  alts: ['HYPE', 'SUI', 'XRP', 'DOGE', 'BNB', 'AVAX', 'LINK', 'NEAR', 'TAO', 'ZEC', 'AERO', 'ENA', 'LTC', 'ADA', 'AAVE', 'UNI', 'RENDER', 'ONDO'],
+  memes: ['DEGEN', 'TOSHI', 'KEYCAT', 'BONK', 'PEPE', 'SHIB', 'PUMP', 'WIF', 'PENGU', 'TRUMP', 'FARTCOIN', 'DOGE'],
+  stocks: ['NVDA', 'TSLA', 'AAPL', 'MSFT', 'AMZN', 'META', 'GOOGL', 'MSTR', 'SNDK', 'SPCX', 'ANT', 'AMD', 'COIN', 'HOOD', 'PLTR', 'NFLX', 'AVGO', 'MU', 'INTC'],
   indexes: ['SPY', 'QQQ'],
-  commodities: ['GOLD', 'SILVER', 'WTIOIL', 'COPPER'],
+  commodities: ['GOLD', 'SILVER', 'WTIOIL', 'BRENT'],
   fx: ['EURUSD', 'GBPUSD', 'USDJPY'],
 } as const;
 export type PoolKey = keyof typeof POOLS;
@@ -164,4 +223,3 @@ export function fallbackSigma(sym: string) {
   if (inP('fx')) return 3e-5;
   return 9e-5;
 }
-

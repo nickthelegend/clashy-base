@@ -1,6 +1,7 @@
-// Which One (Nov 20): an instant game. Two markets side by side: which did better today (the 24 h change Pacifica
-// sends), or, for pump.fun coins, which has the bigger market cap, more liquidity or more holders (Jupiter's numbers,
-// through the practice catalog). Tap one and both numbers land: right grows the pot by `step` and a new pair comes
+// Which One (Nov 20): an instant game. Two markets side by side: which did better today (the 24 h change the live
+// feed carries: Coinbase Exchange's for coins, GeckoTerminal's for the tokenized stocks on Base), or, for the tokens
+// trending on Base, which has the bigger market cap, more liquidity or more holders (GeckoTerminal's numbers, through
+// the practice catalog). Tap one and both numbers land: right grows the pot by `step` and a new pair comes
 // up, wrong loses it, a dead heat replays. Cash out any time after the first right answer. The stake is taken at the
 // first tap.
 // p: { metric: 'ch24' | 'mcap' | 'liquidity' | 'holders' = 'ch24', step = 1.9 }
@@ -26,7 +27,7 @@ const ASK: Record<Metric, string> = {
   liquidity: 'Which has more liquidity?',
   holders: 'Which has more holders?',
 };
-const SUB: Record<Metric, string> = { ch24: '24 h change on Pacifica', mcap: 'pump.fun coins · Jupiter', liquidity: 'pump.fun coins · Jupiter', holders: 'pump.fun coins · Jupiter' };
+const SUB: Record<Metric, string> = { ch24: '24 h change · Coinbase Exchange, GeckoTerminal', mcap: 'Trending on Base · GeckoTerminal', liquidity: 'Trending on Base · GeckoTerminal', holders: 'Trending on Base · GeckoTerminal' };
 
 export default function Compare({ g }: { g: GameApi }) {
   const { def } = g;
@@ -34,7 +35,7 @@ export default function Compare({ g }: { g: GameApi }) {
   const meme = metric !== 'ch24';
   const step = Number(def.p?.step) > 1 ? Number(def.p?.step) : 1.9;
   const live = useLivePool(def.pool);
-  const memes = useMemes(meme);
+  const memes = useMemes(meme, metric === 'holders');
   const [pair, setPair] = useState<[string, string] | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [streak, setStreak] = useState(0);
@@ -93,9 +94,9 @@ export default function Compare({ g }: { g: GameApi }) {
 
   // loading and errors
   if (meme && memes.error) return <Panel><ErrorLine msg={memes.error} onRetry={memes.retry} /></Panel>;
-  if (meme && !memes.memes) return <Panel><Note center>Loading pump.fun coins from Jupiter…</Note></Panel>;
-  if (meme && items.length < 2) return <Panel><ErrorLine msg={`Jupiter didn't send two pump.fun coins with a ${metric === 'mcap' ? 'market cap' : metric} right now.`} onRetry={memes.retry} /></Panel>;
-  if (!pair) return <Panel><Note center>{!meme && live.length ? "Waiting for Pacifica's 24 h changes…" : 'Loading live prices…'}</Note></Panel>;
+  if (meme && !memes.memes) return <Panel><Note center>Loading the tokens trending on Base…</Note></Panel>;
+  if (meme && items.length < 2) return <Panel><ErrorLine msg={`GeckoTerminal didn't send two Base tokens with a ${metric === 'mcap' ? 'market cap' : metric === 'holders' ? 'holder count' : metric} right now.`} onRetry={memes.retry} /></Panel>;
+  if (!pair) return <Panel><Note center>{!meme && live.length ? 'Waiting for the 24 h changes…' : 'Loading live prices…'}</Note></Panel>;
 
   const A = byId(pair[0]), B = byId(pair[1]);
   const shown = reveal ? shownPair(metric, reveal.a, reveal.b) : null;

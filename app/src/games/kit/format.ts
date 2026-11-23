@@ -28,7 +28,7 @@ export const secsIn = (t: number, start: number) => `${Math.max(0, Math.round((t
 /** A move with enough digits for a short round: 3 decimals under 1%, 2 above. */
 export const mv = (f: number) => signedPct(f, Math.abs(f) < 0.01 ? 3 : 2);
 export const absPct = (f: number) => `${(Math.abs(f) * 100).toFixed(Math.abs(f) < 0.01 ? 3 : 2)}%`;
-/** A percent that is already in percent units (Pacifica's 24 h change: 2.5 = +2.5%). */
+/** A percent that is already in percent units (the feed's 24 h change: 2.5 = +2.5%). */
 export const fmtPctUnits = (p: number, dp = 2) => `${p >= 0 ? '+' : '−'}${Math.abs(p).toFixed(dp)}%`;
 /** "Bitcoin (BTC)" */
 export const mktLine = (g: GameApi, sym: string) => `${nameOf(g.info, sym)} (${tickerOf(sym)})`;

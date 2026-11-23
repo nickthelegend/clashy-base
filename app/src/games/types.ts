@@ -16,7 +16,7 @@ export type EngineId =
   | 'draft' // draft a team of three; the better team wins
   | 'snipe' // tap once to buy the dip (or sell the top) inside a window
   | 'compare' // instant: which one moved more today; build a streak
-  | 'capguess' // instant: pump.fun coins, higher or lower than a market cap
+  | 'capguess' // instant: tokens trending on Base, higher or lower than a market cap
   | 'ko' // leveraged 1v1 against Clashy Bot; first liquidated loses
   | 'royale' // last one standing against seven bots, a call every few seconds
   | 'flip' // open a side, flip it once; the better P&L at the bell wins

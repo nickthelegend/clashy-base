@@ -1,7 +1,8 @@
-// A practice market: /practice/<mint> (or /practice/SOL-PERP). The live Jupiter price and a chart drawn only from the
-// prices this page has seen since it opened; the market's real facts (perps: Jupiter Perps' borrow rates, open fee,
-// liquidity and utilization; memecoins: market cap, liquidity, holders, age); your open paper trades on it; and a
-// bottom bar (Long / Short for perps, Buy for spot) that opens the trade drawer. Paper money only.
+// A practice market: /practice/<Base token address> (or /practice/veranta-BTC for a perp, which opens the order-book page
+// in ui/book-market.tsx). The live price (Pyth on Base, Coinbase Exchange or GeckoTerminal; the page names which) and a
+// chart drawn only from the prices this page has seen since it opened, or the relay's history where it records one; the
+// market's real facts (market cap, liquidity, holders, age); your open paper trades on it; and a bottom bar (Buy) that
+// opens the trade drawer. Paper money only.
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState, type ComponentRef } from 'react';
@@ -12,8 +13,8 @@ import { historySym } from '@/chain/history-prices';
 import { errText } from '@/chain/useChain';
 import { TourScroll, TourTarget, useScreenTour, useTourScroll } from '@/tour';
 import {
-  LEVERAGE, ago, fmtPrice, isBookVenue, isFresh, liqPrice, resolveMarket, signedPct, signedUsd, useLiquidations, usePoolInfo,
-  usePractice, usePrices, type Market, type PoolInfo, type Position, type Practice, type Px, type Side,
+  LEVERAGE, ago, fmtPrice, isBookVenue, isFresh, liqPrice, priceSource, resolveMarket, signedPct, signedUsd, useLiquidations,
+  usePractice, usePrices, type Market, type Position, type Practice, type Px, type Side,
 } from '@/chain/practice';
 import { BookMarketPage } from '@/ui/book-market';
 import { Keypad, editAmount, type Key } from '@/ui/keypad';
@@ -35,9 +36,8 @@ const span = (ms: number) => {
   if (s < 3600) return `${Math.floor(s / 60)}m`;
   return `${Math.floor(s / 3600)}h ${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}m`;
 };
-const KIND_SUB: Record<Market['kind'], string> = { stock: 'tokenized stock', crypto: 'crypto · spot', perp: 'Jupiter perp', meme: 'pump.fun memecoin' };
+const KIND_SUB: Record<Market['kind'], string> = { stock: 'tokenized stock', crypto: 'crypto · spot', perp: 'Veranta perp', meme: 'trending on Base' };
 const usd2 = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const pctRate = (n: number) => `${n.toLocaleString('en-US', { maximumFractionDigits: 4 })}%`;
 
 function Shell({ children }: { children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -68,7 +68,7 @@ export default function PracticeMarketRoute() {
   if (m === null) {
     return (
       <Shell>
-        <Pending art={ART.emptySearch} title="No market here" body={`Practice couldn't find "${id}" on Jupiter, Phoenix or Pacifica. Pick a stock, coin, perp or memecoin from the Practice list.`}
+        <Pending art={ART.emptySearch} title="No market here" body={`Practice couldn't find "${id}" on Base or Veranta. Pick a stock, coin, perp or memecoin from the Practice list.`}
           action="See all markets" onAction={() => router.replace('/practice' as Href)} />
       </Shell>
     );
@@ -85,7 +85,6 @@ function MarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
   const mints = useMemo(() => [m.mint, ...(openMints ? openMints.split(',') : [])], [m.mint, openMints]);
   const { prices, error: pxErr } = usePrices(mints);
   const liq = useLiquidations(pr, prices);
-  const pool = usePoolInfo(perp ? m.mint : undefined);
   const px = prices[m.mint];
   const price = px?.usdPrice;
 
@@ -109,9 +108,9 @@ function MarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
   const mcap = m.circSupply && price ? m.circSupply * price : m.mcap;
   const sym = m.kind === 'stock' ? (m.ticker ?? m.symbol) : m.symbol;
   const ts = useTourScroll<ComponentRef<typeof ScrollView>>();
-  // order-book markets render BookMarketPage instead, which has no tour; this one waits for the price, the pool's facts
-  // (perps) and the paper book, and never plays over an open drawer
-  useScreenTour('market', pr.ready && (!!px || !!pxErr) && (!perp || !!pool.info || !!pool.error) && trade === null && !closing);
+  // perps render BookMarketPage instead, which has no tour; this one waits for the price and the paper book, and never
+  // plays over an open drawer
+  useScreenTour('market', pr.ready && (!!px || !!pxErr) && trade === null && !closing);
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
@@ -142,23 +141,23 @@ function MarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
             ) : null}
             <Row style={{ gap: 6 }}>
               <LiveDot color={px && isFresh(px) ? C.up : C.dim} />
-              <Txt v="small">{px ? (isFresh(px) ? 'Live Jupiter price' : `Last price ${span(now - px.t)} ago`) : 'Reading the live price'}</Txt>
+              <Txt v="small">{px ? (isFresh(px) ? `Live price · ${priceSource(m, px)}` : `Last price ${span(now - px.t)} ago`) : 'Reading the live price'}</Txt>
             </Row>
           </Row>
           {pxErr ? <ErrorLine msg={pxErr} /> : null}
         </Animated.View>
         </TourTarget>
 
-        {/* the chart has 1H / 24H / 7D only for the prices the crank records; the rest draw live only */}
+        {/* the chart has 1H / 24H / 7D only for the prices the relay records from Pyth on Base; the rest draw live only */}
         <TourTarget id={historySym(sym) ? 'mk-chart' : 'mk-live'}>
-          <PriceChart sym={sym} samples={samples} price={price} minSpan={perp || m.kind === 'crypto' ? 0.0006 : 0.001} source="Jupiter price" />
+          <PriceChart sym={sym} samples={samples} price={price} minSpan={perp || m.kind === 'crypto' ? 0.0006 : 0.001} source={`${priceSource(m, px)} price`} />
         </TourTarget>
         {liq.last ? <LiquidatedNotice c={liq.last} onDismiss={liq.dismiss} /> : null}
 
         {/* facts */}
-        <Head title={perp ? 'Jupiter Perps pool' : 'Market facts'} right={perp && pool.info ? 'Live from Jupiter' : undefined} />
-        <TourTarget id={perp ? 'mk-pool' : 'mk-facts'}>
-        {perp ? <PerpFacts info={pool.info} error={pool.error} onRetry={pool.reload} /> : (
+        <Head title="Market facts" />
+        <TourTarget id="mk-facts">
+        {(
           <View style={{ gap: 8 }}>
             <Row style={{ gap: 8 }}>
               <Stat label="Market cap" value={mcap !== undefined ? fmtUsd(mcap, { compact: true }) : '–'} />
@@ -169,7 +168,7 @@ function MarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
               {m.kind === 'meme' ? <Stat label="Created" value={ago(m.createdAt)} sub={m.organic ? `Organic score: ${m.organic}` : undefined} />
                 : <Stat label="Trading" value="Spot · 1x" sub="No leverage, long only" />}
             </Row>
-            {m.kind === 'meme' ? <Txt v="small" style={{ lineHeight: 17, marginTop: 2 }}>A pump.fun launch. Spot only, no leverage. Memecoins can lose most of their value in minutes.</Txt> : null}
+            {m.kind === 'meme' ? <Txt v="small" style={{ lineHeight: 17, marginTop: 2 }}>A token trending on Base. Spot only, no leverage. Memecoins can lose most of their value in minutes.</Txt> : null}
           </View>
         )}
         </TourTarget>
@@ -216,7 +215,7 @@ function MarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
         ) : null}
 
         <Txt v="small" style={{ marginTop: 22, lineHeight: 18, textAlign: 'center' }}>
-          Practice · paper money. The price is live from Jupiter{perp ? ', and the fee and borrow rate are Jupiter Perps\' own' : ''}. Liquidations are checked only while Practice is open. No real USDC moves.
+          Practice · paper money. The price is live from {priceSource(m, px)}. Liquidations are checked only while Practice is open. No real USDC moves.
         </Txt>
         </TourScroll>
       </ScrollView>
@@ -235,29 +234,8 @@ function MarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
         </TourTarget>
       </View>
 
-      <TradeSheet open={trade !== null} side={trade ?? 'long'} preset={preset} onClose={() => { setTrade(null); setPreset(undefined); }} m={m} px={px} pool={pool.info} poolErr={pool.error} pr={pr} />
+      <TradeSheet open={trade !== null} side={trade ?? 'long'} preset={preset} onClose={() => { setTrade(null); setPreset(undefined); }} m={m} px={px} pr={pr} />
       <CloseSheet p={closing} px={closing ? prices[closing.mint] : undefined} pr={pr} onClose={() => setClosing(null)} />
-    </View>
-  );
-}
-
-function PerpFacts({ info, error, onRetry }: { info?: PoolInfo; error?: string; onRetry: () => void }) {
-  if (!info) return error ? <View style={{ backgroundColor: CARD, borderRadius: 24, padding: 14 }}><ErrorLine msg={error} onRetry={onRetry} /></View> : <SkeletonRows n={2} square />;
-  return (
-    <View style={{ gap: 8 }}>
-      <Row style={{ gap: 8 }}>
-        <Stat label="Borrow, longs" value={`${pctRate(info.longBorrowPctHr)}/hr`} />
-        <Stat label="Borrow, shorts" value={`${pctRate(info.shortBorrowPctHr)}/hr`} />
-      </Row>
-      <Row style={{ gap: 8 }}>
-        <Stat label="Open fee" value={pctRate(info.openFeePct)} sub="of position size" />
-        <Stat label="Utilization" value={`${Math.round(info.longUtilPct)}% · ${Math.round(info.shortUtilPct)}%`} sub="longs · shorts" />
-      </Row>
-      <Row style={{ gap: 8 }}>
-        <Stat label="Available to longs" value={fmtUsd(info.longLiquidity, { compact: true })} />
-        <Stat label="Available to shorts" value={fmtUsd(info.shortLiquidity, { compact: true })} />
-      </Row>
-      {error ? <ErrorLine msg={error} onRetry={onRetry} /> : null}
     </View>
   );
 }
@@ -265,8 +243,8 @@ function PerpFacts({ info, error, onRetry }: { info?: PoolInfo; error?: string; 
 /* ---------- the trade drawer ---------- */
 const PRESETS = [100, 500, 1000];
 
-function TradeSheet({ open, onClose, side: side0, preset, m, px, pool, poolErr, pr }: {
-  open: boolean; onClose: () => void; side: Side; preset?: CopyArgs; m: Market; px?: Px; pool?: PoolInfo; poolErr?: string; pr: Practice;
+function TradeSheet({ open, onClose, side: side0, preset, m, px, pr }: {
+  open: boolean; onClose: () => void; side: Side; preset?: CopyArgs; m: Market; px?: Px; pr: Practice;
 }) {
   const perp = m.kind === 'perp';
   const copyLev = preset ? Math.max(1, Math.min(preset.lev, m.maxLev)) : undefined;
@@ -289,17 +267,18 @@ function TradeSheet({ open, onClose, side: side0, preset, m, px, pool, poolErr, 
   const L = perp ? lev : 1;
   const amt = Number(v || '0');
   const size = amt * L;
-  const feePct = perp ? pool?.openFeePct : 0;
+  // perps open from their own page (ui/book-market.tsx) with Veranta's fees and funding; this drawer trades spot
+  const feePct = perp ? undefined : 0;
   const fee = feePct !== undefined ? (size * feePct) / 100 : undefined;
-  const rate = perp && pool ? (side === 'long' ? pool.longBorrowPctHr : pool.shortBorrowPctHr) : 0;
+  const rate = 0;
   const liq = price && amt > 0 ? liqPrice({ kind: m.kind, side, lev: L, margin: amt, entry: price, borrowPctHr: rate, openedAt: Date.now() }) : null;
   const max = feePct !== undefined ? Math.floor((cash / (1 + (L * feePct) / 100)) * 100) / 100 : cash;
-  const waitingPool = perp && !pool;
+  const waitingPool = perp;
 
   const tap = (k: Key) => { setErr(undefined); setV((x) => editAmount(x, k, 2, 1_000_000)); };
   const go = async () => {
     if (!px || !isFresh(px)) { setErr('Waiting for a fresh live price. Try again in a few seconds.'); return; }
-    if (waitingPool) { setErr(poolErr ?? "Jupiter Perps' fee and borrow rate haven't loaded yet."); return; }
+    if (waitingPool) { setErr('Perps open from their own market page, with Veranta\'s fees and funding.'); return; }
     if (!(amt >= 1)) { setErr('At least $1'); return; }
     if (amt + (fee ?? 0) > cash + 1e-9) { setErr(`You have ${usd2(cash)} of paper cash${perp ? ` (max ${usd2(max)} at ${L}x with the fee)` : ''}`); return; }
     setBusy(true); setErr(undefined);
@@ -397,8 +376,8 @@ function TradeSheet({ open, onClose, side: side0, preset, m, px, pool, poolErr, 
               <>
                 <Line k="Position size" v={usd2(size)} />
                 <Line k="Liquidation price" v={liq !== null ? fmtPrice(liq) : '–'} color={liq !== null ? C.down : undefined} />
-                <Line k={`Open fee${pool ? ` (${pctRate(pool.openFeePct)})` : ''}`} v={fee !== undefined ? usd2(fee) : '…'} />
-                <Line k={`Borrow${pool ? ` (${pctRate(rate)}/hr)` : ''}, approx.`} v={pool ? `${usd2((size * rate) / 100)}/hr` : '…'} />
+                <Line k="Open fee" v={fee !== undefined ? usd2(fee) : '…'} />
+                <Line k="Borrow, approx." v="…" />
               </>
             ) : (
               <>
@@ -408,7 +387,6 @@ function TradeSheet({ open, onClose, side: side0, preset, m, px, pool, poolErr, 
               </>
             )}
           </View>
-          {perp && poolErr && !pool ? <ErrorLine msg={poolErr} /> : null}
           {err ? <ErrorLine msg={err} /> : null}
 
           <View style={{ flexDirection: 'row', marginTop: 12 }}>

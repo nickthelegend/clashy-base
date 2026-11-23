@@ -1,5 +1,5 @@
-// Who's That Chart (Nov 21): an instant game on real candles (the kit's Phoenix mark candles, Pacifica's for the
-// markets only Pacifica lists). The last `candles` closed candles of one market, with no name, no prices and no times,
+// Who's That Chart (Nov 21): an instant game on real candles (the kit's: Coinbase Exchange's for coins, GeckoTerminal's
+// Base pools for the tokenized stocks). The last `candles` closed candles of one market, with no name, no prices and no times,
 // and `choices` markets to pick from (all of them loaded and moving, so a flat chart never gives one away). Right turns
 // the tile green, names the chart, grows the pot by `step` and deals a new set of markets; wrong loses it. Cash out any
 // time after a right answer. The same market isn't the answer twice in a row (its chart would be the same one).

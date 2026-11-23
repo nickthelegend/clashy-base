@@ -1,37 +1,36 @@
 // Real past candles for the replay games (Nov 21): the last few hours of 1-minute or 5-minute candles of a market, so
-// an instant game can show a stretch of real history and ask what came next. Phoenix's mark-price candles first (its
-// trade candles sit flat on thin markets), Pacifica's for the markets only Pacifica lists. Nothing is made up: a
-// market whose candles don't load is skipped, and the game says so.
+// an instant game can show a stretch of real history and ask what came next. Coinbase Exchange's candles for the coins
+// it lists in USD; for the Coinbase tokenized stocks on Base, GeckoTerminal's candles of the stock's busiest Base pool.
+// Nothing is made up: a market whose candles don't load (or that has none on Base) is skipped, and the game says so.
 import { useEffect, useState } from 'react';
-import { mktGet } from '@/chain/venues';
-import { PAC_ALIAS } from '../feed';
+import { coinbaseCandles, coinbaseProducts, geckoCandles, stockToken, topPool } from '@/chain/venues';
+import { POOLS } from '../feed';
 import { sample } from '../odds';
 
 export type GCandle = { t: number; o: number; h: number; l: number; c: number };
 export type CandleTf = '1m' | '5m';
 const TF_MS: Record<CandleTf, number> = { '1m': 60_000, '5m': 300_000 };
-const PAC_NAME: Record<string, string> = Object.fromEntries(Object.entries(PAC_ALIAS).map(([pac, ours]) => [ours, pac]));
-const ok = (k: GCandle) => [k.o, k.h, k.l, k.c].every((v) => Number.isFinite(v) && v > 0);
-
-type PhxCandle = { time: number; open: number; high: number; low: number; close: number; markOpen?: number; markHigh?: number; markLow?: number; markClose?: number };
-type PacCandle = { t: number; o: string; h: string; l: string; c: string };
+/** Stock, index, commodity and FX tickers: on Coinbase the same letters can name a different coin. */
+const NOT_COIN = new Set<string>([...POOLS.stocks, ...POOLS.indexes, ...POOLS.commodities, ...POOLS.fx]);
 
 const cache = new Map<string, { at: number; p: Promise<GCandle[]> }>();
-/** The last `n` closed candles of `sym`, oldest first. Throws a readable error when neither venue sends them. */
+/** The last `n` closed candles of `sym`, oldest first. Throws a readable error when there are none on Base. */
 export function loadGameCandles(sym: string, tf: CandleTf, n = 120): Promise<GCandle[]> {
   const key = `${sym}:${tf}:${n}`;
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < 60_000) return hit.p;
   const p = (async () => {
     let out: GCandle[] = [];
-    try {
-      const r = await mktGet<PhxCandle[]>(`/phoenix/v1/candles/${encodeURIComponent(sym)}?timeframe=${tf}&limit=${n + 1}`, 'Phoenix candles');
-      out = (Array.isArray(r) ? r : []).map((k) => ({ t: k.time, o: k.markOpen ?? k.open, h: k.markHigh ?? k.high, l: k.markLow ?? k.low, c: k.markClose ?? k.close })).filter(ok);
-    } catch { /* Pacifica next */ }
-    if (out.length < Math.min(n, 30)) {
-      const start = Math.floor((Date.now() - (n + 1) * TF_MS[tf]) / 60_000) * 60_000;
-      const r = await mktGet<{ data?: PacCandle[] }>(`/pacifica/api/v1/kline?symbol=${encodeURIComponent(PAC_NAME[sym] ?? sym)}&interval=${tf}&start_time=${start}`, 'Pacifica candles');
-      out = (r.data ?? []).map((k) => ({ t: k.t, o: Number(k.o), h: Number(k.h), l: Number(k.l), c: Number(k.c) })).filter(ok);
+    const now = Date.now();
+    const token = stockToken(sym);
+    if (!NOT_COIN.has(sym) && (await coinbaseProducts()).has(sym)) {
+      // Coinbase sends at most 300 a read
+      out = await coinbaseCandles(`${sym}-USD`, TF_MS[tf] / 1000, now - Math.min(300, n + 1) * TF_MS[tf], now);
+    } else if (token) {
+      const pool = await topPool(token);
+      out = await geckoCandles(pool.pool, token, 'minute', tf === '1m' ? 1 : 5, n + 1);
+    } else {
+      throw new Error(`No ${tf} candles for ${sym} on Base right now.`);
     }
     out.sort((a, b) => a.t - b.t);
     // the last candle is still open: drop it, so every candle shown is final

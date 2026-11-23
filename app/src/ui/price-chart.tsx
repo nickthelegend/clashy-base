@@ -1,7 +1,8 @@
-// A market's price chart with range tabs. For the eight prices Clashy's crank records on chain (SOL, BTC, ETH and the
-// five Stash stocks) it draws the crank's real history (one sample a minute, GET /history) for 1H / 24H / 7D, with
-// today's live price as the last point. Live draws only the prices this screen has seen since it opened. Anything the
-// crank doesn't record gets Live only. Nothing is backfilled: a range the crank hasn't covered yet says since when.
+// A market's price chart with range tabs. For the prices the Clashy relay records from the signed Pyth prices posted on
+// Base (BTC, ETH, the US stocks on the tape: chain/history-prices.ts) it draws that real history (one sample a minute,
+// GET /history) for 1H / 24H / 7D, with today's live price as the last point. Live draws only the prices this screen
+// has seen since it opened. Anything the relay doesn't record gets Live only. Nothing is backfilled: a range the relay
+// hasn't covered yet says since when.
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -51,7 +52,7 @@ export function PriceChart({ sym, samples, price, h = 220, minSpan = 0.0006, sou
     times = pts.map((x) => x.t * 1000);
     if (price !== undefined && line.length) { line = [...line, price]; times = [...times, Date.now()]; }
     const covers = !!pts[0] && pts[0].t <= Date.now() / 1000 - def.secs + 5 * 60;
-    caption = `Clashy's on-chain ${hs} feed · a sample a minute${pts[0] && !covers ? ` · since ${when(pts[0].t)}` : ''}`;
+    caption = `Pyth on Base ${hs} price · a sample a minute${pts[0] && !covers ? ` · since ${when(pts[0].t)}` : ''}`;
   }
   const first = line[0];
   const last = line[line.length - 1];

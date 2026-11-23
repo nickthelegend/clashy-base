@@ -12,7 +12,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tradeMovePct, type TradeTag } from '@/chain/calls';
 import {
-  VENUES, borrowCost, fmtPrice, isBookVenue, liqPrice, notional, pnlOf, signedPct, signedUsd, usePractice, usePrices,
+  VENUES, borrowCost, fmtPrice, isBookVenue, liqPrice, notional, pnlOf, priceSource, signedPct, signedUsd, usePractice, usePrices,
   type Closed, type Market, type Position,
 } from '@/chain/practice';
 import { ago, type Post, type Profile } from '@/chain/social';
@@ -86,11 +86,11 @@ export function TradeDetail({ v }: { v: TradeView }) {
   const size = notional(t);
   const sideText = perp ? `${t.side === 'long' ? 'Long' : 'Short'} ${t.lev}x` : open ? 'Holding' : 'Sold';
   const sideCol = !perp ? C.ink : t.side === 'long' ? C.up : C.down;
-  const venue = m.venue ?? 'jupiter';
+  const venue = m.venue ?? 'veranta';
   const stick = STICKER_BY(open, roi, liquidated);
 
   const chart = useTradeCandles(m, t.openedAt, t.closedAt);
-  const name = author?.name ?? (post ? `${post.author.toBase58().slice(0, 4)}…` : undefined);
+  const name = author?.name ?? (post ? `${post.author.slice(0, 6)}…` : undefined);
   const copyHref = `/practice/${m.id}?copy=${t.side}&lev=${t.lev}&amt=${t.margin}${name && !mine ? `&who=${encodeURIComponent(name)}` : ''}` as Href;
   const share = () => mine && openCall(null, { marketId: m.id, trade: tradeOf(mine) });
   const barH = 54 + 12 + insets.bottom + 10;
@@ -187,7 +187,7 @@ export function TradeDetail({ v }: { v: TradeView }) {
           {t.closedAt ? <Item k="Closed" v={when(t.closedAt)} /> : null}
           {t.openedAt ? <Item k={open ? 'Open for' : 'Held for'} v={held((t.closedAt ?? Date.now()) - t.openedAt)} /> : null}
           {mine ? <Item k="Fees" v={feesOf(mine)} /> : <Item k="Fees" v={net ? 'In the profit (author’s book)' : 'Not included'} />}
-          <Item k="Where" v={perp ? VENUES[venue].name : 'Jupiter price, spot'} last />
+          <Item k="Where" v={perp ? VENUES[venue].name : `${priceSource(m, px)} price, spot`} last />
         </View>
         </TourTarget>
 
@@ -196,7 +196,7 @@ export function TradeDetail({ v }: { v: TradeView }) {
           <Pressable onPress={() => router.push(`/post/${post.seq}` as Href)} accessibilityRole="button" accessibilityLabel="Open the post"
             style={({ pressed }) => ({ backgroundColor: pressed ? '#15151B' : CARD, borderRadius: 24, padding: 14, marginTop: 12 })}>
             <Row style={{ gap: 10 }}>
-              <Pressable onPress={() => router.push(`/u/${post.author.toBase58()}` as Href)} accessibilityRole="button" accessibilityLabel={`${name}'s profile`}>
+              <Pressable onPress={() => router.push(`/u/${post.author}` as Href)} accessibilityRole="button" accessibilityLabel={`${name}'s profile`}>
                 <ProfileAvatar p={author} size={38} />
               </Pressable>
               <View style={{ flex: 1, minWidth: 0 }}>

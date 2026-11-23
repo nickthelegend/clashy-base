@@ -1,4 +1,5 @@
-// Higher or Lower (Nov 20): an instant game on pump.fun coins (Jupiter's numbers, through the practice catalog). One
+// Higher or Lower (Nov 20): an instant game on the tokens trending on Base (GeckoTerminal's numbers, through the
+// practice catalog). One
 // coin and a line: its real market cap (or holders) times a random factor in 0.4–0.8 or 1.25–2.5, rounded to two
 // figures. HIGHER or LOWER? The real number lands: right grows the pot by `step` and the next coin comes up, wrong
 // loses it. Cash out any time after the first right answer. The real number is never on screen before you answer.
@@ -35,7 +36,7 @@ export default function CapGuess({ g }: { g: GameApi }) {
   const metric: Metric = def.p?.metric === 'holders' ? 'holders' : 'mcap';
   const label = metric === 'holders' ? 'Holders' : 'Market cap';
   const step = Number(def.p?.step) > 1 ? Number(def.p?.step) : 1.9;
-  const memes = useMemes(true);
+  const memes = useMemes(true, metric === 'holders');
   const [q, setQ] = useState<Q | null>(null);
   const [reveal, setReveal] = useState<{ call: Call; right: boolean } | null>(null);
   const [streak, setStreak] = useState(0);
@@ -88,8 +89,8 @@ export default function CapGuess({ g }: { g: GameApi }) {
   };
 
   if (memes.error) return <Panel><ErrorLine msg={memes.error} onRetry={memes.retry} /></Panel>;
-  if (!memes.memes) return <Panel><Note center>Loading pump.fun coins from Jupiter…</Note></Panel>;
-  if (!pool.length) return <Panel><ErrorLine msg={`Jupiter didn't send any pump.fun coins with ${metric === 'holders' ? 'a holder count' : 'a market cap'} right now.`} onRetry={memes.retry} /></Panel>;
+  if (!memes.memes) return <Panel><Note center>Loading the tokens trending on Base…</Note></Panel>;
+  if (!pool.length) return <Panel><ErrorLine msg={`GeckoTerminal didn't send any Base tokens with ${metric === 'holders' ? 'a holder count' : 'a market cap'} right now.`} onRetry={memes.retry} /></Panel>;
   if (!q) return <Panel><Note center>Picking a coin…</Note></Panel>;
 
   const locked = !!reveal || ended.current || g.busy || g.phase === 'done';

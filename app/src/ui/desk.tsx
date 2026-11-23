@@ -5,6 +5,7 @@ import { TabTrigger } from 'expo-router/ui';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
 import { ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { COIN_SYMBOLS } from '@/chain/client';
 import { useFeed, useLiveCounts } from '@/chain/reads';
 import { Collapse, Swords } from './icons';
 import { TabIcon } from './tab-icons';
@@ -86,8 +87,8 @@ export function RightRail() {
       </Row>
       <View style={{ backgroundColor: C.s1, borderRadius: R.lg, padding: 14, gap: 8 }}>
         {counts.status === 'error' ? <Txt v="small" color={C.down}>{counts.error}</Txt> : live.length ? live.slice(0, 4).map((d) => (
-          <Row key={d.key.toBase58()} style={{ justifyContent: 'space-between' }}>
-            <Txt v="small" color={C.ink}>{['SOL', 'BTC', 'ETH'][d.coin] ?? '…'} · {d.stake * 2} USDC pot</Txt><Txt v="small">live</Txt>
+          <Row key={d.key} style={{ justifyContent: 'space-between' }}>
+            <Txt v="small" color={C.ink}>{COIN_SYMBOLS[d.coin] ?? '…'} · {d.stake * 2} USDC pot</Txt><Txt v="small">live</Txt>
           </Row>
         )) : (
           <View style={{ alignItems: 'center', gap: 8 }}>

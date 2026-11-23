@@ -1,7 +1,7 @@
-// Practice: /practice. Paper trading on real, live markets: tokenized stocks, crypto, Jupiter Perps up to 100x and
-// pump.fun memecoins. A $10,000 paper balance on this device (per wallet when signed in), open trades with live P&L
-// and liquidation prices, every market with its live Jupiter price, and the history of closed trades. No real USDC
-// moves anywhere on this screen.
+// Practice: /practice. Paper trading on real, live markets on Base: Coinbase's tokenized stocks, crypto, Veranta perps
+// and the tokens trending on Base. A $10,000 paper balance on this device (per wallet when signed in), open trades with
+// live P&L and liquidation prices, every market with its live price (Pyth on Base, Coinbase Exchange or GeckoTerminal),
+// and the history of closed trades. No real USDC moves anywhere on this screen.
 import { router, type Href } from 'expo-router';
 import { useMemo, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
@@ -192,7 +192,7 @@ export default function PracticeHome() {
         </TourTarget>
         <Row style={{ gap: 8, marginTop: 10, paddingHorizontal: 2 }}>
           <LiveDot color={at ? C.up : C.dim} />
-          <Txt v="small" style={{ flex: 1, lineHeight: 17 }}>Practice · paper money. Real live prices from Jupiter, Phoenix and Pacifica; no real USDC moves.</Txt>
+          <Txt v="small" style={{ flex: 1, lineHeight: 17 }}>Practice · paper money. Real live prices from Pyth on Base, Coinbase Exchange and GeckoTerminal; no real USDC moves.</Txt>
         </Row>
         {liq.last ? <LiquidatedNotice c={liq.last} onDismiss={liq.dismiss} /> : null}
 
@@ -270,9 +270,9 @@ export default function PracticeHome() {
             <SearchBar value={q} onChange={setQ} placeholder="Search stocks, coins, perps, memecoins" />
           </View>
         </TourTarget>
-        {tab === 'perp' && !query && cat ? (
+        {tab === 'perp' && !query && cat && Object.keys(VENUES).length > 1 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10, marginHorizontal: -S.gutter }} contentContainerStyle={{ paddingHorizontal: S.gutter, gap: 8 }}>
-            {(['all', 'phoenix', 'pacifica', 'jupiter'] as const).map((v) => {
+            {(['all', ...Object.keys(VENUES)] as (Venue | 'all')[]).map((v) => {
               const on = venue === v;
               const n = v === 'all' ? cat.perps.length : cat.perps.filter((m) => m.venue === v).length;
               return (
@@ -298,9 +298,9 @@ export default function PracticeHome() {
             <View style={{ backgroundColor: CARD, borderRadius: 24, paddingHorizontal: 14 }}><SkeletonRows n={6} /></View>
           ) : list.length === 0 ? (
             query ? (
-              <EmptyCard art={ART.emptySearch} title={`Nothing called "${q.trim()}"`} body="Try a ticker like NVDA, SOL or a memecoin's name. Practice lists the markets live on Jupiter right now." />
+              <EmptyCard art={ART.emptySearch} title={`Nothing called "${q.trim()}"`} body="Try a ticker like NVDA, ETH or a memecoin's name. Practice lists the markets live on Base right now." />
             ) : (
-              <EmptyCard art={ART.emptySearch} title="No markets here right now" body={tab === 'meme' ? 'No pump.fun launch is trending on Jupiter at the moment. Check back in a minute.' : 'Jupiter returned no markets for this list.'} />
+              <EmptyCard art={ART.emptySearch} title="No markets here right now" body={tab === 'meme' ? 'No token is trending on Base on GeckoTerminal at the moment. Check back in a minute.' : 'No live source returned markets for this list.'} />
             )
           ) : (
             <View style={{ backgroundColor: CARD, borderRadius: 24, overflow: 'hidden' }}>
@@ -308,11 +308,11 @@ export default function PracticeHome() {
             </View>
           )}
         </View>
-        {cat && !query && tab === 'meme' ? <Txt v="small" style={{ marginTop: 8, lineHeight: 17 }}>pump.fun launches trending on Jupiter in the last hour and day. Spot only, no leverage. Memecoins can go to zero.</Txt> : null}
+        {cat && !query && tab === 'meme' ? <Txt v="small" style={{ marginTop: 8, lineHeight: 17 }}>Base tokens trending on GeckoTerminal right now. Spot only, no leverage. Memecoins can go to zero.</Txt> : null}
         {cat && !query && tab === 'perp' ? (
           <Txt v="small" style={{ marginTop: 8, lineHeight: 17 }}>
             {perpTotal > list.length ? `Showing ${list.length} of ${perpTotal}; search to find any of them. ` : ''}
-            Phoenix and Pacifica are order books: your paper order fills against their real, live book at their real fees and funding. Jupiter Perps is a pool priced by oracle, up to 100x.
+            Veranta is Base's perps venue, priced by oracle. Crypto perps fill against Coinbase Exchange's real, live book; the rest fill at the oracle price. Fees and funding are Veranta's own.
           </Txt>
         ) : null}
 
@@ -332,7 +332,7 @@ export default function PracticeHome() {
         )}
 
         <Txt v="small" style={{ marginTop: 22, lineHeight: 18, textAlign: 'center' }}>
-          Prices come live from Jupiter, Phoenix and Pacifica. Order-book perps fill against the venue's real book at its taker or maker fee and pay or earn its funding; Jupiter perps use Jupiter's open fee and hourly borrow (both approximated by the hour).
+          Prices come live from Pyth on Base, Coinbase Exchange and GeckoTerminal. Perps fill against Coinbase Exchange's real book (or at the oracle price where Base has no book) at Veranta's taker or maker fee, and pay or earn its funding and borrow (approximated by the hour).
           Liquidations are checked only while Practice is open, against the live price. Your paper book is saved on this device{pr.signedIn ? ' for this wallet' : ''}.
         </Txt>
         </TourScroll>

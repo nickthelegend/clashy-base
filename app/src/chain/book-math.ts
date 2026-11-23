@@ -1,5 +1,5 @@
-// Order-book math for Practice, with no dependencies (so the chain tests run it against the real, live books):
-// filling a size against an L2 book level by level, the mid and the spread.
+// Order-book math for Practice, with no dependencies (so tests can run it against the real, live books): filling a
+// size against an L2 book (Coinbase Exchange's, for Veranta's crypto perps) level by level, the mid and the spread.
 
 /** [price, size in the base asset] */
 export type Level = [number, number];

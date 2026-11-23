@@ -1,7 +1,9 @@
-// A Practice market on an order-book venue (Phoenix or Pacifica): /practice/phoenix-SOL. The venue's live mark price
-// and stats (funding, open interest, 24h volume), its own candles, the live L2 book and trade tape, your paper
-// positions and resting orders here, and Long / Short. Market orders fill level by level against the real book at its
-// real taker fee; limit orders rest post-only and fill at their price when the book trades through it. Paper money.
+// A Practice perp on Veranta (Base's oracle-priced perps): /practice/veranta-BTC. The live mark (the oracle price: Pyth
+// on Base first), Veranta's stats (funding, open interest) and leverage cap, the candles, the live L2 book and trade tape
+// (Coinbase Exchange's, for crypto it lists), your paper positions and resting orders here, and Long / Short. Market
+// orders fill level by level against the real book at Veranta's fee; limit orders rest and fill at their price when the
+// book trades through it. A market with no book on Base says so and fills at the oracle price, as Veranta does. Paper
+// money.
 import { router, type Href } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -10,10 +12,10 @@ import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { errText } from '@/chain/useChain';
 import {
-  VENUES, fmtPrice, isFresh, levSteps, liqPrice, notional, pnlOf, signedPct, signedUsd, useLiquidations, useOrderFills, usePractice, usePrices,
-  type BookVenue, type Market, type Order, type Position, type Practice, type Px, type Quote, type Side,
+  BOOK_VENUE, VENUES, fmtPrice, isFresh, levSteps, liqPrice, notional, pnlOf, priceSource, signedPct, signedUsd, useLiquidations, useOrderFills,
+  usePractice, usePrices, verantaFeePct, type BookVenue, type Market, type Order, type Position, type Practice, type Px, type Quote, type Side,
 } from '@/chain/practice';
-import { TF_MS, bookFresh, fillUsd, mid, useBookFeed, useCandles, type BookFeed, type Timeframe } from '@/chain/venues';
+import { TF_MS, bookFresh, fillUsd, mid, noBook, oracleFill, useBookFeed, useCandles, type BookFeed, type Timeframe } from '@/chain/venues';
 import { BackBtn, Bone, ErrorLine, LiveDot, Money, Row, SkeletonRows, Txt } from './kit';
 import { useDeskColumn } from './layout';
 import { Keypad, editAmount, type Key } from './keypad';
@@ -127,7 +129,7 @@ export function BookMarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
   const liq = useLiquidations(pr, prices);
   const fills = useOrderFills(pr, live);
   const [tf, setTf] = useState<Timeframe>('5m');
-  const { candles, error: cErr, reload: cReload } = useCandles(venue, sym, tf);
+  const { candles, error: cErr, source: cSrc, reload: cReload } = useCandles(venue, sym, tf);
   const [panel, setPanel] = useState<'book' | 'trades'>('book');
   const [chartW, setChartW] = useState(0);
   // a copied trade opens the drawer straight away, with its side, leverage and margin
@@ -202,7 +204,7 @@ export function BookMarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
                   );
                 })}
                 <View style={{ flex: 1 }} />
-                <Txt v="small" style={{ fontSize: 11.5 }}>{VENUES[venue].name} candles{candles && candles.length > 1 ? ` · last ${Math.min(60, candles.length)} · ${span(Math.min(60, candles.length) * TF_MS[tf])}` : ''}</Txt>
+                <Txt v="small" style={{ fontSize: 11.5 }}>{cSrc ?? 'Live'} candles{candles && candles.length > 1 ? ` · last ${Math.min(60, candles.length)} · ${span(Math.min(60, candles.length) * TF_MS[tf])}` : ''}</Txt>
               </Row>
               <View style={{ flex: 1, marginTop: 6 }} onLayout={(e) => { setChartW(Math.floor(e.nativeEvent.layout.width)); setChartH(Math.floor(e.nativeEvent.layout.height)); }}>
                 {chartW > 0 && chartH > 0 && candles && candles.length > 1 ? <CandleChart candles={candles} w={chartW} h={chartH} last={mark} />
@@ -247,7 +249,7 @@ export function BookMarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
             </ScrollView>
             <Row style={{ gap: 6, paddingTop: 8 }}>
               <LiveDot color={feed.mode === 'stream' ? C.up : feed.mode === 'snapshot' ? '#FFB020' : C.dim} />
-              <Txt v="small" style={{ flex: 1, fontSize: 11 }} lines={2}>{feed.mode === 'stream' ? `Live from ${VENUES[venue].name}` : feed.mode === 'snapshot' ? 'Stream down: snapshots every 2 s' : 'Connecting'}{panel === 'book' ? ' · click a price for a limit order' : ''}</Txt>
+              <Txt v="small" style={{ flex: 1, fontSize: 11 }} lines={2}>{feed.mode === 'stream' ? `Live from ${BOOK_VENUE.name}` : feed.mode === 'snapshot' ? 'Stream down: snapshots every 2 s' : feed.mode === 'none' ? 'Fills at the oracle price' : 'Connecting'}{panel === 'book' && feed.mode !== 'none' ? ' · click a price for a limit order' : ''}</Txt>
             </Row>
             {feed.error ? <ErrorLine msg={feed.error} /> : null}
           </View>
@@ -257,7 +259,7 @@ export function BookMarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
             <BookOrderSheet key={formKey} inline open side={pick?.side ?? preset?.side ?? 'long'} limit0={pick?.limit} preset={preset} onClose={() => { setFormKey((k) => k + 1); setPick(null); setPreset(undefined); }}
               m={m} px={px} feed={feed} funding={funding} pr={pr} />
             <Txt v="small" style={{ marginTop: 10, lineHeight: 17, fontSize: 11.5, paddingHorizontal: 6 }}>
-              Practice · paper money. The book, trades, candles, fees and funding are {VENUES[venue].name}'s own, live. Market orders walk the real book; limit orders are post-only. Nothing is sent to {VENUES[venue].name}.
+              Practice · paper money. Fees, funding, open interest and leverage are {VENUES[venue].name}'s own, live; {noBook(feed) ? 'there is no order book on Base, so orders fill at the oracle price' : `the book, trades and candles are ${BOOK_VENUE.name}'s. Market orders walk the real book; limit orders rest until it trades through them`}. Nothing is sent to {VENUES[venue].name}.
             </Txt>
           </ScrollView>
         </View>
@@ -294,7 +296,7 @@ export function BookMarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
             ) : null}
             <Row style={{ gap: 6 }}>
               <LiveDot color={px && isFresh(px) ? C.up : C.dim} />
-              <Txt v="small">{px && isFresh(px) ? `Mark price · live from ${VENUES[venue].name}` : px ? 'Mark price is stale' : 'Reading the mark price'}</Txt>
+              <Txt v="small">{px && isFresh(px) ? `Mark price · live from ${priceSource(m, px)}` : px ? 'Mark price is stale' : 'Reading the mark price'}</Txt>
             </Row>
           </Row>
           {pxErr && !(px && isFresh(px)) ? <ErrorLine msg={pxErr} /> : null}
@@ -320,12 +322,12 @@ export function BookMarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
               );
             })}
             <View style={{ flex: 1 }} />
-            <Txt v="small" style={{ fontSize: 11 }}>{VENUES[venue].name} candles</Txt>
+            <Txt v="small" style={{ fontSize: 11 }}>{cSrc ?? 'Live'} candles</Txt>
           </Row>
           <View onLayout={(e) => setChartW(Math.floor(e.nativeEvent.layout.width))} style={{ paddingTop: 4 }}>
             {chartW > 0 && candles && candles.length > 1 ? <CandleChart candles={candles} w={chartW} h={220} last={mark} />
               : cErr ? <View style={{ height: 200, justifyContent: 'center', paddingHorizontal: 8 }}><ErrorLine msg={cErr} onRetry={cReload} /></View>
-                : candles && candles.length <= 1 ? <View style={{ height: 200, alignItems: 'center', justifyContent: 'center' }}><Txt v="small">{VENUES[venue].name} has no {tf} candles for {sym} yet</Txt></View>
+                : candles && candles.length <= 1 ? <View style={{ height: 200, alignItems: 'center', justifyContent: 'center' }}><Txt v="small">{cSrc ?? 'Base'} has no {tf} candles for {sym} yet</Txt></View>
                   : <View style={{ height: 200, alignItems: 'center', justifyContent: 'center' }}><Bone w={'92%'} h={160} r={14} /></View>}
           </View>
           {candles && candles.length > 1 ? <Txt v="small" style={{ fontSize: 11, marginTop: 4 }}>Last {Math.min(60, candles.length)} {tf} candles · {span(Math.min(60, candles.length) * TF_MS[tf])}</Txt> : null}
@@ -339,8 +341,8 @@ export function BookMarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
           <Row style={{ gap: 6, paddingTop: 8 }}>
             <LiveDot color={feed.mode === 'stream' ? C.up : feed.mode === 'snapshot' ? '#FFB020' : C.dim} />
             <Txt v="small" style={{ flex: 1, fontSize: 11.5 }} lines={2}>
-              {feed.mode === 'stream' ? `Live stream from ${VENUES[venue].name}` : feed.mode === 'snapshot' ? `The stream is down: a fresh ${VENUES[venue].name} snapshot every 2 s` : 'Connecting'}
-              {panel === 'book' ? ' · tap a price for a limit order' : ''}
+              {feed.mode === 'stream' ? `Live stream from ${BOOK_VENUE.name}` : feed.mode === 'snapshot' ? `The stream is down: a fresh ${BOOK_VENUE.name} snapshot every 2 s` : feed.mode === 'none' ? 'Fills at the oracle price' : 'Connecting'}
+              {panel === 'book' && feed.mode !== 'none' ? ' · tap a price for a limit order' : ''}
             </Txt>
           </Row>
           {feed.error ? <ErrorLine msg={feed.error} /> : null}
@@ -364,7 +366,7 @@ export function BookMarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
             <MarketLogo m={m} size={48} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <Txt v="label">No paper position on {m.symbol}</Txt>
-              <Txt v="small" style={{ marginTop: 3, lineHeight: 18 }}>Long or short up to {m.maxLev}x. Your order fills against {VENUES[venue].name}'s real book, at its real fee.</Txt>
+              <Txt v="small" style={{ marginTop: 3, lineHeight: 18 }}>Long or short up to {m.maxLev}x. {noBook(feed) ? 'Your order fills at the oracle price' : `Your order fills against ${BOOK_VENUE.name}'s real book`}, at {VENUES[venue].name}'s real fee.</Txt>
             </View>
             <Txt v="label" color={C.dim}>›</Txt>
           </Pressable>
@@ -412,7 +414,7 @@ export function BookMarketPage({ m, copy }: { m: Market; copy?: CopyArgs }) {
         ) : null}
 
         <Txt v="small" style={{ marginTop: 22, lineHeight: 18, textAlign: 'center' }}>
-          Practice · paper money. The book, trades, candles, fees and funding are {VENUES[venue].name}'s own, live. Market orders walk the real book; limit orders are post-only and fill when the book trades through them. P&L and liquidation use the mark price. Nothing is sent to {VENUES[venue].name}.
+          Practice · paper money. Fees, funding, open interest and leverage are {VENUES[venue].name}'s own, live. {noBook(feed) ? 'There is no order book on Base for this market, so orders fill at the oracle price, as on Veranta.' : `The book, trades and candles are ${BOOK_VENUE.name}'s: market orders walk the real book; limit orders fill when the book trades through them.`} P&L and liquidation use the mark price. Nothing is sent to {VENUES[venue].name}.
         </Txt>
       </ScrollView>
 
@@ -457,6 +459,8 @@ function BookOrderSheet({ open, onClose, side: side0, limit0, preset, m, px, fee
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ p?: Position; o?: Order } | null>(null);
   const b = feed.book;
+  // no order book on Base for this market: every fill is at the oracle price, as on Veranta
+  const none = noBook(feed);
   const d = decimalsFor(b ? mid(b) : px?.usdPrice);
   useEffect(() => {
     if (!open) return;
@@ -469,17 +473,21 @@ function BookOrderSheet({ open, onClose, side: side0, limit0, preset, m, px, fee
   const amt = Number(v || '0');
   const size = amt * lev;
   const limit = Number(lim || '0');
-  const feePct = type === 'market' ? m.takerPct ?? 0 : m.makerPct ?? 0;
+  // Veranta's fee is by side, not order type: maker when this side evens open interest, taker when it adds to the heavier
+  const feePct = verantaFeePct(m, side, feed.stats) ?? 0;
+  const maker = m.makerPct !== undefined && m.makerPct !== m.takerPct && feePct === m.makerPct;
   const fee = (size * feePct) / 100;
-  const fresh = bookFresh(b);
-  const fill = type === 'market' && b && size > 0 ? fillUsd(side === 'long' ? b.asks : b.bids, size) : undefined;
-  const m0 = b ? mid(b) : undefined;
+  const fresh = none ? isFresh(px) : bookFresh(b);
+  const fill = type === 'market' && size > 0 ? (none ? (px ? oracleFill(px.usdPrice, size) : undefined) : b ? fillUsd(side === 'long' ? b.asks : b.bids, size) : undefined) : undefined;
+  const m0 = none ? px?.usdPrice : b ? mid(b) : undefined;
   const entry = type === 'market' ? fill?.vwap : limit > 0 ? limit : undefined;
   const slip = fill && m0 ? Math.abs(fill.vwap / m0 - 1) * 100 : undefined;
-  const sideFunding = funding !== undefined ? (side === 'long' ? funding : -funding) : undefined;
+  // what this side pays per hour: Veranta's funding plus its borrow fee (negative: this side is paid)
+  const net = feed.stats.netPctHr;
+  const sideFunding = net ? net[side] : funding !== undefined ? (side === 'long' ? funding : -funding) : undefined;
   const liq = entry && amt > 0 ? liqPrice({ kind: 'perp', side, lev, margin: amt, entry, borrowPctHr: sideFunding ?? 0, openedAt: Date.now() }) : null;
   const max = Math.floor((cash / (1 + (lev * feePct) / 100)) * 100) / 100;
-  const bestBid = b?.bids[0]?.[0], bestAsk = b?.asks[0]?.[0];
+  const bestBid = none ? px?.usdPrice : b?.bids[0]?.[0], bestAsk = none ? px?.usdPrice : b?.asks[0]?.[0];
 
   const tap = (k: Key) => {
     setErr(undefined);
@@ -488,19 +496,19 @@ function BookOrderSheet({ open, onClose, side: side0, limit0, preset, m, px, fee
   };
   const go = async () => {
     if (!px || !isFresh(px)) { setErr('Waiting for a fresh mark price. Try again in a few seconds.'); return; }
-    if (!fresh || !b) { setErr(`Waiting for ${VENUES[venue].name}'s live order book.`); return; }
+    if (!fresh || (!none && !b)) { setErr(none ? 'Waiting for a fresh oracle price.' : `Waiting for ${BOOK_VENUE.name}'s live order book.`); return; }
     if (sideFunding === undefined) { setErr(`Waiting for ${VENUES[venue].name}'s funding rate.`); return; }
     if (!(amt >= 1)) { setErr('At least $1'); return; }
     if (amt + fee > cash + 1e-9) { setErr(`You have ${usd2(cash)} of paper cash (max ${usd2(max)} at ${lev}x with the fee)`); return; }
     setBusy(true); setErr(undefined);
     try {
       if (type === 'market') {
-        const f = fillUsd(side === 'long' ? b.asks : b.bids, size);
-        if (!f.complete) throw new Error(`${VENUES[venue].name}'s book only shows ${usd2(f.usd)} on the ${side === 'long' ? 'ask' : 'bid'} side right now. Try a smaller size.`);
-        const p = await pr.open(m, { side, lev, margin: amt, price: px, openFeePct: m.takerPct ?? 0, borrowPctHr: sideFunding, fillPrice: f.vwap });
+        const f = none ? oracleFill(px.usdPrice, size) : fillUsd(side === 'long' ? b!.asks : b!.bids, size);
+        if (!f.complete) throw new Error(`${BOOK_VENUE.name}'s book only shows ${usd2(f.usd)} on the ${side === 'long' ? 'ask' : 'bid'} side right now. Try a smaller size.`);
+        const p = await pr.open(m, { side, lev, margin: amt, price: px, openFeePct: feePct, borrowPctHr: sideFunding, fillPrice: f.vwap });
         setDone({ p });
       } else {
-        const o = await pr.place(m, { side, lev, margin: amt, limit, fundingPctHr: funding ?? 0, bestBid, bestAsk });
+        const o = await pr.place(m, { side, lev, margin: amt, limit, fundingPctHr: funding ?? 0, sidePctHr: sideFunding, feePct, bestBid, bestAsk });
         setDone({ o });
       }
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -528,7 +536,7 @@ function BookOrderSheet({ open, onClose, side: side0, limit0, preset, m, px, fee
             <Txt v="title" color={side === 'long' ? '#04120A' : '#fff'} style={{ fontSize: 38 }}>✓</Txt>
           </Animated.View>
           <Animated.View entering={FadeIn.delay(150)} style={{ alignItems: 'center' }}>
-            <Txt v="h2" style={{ marginTop: 16 }}>{done.p ? 'Filled on the book' : 'Limit order resting'}</Txt>
+            <Txt v="h2" style={{ marginTop: 16 }}>{done.p ? (none ? 'Filled at the oracle price' : 'Filled on the book') : 'Limit order resting'}</Txt>
             <Txt v="hero" style={{ fontSize: 46, marginTop: 2, fontVariant: ['tabular-nums'] }}>{usd2((done.p ?? done.o)!.margin)}</Txt>
             <Row style={{ gap: 6, marginTop: 2 }}>
               <SideTag p={{ kind: 'perp', side, lev: (done.p ?? done.o)!.lev }} />
@@ -536,7 +544,7 @@ function BookOrderSheet({ open, onClose, side: side0, limit0, preset, m, px, fee
             </Row>
             {done.p && liqPrice(done.p) !== null ? <Txt v="small" style={{ marginTop: 6 }}>Liquidation near <Txt v="small" color={C.down}>{fmtPrice(liqPrice(done.p)!)}</Txt></Txt> : null}
             <Txt v="small" style={{ marginTop: 6, textAlign: 'center', lineHeight: 18 }}>
-              {done.p ? `Priced from ${VENUES[venue].name}'s real book. Paper money; no order was sent.` : 'It fills at your price when the live book trades through it, while Practice is open. Paper money.'}
+              {done.p ? `Priced from ${none ? 'the live oracle price' : `${BOOK_VENUE.name}'s real book`}. Paper money; no order was sent.` : `It fills at your price when the live ${none ? 'oracle price' : 'book'} trades through it, while Practice is open. Paper money.`}
             </Txt>
           </Animated.View>
           <View style={{ alignSelf: 'stretch', flexDirection: 'row', marginTop: 22 }}>
@@ -550,7 +558,7 @@ function BookOrderSheet({ open, onClose, side: side0, limit0, preset, m, px, fee
             <View style={{ flex: 1, minWidth: 0 }}>
               <Txt v="title" lines={1} style={{ fontSize: 22 }}>{side === 'long' ? 'Long' : 'Short'} {m.symbol}</Txt>
               <Txt v="small" lines={1} style={{ fontVariant: ['tabular-nums'] }}>
-                {bestBid && bestAsk ? `Bid ${fmtP(bestBid, d)} · Ask ${fmtP(bestAsk, d)}` : 'Reading the book'} · cash {usd2(cash)}
+                {none ? (px ? `Oracle price ${fmtP(px.usdPrice, d)}` : 'Reading the oracle price') : bestBid && bestAsk ? `Bid ${fmtP(bestBid, d)} · Ask ${fmtP(bestAsk, d)}` : 'Reading the book'} · cash {usd2(cash)}
               </Txt>
             </View>
           </Row>
@@ -581,7 +589,7 @@ function BookOrderSheet({ open, onClose, side: side0, limit0, preset, m, px, fee
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
             {type === 'limit' && field === 'price' ? (
-              ([['Best bid', bestBid], ['Mid', m0], ['Best ask', bestAsk]] as [string, number | undefined][]).map(([k, p]) => (
+              ((none ? [['Oracle price', m0]] : [['Best bid', bestBid], ['Mid', m0], ['Best ask', bestAsk]]) as [string, number | undefined][]).map(([k, p]) => (
                 <Pressable key={k} onPress={() => { if (p) { Haptics.selectionAsync(); setLim(fmtP(p, d).replace(/,/g, '')); setErr(undefined); } }} disabled={!p}
                   style={({ pressed }) => ({ flex: 1, height: 40, borderRadius: 20, backgroundColor: '#1F1F26', alignItems: 'center', justifyContent: 'center', opacity: p ? 1 : 0.4, transform: [{ scale: pressed ? 0.95 : 1 }] })}>
                   <Txt v="small" color={C.ink}>{k}</Txt>
@@ -610,23 +618,23 @@ function BookOrderSheet({ open, onClose, side: side0, limit0, preset, m, px, fee
           <View style={{ backgroundColor: '#1B1B21', borderRadius: 18, paddingVertical: 12, paddingHorizontal: 14, marginTop: 12, gap: 7 }}>
             <Line k="Position size" v={usd2(size)} />
             {type === 'market'
-              ? <Line k={`Average fill${slip !== undefined ? ` · ${slip.toFixed(slip < 0.1 ? 3 : 2)}% slippage` : ''}`} v={fill?.vwap ? fmtP(fill.vwap, d) : '–'} color={slip !== undefined && slip > 0.5 ? C.down : undefined} />
+              ? <Line k={none ? 'Fills at (oracle price)' : `Average fill${slip !== undefined ? ` · ${slip.toFixed(slip < 0.1 ? 3 : 2)}% slippage` : ''}`} v={fill?.vwap ? fmtP(fill.vwap, d) : '–'} color={slip !== undefined && slip > 0.5 ? C.down : undefined} />
               : <Line k="Fills at (post-only)" v={limit > 0 ? fmtP(limit, d) : '–'} />}
-            <Line k={`${type === 'market' ? 'Taker' : 'Maker'} fee · ${pct(feePct, 4)}`} v={usd2(fee)} />
+            <Line k={`${maker ? 'Maker' : 'Taker'} fee · ${pct(feePct, 4)}`} v={usd2(fee)} />
             <Line k="Liquidation (approx.)" v={liq !== null ? fmtPrice(liq) : '–'} color={liq !== null ? C.down : undefined} />
             <Txt v="small" style={{ fontSize: 11.5 }} lines={1}>
-              {sideFunding === undefined ? 'Reading the funding rate…' : `Funding: ${sideFunding >= 0 ? 'you pay' : 'you get'} ${pct(Math.abs(sideFunding))}/hr · ${usd2((size * Math.abs(sideFunding)) / 100)}/hr at this size`}
+              {sideFunding === undefined ? 'Reading the funding rate…' : `${net ? 'Funding + borrow' : 'Funding'}: ${sideFunding >= 0 ? 'you pay' : 'you get'} ${pct(Math.abs(sideFunding))}/hr · ${usd2((size * Math.abs(sideFunding)) / 100)}/hr at this size`}
             </Txt>
           </View>
           {fill && !fill.complete ? <ErrorLine msg={`The ${side === 'long' ? 'ask' : 'bid'} side only shows ${usd2(fill.usd)} right now. Try a smaller size.`} /> : null}
-          {!fresh ? <ErrorLine msg={feed.error ?? `Waiting for ${VENUES[venue].name}'s live order book.`} /> : null}
+          {!fresh ? <ErrorLine msg={none ? 'Waiting for a fresh oracle price.' : feed.error ?? `Waiting for ${BOOK_VENUE.name}'s live order book.`} /> : null}
           {err ? <ErrorLine msg={err} /> : null}
 
           <View style={{ flexDirection: 'row', marginTop: 12 }}>
             <BarBtn title={label} bg={v && (type === 'market' || limit > 0) ? actColor : '#2A2A31'} fg={v && (type === 'market' || limit > 0) ? (side === 'short' ? '#fff' : '#04120A') : C.muted}
               onPress={go} disabled={busy || !v || (type === 'limit' && !(limit > 0))} h={56} />
           </View>
-          <Txt v="small" style={{ textAlign: 'center', marginTop: 8 }}>Practice · paper money. Priced from {VENUES[venue].name}'s live book; nothing is sent.</Txt>
+          <Txt v="small" style={{ textAlign: 'center', marginTop: 8 }}>Practice · paper money. Priced from {none ? 'the live oracle price' : `${BOOK_VENUE.name}'s live book`}; nothing is sent.</Txt>
         </View>
       )}
     </FormShell>

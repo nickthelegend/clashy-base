@@ -1,7 +1,8 @@
 // Picking markets (Nov 20): a game's pool, rolling one or a lineup from the markets that have a live price (and are
-// really moving), the slot-machine roll, long/short sides, and the pump.fun coins from Jupiter.
+// really moving), the slot-machine roll, long/short sides, and the tokens trending on Base (GeckoTerminal).
 import { useEffect, useMemo, useState } from 'react';
 import { loadCatalog, type Market } from '@/chain/practice';
+import { mktGet } from '@/chain/venues';
 import { C } from '@/ui/tokens';
 import { POOLS, poolOf, useLivePool, type Feed, type PoolKey } from '../feed';
 import { pick, sample } from '../odds';
@@ -66,9 +67,13 @@ export const sideWord = (s: Side) => (s === 'long' ? 'LONG' : 'SHORT');
 export const sideColor = (s: Side) => (s === 'long' ? C.up : C.down);
 export const sideGlyph = (s: Side) => (s === 'long' ? '▲' : '▼');
 
-/* ---------- pump.fun coins (Jupiter, via the practice catalog) ---------- */
-/** The pump.fun launches trending on Jupiter. `on` false skips the load (an engine that doesn't need them). */
-export function useMemes(on = true) {
+/* ---------- the tokens trending on Base (GeckoTerminal, via the practice catalog) ---------- */
+/** How many trending tokens get a holder count: GeckoTerminal sends it one token at a time (the relay keeps each for
+ *  30 minutes), so only the top of the list. */
+const HOLDER_TOP = 12;
+/** The Base tokens trending on GeckoTerminal. `on` false skips the load (an engine that doesn't need them); `holders`
+ *  also reads the holder count of the top few (GeckoTerminal's token info), for the games that compare crowds. */
+export function useMemes(on = true, holders = false) {
   const [state, set] = useState<{ memes: Market[] | null; error?: string }>({ memes: null });
   const [n, setN] = useState(0);
   useEffect(() => {
@@ -76,9 +81,17 @@ export function useMemes(on = true) {
     let alive = true;
     set({ memes: null });
     loadCatalog(n > 0)
-      .then((c) => { if (alive) set({ memes: c.memes }); })
-      .catch((e: Error) => { if (alive) set({ memes: null, error: `${e.message} The pump.fun coins couldn't load.` }); });
+      .then(async (c) => {
+        if (!holders) return c.memes;
+        const top = c.memes.slice(0, HOLDER_TOP);
+        const counts = await Promise.all(top.map((m) => mktGet<{ data?: { attributes?: { holders?: { count?: number } } } }>(`/gecko/networks/base/tokens/${m.mint}/info`, 'GeckoTerminal')
+          .then((r) => r.data?.attributes?.holders?.count).catch(() => undefined)));
+        // only the tokens GeckoTerminal sent a count for get one; the rest keep none rather than a guess
+        return c.memes.map((m, i) => (i < top.length && typeof counts[i] === 'number' ? { ...m, holders: counts[i] } : m));
+      })
+      .then((memes) => { if (alive) set({ memes }); })
+      .catch((e: Error) => { if (alive) set({ memes: null, error: `${e.message} The Base tokens couldn't load.` }); });
     return () => { alive = false; };
-  }, [on, n]);
+  }, [on, holders, n]);
   return { ...state, retry: () => setN((x) => x + 1) };
 }

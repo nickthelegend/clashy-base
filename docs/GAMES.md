@@ -1,8 +1,9 @@
 # Clashy Games: 150 games on live prices
 
 Status: 100 games built Nov 20, 2026; 50 more on 11 new engines Nov 21. Every game is played with **practice money** (the Practice paper balance) on **live prices**
-(Phoenix and Pacifica perps marks, about 110 markets: crypto, memecoins, US stocks, gold, oil, FX; plus Jupiter data
-for pump.fun launches). Nothing is sent on chain. Games are against **Clashy Bot** (it picks at random, said plainly),
+(the signed Pyth prices posted on Base, Coinbase Exchange for coins and GeckoTerminal for the tokenized stocks on Base:
+crypto, Base memes, US stocks, and Veranta's gold, oil and FX when Base carries them; plus GeckoTerminal data for the
+tokens trending on Base). Nothing is sent on chain. Games are against **Clashy Bot** (it picks at random, said plainly),
 seven bots (party games), or solo with a fixed payout priced from live volatility.
 
 Ideas: two Grok sessions (Expert mode; 140 ideas on Nov 20, 38 more on Nov 21) and research on what ships today
@@ -65,7 +66,7 @@ round state.
 | draft | draft `k` of `n`; bot gets `k` random (or alternating picks); better average move wins 2× | `n`, `k`, `snake` |
 | snipe | tap once inside the window to buy the dip (or sell the top); bot taps at a random moment; closer to the window's low (high) wins 2× | `side`: `buy` / `sell` |
 | compare | instant: two markets, which did better today (signed 24 h change; or bigger cap, deeper liquidity, more holders); right grows the pot by `step`; cash out any time | `metric`: `ch24` / `mcap` / `liquidity` / `holders`; `step` |
-| capguess | instant: one pump.fun coin, is its market cap (holders, price) above or below a number; chain and cash out | `metric`: `mcap` / `holders`; `step` |
+| capguess | instant: one token trending on Base, is its market cap (holders, price) above or below a number; chain and cash out | `metric`: `mcap` / `holders`; `step` |
 | ko | leveraged 1v1: you pick side and leverage, bot takes the other side at the same leverage; first liquidated loses; else P&L at the bell | `levs` |
 | royale | you and 7 bots, 3 hearts each; a call every `callSecs`; a wrong call costs a heart; last one standing wins (bots + 1) × 0.97 = 7.76× (shared on a tie); calls close halfway through each window and the second half decides it, so nobody can watch the move and then call | `hearts`, `bots`, `callSecs` |
 | flip | open a side; flip it once at any moment; bot flips at a random moment (or not); the better P&L at the bell wins 2× | `lev` |
@@ -77,9 +78,9 @@ round state.
 | tapgrid | tap trading: a grid of time × price cells slides toward the live line; tap up to `chips` cells (each 1/chips of the stake), each priced live by simulation from volatility and locked when tapped; a cell pays if the line passes through it in its moment; unused chips come back | `cols`, `colSecs`, `rows`, `chips` |
 | picks | More or Less on `n` lines (price above or below its entry at the bell, or a move bigger or smaller than its even-odds size, only on markets that are moving); Power pays 0.97 × 2^k when all k hit, Flex (k ≥ 3) pays with one miss; a pick exactly on its line is void | `n`, `min`, `flex` (false: Power only) |
 | tower | climb floors: each floor is a `floorSecs` call on UP / FLAT / DOWN lanes of an even third each; easy picks two lanes (×1.455), hard one (×2.91); cash out between floors, a miss falls; a quiet feed after floor 1 pays the pot already won | `floors`, `floorSecs`, `mode` |
-| mines | `tiles` real markets ranked by the day's change (24 h, Pacifica): the `count` worst are the mines (the best with `green`), so a board deals on any day; exact odds 0.97 × Π (N−i)/(N−m−i); face up (a knowledge game) or face down | `tiles`, `mines`: `red` / `green`, `count` (4 of 16, 2 of 9), `faceUp` |
+| mines | `tiles` real markets ranked by the day's change (24 h, Coinbase Exchange / GeckoTerminal): the `count` worst are the mines (the best with `green`), so a board deals on any day; exact odds 0.97 × Π (N−i)/(N−m−i); face up (a knowledge game) or face down | `tiles`, `mines`: `red` / `green`, `count` (4 of 16, 2 of 9), `faceUp` |
 | roulette | six slots for the move at the bell (edges at ±0.6σ and ±1.5σ of the round); chips on slots pay 0.97 / p; the live move is the ball; dead flat refunds | `chips` |
-| rewind | real past candles (Phoenix mark candles) with the next stretch hidden: `dir` higher or lower (streak pot ×`step`), `target` drag to the close vs Clashy Bot (closer wins 2×) | `tf`, `show`, `hide`, `mode`, `step` |
+| rewind | real past candles (Coinbase Exchange's, or the Base pool's for stocks) with the next stretch hidden: `dir` higher or lower (streak pot ×`step`), `target` drag to the close vs Clashy Bot (closer wins 2×) | `tf`, `show`, `hide`, `mode`, `step` |
 | whochart | an unlabeled real chart; which of `choices` markets drew it; streak pot ×`step` | `tf`, `choices`, `candles`, `step` |
 | candle | one candle forms live from the feed (O = entry, H/L = the round's extremes, C = the bell); call its shape vs Clashy Bot: longer wick, close in the top or bottom half, body vs wicks, or range vs the minute before | `q`: `wick` / `close` / `body` / `range` / `mix` |
 | path | commit to up/down for every leg before the round; all right pays 0.97 × 2^legs; a wrong leg loses at once; a flat leg with no wrong one refunds | `legs` |

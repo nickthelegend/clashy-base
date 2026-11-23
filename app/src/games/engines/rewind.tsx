@@ -1,5 +1,5 @@
-// Rewind (Nov 21): an instant game on real past candles (the kit's Phoenix mark candles, Pacifica's for the markets only
-// Pacifica lists). A stretch of real history from the last few hours is shown with what came next behind a curtain.
+// Rewind (Nov 21): an instant game on real past candles (the kit's: Coinbase Exchange's for coins, GeckoTerminal's Base
+// pools for the tokenized stocks). A stretch of real history from the last few hours is shown with what came next behind a curtain.
 // dir (solo): HIGHER or LOWER, `hide` candles later, than the last close you see? The hidden candles come in one by one;
 //   right grows the pot by `step` and the next chart comes up (another market, or a stretch of time you haven't seen),
 //   wrong loses it. Cash out any time after a right call. A window whose answer would be a dead heat is never dealt,

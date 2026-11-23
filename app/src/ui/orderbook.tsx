@@ -1,18 +1,19 @@
-// Order-book pieces for Practice's Phoenix and Pacifica markets: the venue chip, a candle chart drawn from the venue's
-// own candles, the live L2 book (asks above, spread, bids below, depth bars) and the tape of real trades.
+// Order-book pieces for Practice's Veranta perps on Base: the venue chip, a candle chart (Coinbase Exchange's candles for
+// crypto, the Base pool's for stocks), the live L2 book (Coinbase Exchange's: asks above, spread, bids below, depth bars)
+// and the tape of real trades.
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { G, Line as SLine, Rect } from 'react-native-svg';
-import { VENUES, mid, spreadBps, type BookFeed, type Candle, type Level, type Print, type Venue } from '@/chain/venues';
+import { VENUES, isBookVenue, mid, spreadBps, type BookFeed, type Candle, type Level, type Print, type Venue } from '@/chain/venues';
 import { LiveDot, Row, Txt } from './kit';
 import { Scrub, fmtWhen } from './scrub';
 import { C } from './tokens';
 
 export function VenueChip({ venue, small }: { venue: Venue; small?: boolean }) {
-  const book = venue !== 'jupiter';
+  const book = isBookVenue(venue);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: book ? 'rgba(171,159,242,0.15)' : C.s2, borderRadius: 7, paddingHorizontal: 7, paddingVertical: small ? 1 : 3 }}>
-      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: venue === 'phoenix' ? '#FF7A45' : venue === 'pacifica' ? '#3EC7E0' : '#C7F284' }} />
+      <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: venue === 'veranta' ? '#3EC7E0' : '#C7F284' }} />
       <Txt v="small" color={book ? C.brandSoft : C.muted} style={{ fontSize: small ? 11 : 11.5 }} lines={1}>{VENUES[venue].name}</Txt>
     </View>
   );

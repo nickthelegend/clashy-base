@@ -11,7 +11,7 @@ import {
   VENUES, borrowCost, closeFeeAt, equityOf, fmtPrice, isBookVenue, isFresh, liqPrice, notional, pnlOf, signedPct, signedUsd,
   type Closed, type Market, type Position, type Practice, type Px,
 } from '@/chain/practice';
-import { bookFresh, fillQty, useBookFeed, type BookFeed } from '@/chain/venues';
+import { BOOK_VENUE, bookFresh, fillQty, noBook, useBookFeed, type BookFeed, type BookVenue } from '@/chain/venues';
 import type { TradeTag } from '@/chain/calls';
 import { useCreate } from './create';
 import { STOCK_ART } from './feed';
@@ -25,7 +25,8 @@ export const HAIR = '#1F1F27';
 const MAJOR: Record<string, number> = { SOL: ART.logoSOL, BTC: ART.logoBTC, ETH: ART.logoETH };
 
 type LogoOf = Pick<Market, 'kind' | 'icon' | 'stockSym' | 'art'> & { symbol?: string };
-/** The real logo: bundled for the five stocks and SOL / BTC / ETH, Jupiter's token icon for everything else. A token
+/** The real logo: bundled for the stocks that have one and SOL / BTC / ETH, GeckoTerminal's token logo for everything
+ *  else. A token
  *  whose image host refuses to be loaded from another site gets its initial on a disc, never an empty circle. */
 export function MarketLogo({ m, size = 40 }: { m: LogoOf; size?: number }) {
   const local = m.stockSym ? STOCK_ART[m.stockSym] : m.art ? MAJOR[m.art] : undefined;
@@ -246,8 +247,9 @@ const fmtUsdSmall = (n: number) => `$${n < 0.01 && n > 0 ? '<0.01' : n.toFixed(2
 /** Funding so far: what this position has paid (or been paid). */
 const fundingText = (cost: number) => (Math.abs(cost) < 0.005 ? '$0 so far' : cost > 0 ? `${fmtUsdSmall(cost)} paid` : `${fmtUsdSmall(-cost)} received`);
 
-/** Close a paper trade: Jupiter markets at the live price; order-book perps at the market, walking the live book (the
- *  bids for a long, the asks for a short) at the venue's taker fee. Shows what comes back and the P&L first. */
+/** Close a paper trade: spot at the live price; Veranta perps at the market, walking Coinbase Exchange's live book (the
+ *  bids for a long, the asks for a short), or at the oracle price for a market with no book on Base, at Veranta's taker
+ *  fee. Shows what comes back and the P&L first. */
 export function CloseSheet({ p, px, pr, onClose, feed: given }: { p: Position | null; px?: Px; pr: Practice; onClose: () => void; feed?: BookFeed }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string>();
@@ -255,11 +257,14 @@ export function CloseSheet({ p, px, pr, onClose, feed: given }: { p: Position | 
   const [shown, setShown] = useState<Position | null>(p);
   useEffect(() => { if (p) { setShown(p); setErr(undefined); setDone(null); } }, [p]);
   const q = p ?? shown;
-  const onBook = !!q && isBookVenue(q.venue);
+  const perp = !!q && isBookVenue(q.venue);
   // a book stream of its own only when the screen doesn't already have one for this market
   const mine = !!p && isBookVenue(p.venue) && !given;
-  const own = useBookFeed(mine ? (p!.venue as 'phoenix' | 'pacifica') : undefined, mine ? p!.mint.slice(4) : undefined);
+  const own = useBookFeed(mine ? (p!.venue as BookVenue) : undefined, mine ? p!.mint.slice(4) : undefined);
   const feed = given ?? own;
+  // no order book on Base for this market: it closes at the oracle price, as on Veranta
+  const oracle = perp && noBook(feed);
+  const onBook = perp && !oracle;
   const book = onBook && bookFresh(feed.book) ? feed.book : null;
   const qty = q ? notional(q) / q.entry : 0;
   const fill = onBook && book && q ? fillQty(q.side === 'long' ? book.bids : book.asks, qty) : undefined;
@@ -271,7 +276,7 @@ export function CloseSheet({ p, px, pr, onClose, feed: given }: { p: Position | 
     if (!q || !px) return;
     setBusy(true); setErr(undefined);
     try {
-      const c = await pr.close(q.id, px, 'closed', onBook ? fill?.vwap : undefined);
+      const c = await pr.close(q.id, px, 'closed', onBook ? fill?.vwap : oracle ? px.usdPrice : undefined);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success); setDone(c);
     } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
   };
@@ -305,15 +310,15 @@ export function CloseSheet({ p, px, pr, onClose, feed: given }: { p: Position | 
             <Txt v="hero" color={pnl === undefined ? C.muted : pnl >= 0 ? C.up : C.down} style={{ fontSize: 48, fontVariant: ['tabular-nums'] }}>{pnl === undefined ? '…' : signedUsd(pnl)}</Txt>
           </View>
           <View style={{ backgroundColor: '#1B1B21', borderRadius: 18, padding: 14, marginTop: 14, gap: 10 }}>
-            <Line k={onBook ? `Average fill on ${VENUES[q.venue!].name}` : 'Live price'} v={fmtPrice(price)} />
+            <Line k={onBook ? `Average fill on ${BOOK_VENUE.name}` : oracle ? 'Oracle price' : 'Live price'} v={fmtPrice(price)} />
             {onBook ? <Line k="Mark price" v={fmtPrice(px?.usdPrice)} /> : null}
             <Line k="Back to your balance" v={back === undefined ? '…' : `$${back.toFixed(2)}`} />
             {q.kind === 'perp' ? <Line k="Open fee paid" v={fmtUsdSmall(q.openFee)} /> : null}
-            {onBook && price !== undefined ? <Line k={`Closing fee (taker ${Number(q.closeFeePct!.toFixed(4))}%)`} v={fmtUsdSmall(closeFeeAt(q, price))} /> : null}
-            {q.kind === 'perp' ? <Line k={onBook ? 'Funding so far (approx.)' : 'Borrow so far (approx.)'} v={onBook ? fundingText(borrowCost(q)) : fmtUsdSmall(borrowCost(q))} /> : null}
+            {perp && q.closeFeePct !== undefined && price !== undefined ? <Line k={`Closing fee (taker ${Number(q.closeFeePct.toFixed(4))}%)`} v={fmtUsdSmall(closeFeeAt(q, price))} /> : null}
+            {q.kind === 'perp' ? <Line k={perp ? 'Funding and borrow so far (approx.)' : 'Borrow so far (approx.)'} v={perp ? fundingText(borrowCost(q)) : fmtUsdSmall(borrowCost(q))} /> : null}
           </View>
           {!isFresh(px) ? <ErrorLine msg="Waiting for a fresh live price before closing." /> : null}
-          {onBook && !book ? <ErrorLine msg={feed.error ?? `Waiting for ${VENUES[q.venue!].name}'s live order book.`} /> : null}
+          {onBook && !book ? <ErrorLine msg={feed.error ?? `Waiting for ${BOOK_VENUE.name}'s live order book.`} /> : null}
           {onBook && fill && !fill.complete ? <ErrorLine msg="The book doesn't show enough size to close all of it at once right now." /> : null}
           {err ? <ErrorLine msg={err} /> : null}
           <View style={{ flexDirection: 'row', marginTop: 14 }}>

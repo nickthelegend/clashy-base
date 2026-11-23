@@ -110,14 +110,14 @@ The 14 game colours: gold, pink, green, sky, lav, orange, coral, cyan, purple, y
 | `rollable(g, live, need)` | the moving ones when there are enough |
 | `poolList(def.pool)` | the pool as symbols |
 | `useRoll(pool, landed)` | the slot-machine flicker |
-| `useMemes()` | pump.fun coins from Jupiter |
+| `useMemes(on, holders)` | the tokens trending on Base, from GeckoTerminal (with holder counts for the top few when `holders`) |
 | `Side`, `dirOf`, `otherSide`, `sideWord`, `sideColor`, `sideGlyph` | long and short |
 
 ### Real past candles (`kit/candles.ts`)
 
 | Piece | What |
 |---|---|
-| `loadGameCandles(sym, '1m' \| '5m', n)` | the last `n` closed candles: Phoenix mark candles, Pacifica for the markets only Pacifica lists |
+| `loadGameCandles(sym, '1m' \| '5m', n)` | the last `n` closed candles: Coinbase Exchange's for coins, GeckoTerminal's busiest Base pool for the tokenized stocks |
 | `useGameCandles(syms, tf, n, need)` | several at once, with an error once fewer than `need` load |
 | `pickWindow(sym, tf, all, show, hide)` | a random stretch of history with what came next hidden |
 | `candleSyms`, `candleTime` | helpers |

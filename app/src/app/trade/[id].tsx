@@ -64,6 +64,6 @@ function PostedTrade({ seq }: { seq: number }) {
   }
   if (m === undefined) return <Loading />;
   if (m === null) return <TradeShell><View style={{ backgroundColor: CARD, borderRadius: 24, padding: 14 }}><ErrorLine msg="Practice couldn't load this trade's market right now." /></View></TradeShell>;
-  const author = profiles.status === 'ready' ? profiles.data.get(post.author.toBase58()) : undefined;
+  const author = profiles.status === 'ready' ? profiles.data.get(post.author.toLowerCase()) : undefined;
   return <TradeDetail v={{ m, t: post.trade, post, author }} />;
 }

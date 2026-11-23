@@ -1,40 +1,37 @@
-// Practice: paper trading on real, live markets. Stocks (tokenized xStocks), crypto, pump.fun memecoins, and perps on
-// three Solana venues: Jupiter Perps (pool, SOL/ETH/BTC up to 100x) and the order books of Phoenix and Pacifica (every
-// market they list: crypto, stocks, commodities, FX). Every price, fee, funding and borrow rate is read live from the
-// venues' public APIs, and order-book trades fill level by level against the real book (./venues.ts); the money is
-// not real. The paper book ($10,000 to start) lives on this device in AsyncStorage, one per wallet (or one per device
-// when signed out). No USDC moves and nothing is sent on chain: that is the point of this mode.
+// Practice: paper trading on real, live markets on Base. Coinbase's tokenized stocks on Base, crypto, the Base tokens
+// trending on GeckoTerminal, and perps on Veranta (Base's oracle-priced perps venue: every market it lists, crypto,
+// stocks, FX, metals and oil). Every price, fee, funding and borrow rate is read live from public sources (./venues.ts):
+// the signed Pyth Pro prices posted on Base first, then Coinbase Exchange for crypto, then GeckoTerminal for Base
+// tokens. Perps on crypto fill level by level against Coinbase Exchange's real L2 book; the rest fill at the oracle
+// price, as Veranta itself fills. The money is not real. The paper book ($10,000 to start) lives on this device in
+// AsyncStorage, one per wallet (or one per device when signed out). No USDC moves and nothing is sent on chain: that is
+// the point of this mode.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { NET } from './client';
-import { STOCKS } from './stocks';
 import {
-  VENUES, isBookVenue, loadPacifica, loadPhoenix, pacificaQuotes, phoenixQuotes, readBook, type BookVenue, type Venue, type VenueMarket,
+  BASE_STOCKS, BOOK_VENUE, VENUES, VenueError, coinbaseNames, coinbaseProducts, coinbaseStats, geckoTokens, isBookVenue,
+  loadVeranta, mktGet, pythMarks, pythSym, readBook, type BookVenue, type CoinbaseStat, type GeckoToken, type PythMark, type Venue,
+  type VenueMarket,
 } from './venues';
 import { settle, type PaperClash } from './clash-rules';
 import { useWallet } from './walletCore';
 
-// Jupiter's public market data, read through the Clashy relay's shared cache (chain/scripts/sponsor.ts /jup/…) so every
-// player shares one request stream instead of each browser hitting Jupiter's anonymous rate limit.
-const JUP = `${NET.sponsor}/jup/lite`;
-const PERPS_API = `${NET.sponsor}/jup/perps/v1`;
-
 /* ---------- markets ---------- */
 export type Kind = 'stock' | 'crypto' | 'perp' | 'meme';
 export type Market = {
-  /** Route id: the token mint, or SOL-PERP / ETH-PERP / BTC-PERP. */
+  /** Route id: the Base token address (lowercase), or veranta-BTC for a Veranta perp. */
   id: string;
   kind: Kind;
-  /** Display ticker (NVDA, SOL, SOL-PERP, the memecoin's own symbol). */
+  /** Display ticker (NVDA, ETH, BTC-PERP, the token's own symbol). */
   symbol: string;
   name: string;
-  /** The mint whose Jupiter price drives this market. */
+  /** The price key: the Base token address, or vrt:BTC for a Veranta perp. */
   mint: string;
-  /** Jupiter's own ticker for the token (NVDAx, cbBTC). */
+  /** The token's own ticker on Base (NVDAc, cbBTC). */
   ticker?: string;
-  /** Real logo from Jupiter's token list. */
+  /** Real logo from GeckoTerminal. */
   icon?: string;
-  /** A bundled logo instead: one of the five stocks (STOCK_ART) or SOL / BTC / ETH. */
+  /** A bundled logo instead: a stock's symbol (STOCK_ART) or BTC / ETH / SOL. */
   stockSym?: string;
   art?: 'SOL' | 'BTC' | 'ETH';
   maxLev: number;
@@ -44,46 +41,52 @@ export type Market = {
   createdAt?: string;
   organic?: string;
   circSupply?: number;
-  /** Jupiter's token-list price and 24h move when the catalog loaded (the live price comes from usePrices). */
+  /** The list's own price and 24h move when the catalog loaded (the live price comes from usePrices). */
   price?: number;
   change24h?: number;
-  /** Where a perp trades (Jupiter for spot markets too: their price is Jupiter's). */
+  /** Where a perp trades. */
   venue?: Venue;
-  /** The order-book venue's own symbol (SOL, NVDA, kBONK). */
+  /** Veranta's own symbol (BTC, NVDA, EURUSD). */
   venueSym?: string;
   assetClass?: string;
-  /** Order-book venues: percent of the notional. */
+  /** Veranta: its open fee, percent of the notional (taker: adds to the heavier side of open interest; maker: evens it). */
   takerPct?: number;
   makerPct?: number;
   minUsd?: number;
+  /** Where the price comes from (see srcOf): Veranta's own Pyth feed, any Pyth feed on Base for the same thing
+   *  ("Equity:NVDA"), a Coinbase Exchange base, a Base token. */
+  pyth?: string;
+  feed?: string;
+  cb?: string;
+  token?: string;
+  /** The Base pool the list found it in (memes). */
+  pool?: string;
 };
 
+/** Route ids of the coins other screens link to. ETH and BTC are their Base tokens (WETH, cbBTC); SOL has no
+ *  Coinbase-issued token on Base, so its link is Veranta's SOL perp. */
 export const MINT = {
-  SOL: 'So11111111111111111111111111111111111111112',
-  CBBTC: 'cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij',
-  ETH: '7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs',
-  /** Wrapped BTC (Portal): the BTC custody of Jupiter Perps. */
-  WBTC: '3NZ9JMVBmGAqocybic2c7LQCJScmgsAZ6vQqTDzcqmJh',
+  ETH: '0x4200000000000000000000000000000000000006',
+  CBBTC: '0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf',
+  USDC: '0x833589fcd6edb6e08f4c7c32d4f71b54bda02913',
+  SOL: 'veranta-SOL',
 } as const;
 
-const CRYPTO: { symbol: string; name: string; mint: string; art?: Market['art'] }[] = [
-  { symbol: 'SOL', name: 'Solana', mint: MINT.SOL, art: 'SOL' },
-  { symbol: 'BTC', name: 'Bitcoin', mint: MINT.CBBTC, art: 'BTC' },
-  { symbol: 'ETH', name: 'Ethereum', mint: MINT.ETH, art: 'ETH' },
-  { symbol: 'JUP', name: 'Jupiter', mint: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN' },
-  { symbol: 'JTO', name: 'Jito', mint: 'jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL' },
-  { symbol: 'PYTH', name: 'Pyth Network', mint: 'HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3' },
-  { symbol: 'RAY', name: 'Raydium', mint: '4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R' },
-  { symbol: 'BONK', name: 'Bonk', mint: 'DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263' },
-  { symbol: 'WIF', name: 'dogwifhat', mint: 'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm' },
+/** Crypto on Base, by its Base token (checked on GeckoTerminal's Base network, Nov 24 2026). Prices: Pyth on Base where
+ *  it posts one (BTC, ETH, VVV), else Coinbase Exchange's market for it, else the token's Base pools. */
+const CRYPTO: { symbol: string; name: string; token: string; cb?: string; ticker?: string; art?: Market['art'] }[] = [
+  { symbol: 'ETH', name: 'Ethereum', token: MINT.ETH, cb: 'ETH', ticker: 'WETH', art: 'ETH' },
+  { symbol: 'BTC', name: 'Bitcoin', token: MINT.CBBTC, cb: 'BTC', ticker: 'cbBTC', art: 'BTC' },
+  { symbol: 'AERO', name: 'Aerodrome', token: '0x940181a94a35a4569e4529a3cdfb74e38fd98631', cb: 'AERO' },
+  { symbol: 'VIRTUAL', name: 'Virtuals Protocol', token: '0x0b3e328455c4059eeb9e3f84b5543f74e24e7e1b', cb: 'VIRTUAL' },
+  { symbol: 'VVV', name: 'Venice', token: '0xacfe6019ed1a7dc6f7b508c02d1b04ec88cc21bf', cb: 'VVV' },
+  { symbol: 'ZORA', name: 'Zora', token: '0x1111111111166b7fe7bd91427724b487980afc69', cb: 'ZORA' },
+  { symbol: 'cbETH', name: 'Coinbase Staked ETH', token: '0x2ae3f1ec7f1f5012cfeab0185bfc7aa3cf0dec22', cb: 'CBETH' },
 ];
+/** Tokens that are never shown as memes: the majors, stables and anything the crypto list already has. */
+const NOT_MEME = new Set([...CRYPTO.map((c) => c.token), MINT.USDC]);
+const NOT_MEME_SYM = /^(W?ETH|WBTC|cbBTC|cbETH|wstETH|USDC|USDT|USDbC|DAI|EURC|USDS|SOL|cbXRP|cbADA|cbDOGE|cbLTC)$/i;
 
-/** Jupiter Perps markets. The price is Jupiter's price of the pool's custody token. */
-export const PERPS: Market[] = [
-  { id: 'SOL-PERP', kind: 'perp', symbol: 'SOL-PERP', name: 'Solana', mint: MINT.SOL, art: 'SOL', maxLev: 100, venue: 'jupiter' },
-  { id: 'ETH-PERP', kind: 'perp', symbol: 'ETH-PERP', name: 'Ethereum', mint: MINT.ETH, art: 'ETH', maxLev: 100, venue: 'jupiter' },
-  { id: 'BTC-PERP', kind: 'perp', symbol: 'BTC-PERP', name: 'Bitcoin', mint: MINT.WBTC, art: 'BTC', maxLev: 100, venue: 'jupiter' },
-];
 export const LEVERAGE = [2, 5, 10, 25, 50, 100] as const;
 /** The leverage chips for a market: the usual steps up to its cap, and the cap itself. */
 export function levSteps(max: number): number[] {
@@ -92,59 +95,71 @@ export function levSteps(max: number): number[] {
   return [...new Set(out)].filter((x) => x >= 1);
 }
 
-/* ---------- order-book venues ---------- */
-const PREFIX: Record<BookVenue, string> = { phoenix: 'phx', pacifica: 'pac' };
-/** The price key of an order-book market: "phx:SOL" / "pac:SOL" (Jupiter markets use their mint). */
-export const venueKey = (v: BookVenue, sym: string) => `${PREFIX[v]}:${sym}`;
-const keyVenue = (k: string): BookVenue | undefined => (k.startsWith('phx:') ? 'phoenix' : k.startsWith('pac:') ? 'pacifica' : undefined);
+/* ---------- Veranta perps ---------- */
+/** The price key of a Veranta perp: "vrt:BTC". */
+export const venueKey = (_v: BookVenue, sym: string) => `vrt:${sym}`;
+const isPerpKey = (k: string) => k.startsWith('vrt:');
 const ART_OF: Record<string, Market['art']> = { SOL: 'SOL', BTC: 'BTC', ETH: 'ETH' };
-const STOCK_SYMS = new Set(STOCKS.map((s) => s.symbol));
-/** Pacifica's names for markets Phoenix calls something else (for the name and logo only). */
-const ALIAS: Record<string, string> = { XAU: 'GOLD', XAG: 'SILVER', CL: 'WTIOIL', SP500: 'SPY', SKHYNIX: 'SKHY' };
-const PLAIN: Record<string, string> = { XAU: 'Gold', XAG: 'Silver', CL: 'Crude oil (WTI)', SP500: 'S&P 500', NATGAS: 'Natural gas', PAXG: 'PAX Gold', PLATINUM: 'Platinum', COPPER: 'Copper', URNM: 'Uranium miners ETF', EURUSD: 'Euro / US dollar', USDJPY: 'US dollar / yen' };
+const STOCK_SYMS = new Set(BASE_STOCKS.map((s) => s.symbol));
+const PLAIN: Record<string, string> = {
+  XAU: 'Gold', XAG: 'Silver', WTI: 'Crude oil (WTI)', BRENT: 'Brent crude', US500: 'S&P 500', US100: 'Nasdaq 100',
+  EURUSD: 'Euro / US dollar', USDJPY: 'US dollar / yen', GBPUSD: 'Pound / US dollar', USDCAD: 'US dollar / Canadian dollar',
+  USDCHF: 'US dollar / Swiss franc', USDSEK: 'US dollar / Swedish krona', AUDUSD: 'Australian dollar / US dollar',
+  NZDUSD: 'New Zealand dollar / US dollar', USDSGD: 'US dollar / Singapore dollar', USDCNH: 'US dollar / yuan', SKHYNIX: 'SK hynix',
+};
 /** The most traded symbols first, then A to Z. */
-const POPULAR = ['SOL', 'BTC', 'ETH', 'HYPE', 'PUMP', 'FARTCOIN', 'DOGE', 'XRP', 'NVDA', 'TSLA', 'SPY', 'GOLD', 'XAU', 'AAPL', 'kBONK', 'JUP', 'SUI', 'BNB'];
+const POPULAR = ['BTC', 'ETH', 'SOL', 'XRP', 'HYPE', 'DOGE', 'NVDA', 'TSLA', 'US500', 'US100', 'XAU', 'AAPL', 'META', 'GOOG', 'AMZN', 'MSFT', 'COIN', 'AERO', 'VIRTUAL', 'SUI', 'BNB', 'EURUSD', 'WTI'];
 const rank = (sym: string) => { const i = POPULAR.indexOf(sym); return i < 0 ? 1000 : i; };
-function venueMarket(v: VenueMarket, phxBySym: Map<string, VenueMarket>): Market {
-  const twin = phxBySym.get(v.sym) ?? phxBySym.get(ALIAS[v.sym] ?? '');
-  const name = PLAIN[v.sym] ?? (v.name !== v.sym ? v.name : twin?.name ?? v.sym);
+const stockBySym = new Map(BASE_STOCKS.map((s) => [s.symbol, s]));
+function perpMarket(v: VenueMarket, names: Map<string, string>, cb: Set<string>): Market {
+  const crypto = v.assetClass === 'crypto';
+  const st = v.assetClass === 'equity' ? stockBySym.get(v.sym) : undefined;
+  const name = PLAIN[v.sym] ?? st?.name ?? (crypto ? names.get(v.sym) : undefined) ?? v.sym;
   return {
-    id: `${v.venue}-${v.sym}`, kind: 'perp', symbol: `${v.sym}-PERP`, name, mint: venueKey(v.venue, v.sym),
-    icon: v.icon ?? twin?.icon, art: ART_OF[v.sym], stockSym: STOCK_SYMS.has(v.sym) ? v.sym : undefined, assetClass: v.assetClass ?? twin?.assetClass,
+    id: `veranta-${v.sym}`, kind: 'perp', symbol: `${v.sym}-PERP`, name, mint: venueKey(v.venue, v.sym),
+    art: ART_OF[v.sym], stockSym: STOCK_SYMS.has(v.sym) && v.assetClass === 'equity' ? v.sym : undefined, assetClass: v.assetClass,
     maxLev: v.maxLev, venue: v.venue, venueSym: v.sym, takerPct: v.takerPct, makerPct: v.makerPct, minUsd: v.minUsd,
+    pyth: v.pyth, feed: v.pyth ? feedKey(v.pyth) : undefined, cb: crypto && cb.has(v.sym) ? v.sym : undefined, token: st?.token,
   };
 }
-
-type JupToken = {
-  id: string; name: string; symbol: string; icon?: string; usdPrice?: number; mcap?: number; liquidity?: number;
-  holderCount?: number; circSupply?: number; launchpad?: string; tags?: string[]; isVerified?: boolean;
-  organicScoreLabel?: string; createdAt?: string; firstPool?: { createdAt?: string }; stats24h?: { priceChange?: number };
-};
 
 export class ApiError extends Error {
   status?: number;
   constructor(msg: string, status?: number) { super(msg); this.status = status; }
 }
-async function getJson<T>(url: string, what: string): Promise<T> {
-  let r: Response;
-  try { r = await fetch(url, { headers: { accept: 'application/json' } }); } catch { throw new ApiError(`Can't reach ${what}. Check your connection.`); }
-  if (r.status === 429) throw new ApiError(`${what} is rate limiting reads.`, 429);
-  if (!r.ok) throw new ApiError(`${what} answered ${r.status}.`, r.status);
-  try { return (await r.json()) as T; } catch { throw new ApiError(`${what} sent an answer we couldn't read.`); }
-}
 
-const tokenFacts = (t?: JupToken): Partial<Market> => (t ? {
-  icon: t.icon, mcap: t.mcap, liquidity: t.liquidity, holders: t.holderCount, circSupply: t.circSupply, ticker: t.symbol,
-  createdAt: t.firstPool?.createdAt ?? t.createdAt, organic: t.organicScoreLabel, price: t.usdPrice, change24h: t.stats24h?.priceChange,
-} : {});
-const isXStock = (t: JupToken) => !!t.tags?.includes('xstocks') && (!!t.tags?.includes('verified') || !!t.isVerified) && /x$/.test(t.symbol);
-const isPump = (t: JupToken) => t.launchpad === 'pump.fun';
-/** pump.fun names are user-chosen: slurs and sexual names stay out of a product anyone can open. */
-const BLOCKED = /n[i1!]gg|f[a@]gg?[o0]t|retard|k[i1]ke|ch[i1]nk|tr[a@]nn|whore|sl[u*]t|t[i1]tt|boob|cum\b|porn|nsfw|pussy|d[i1]ck|cock|anal\b|hitler|nazi|rape/i;
-const clean = (t: JupToken) => !BLOCKED.test(`${t.name} ${t.symbol}`);
-const stockFrom = (t: JupToken): Market => ({ ...tokenFacts(t), id: t.id, kind: 'stock', symbol: t.symbol.replace(/x$/, ''), name: t.name.replace(/\s*xStock$/i, ''), mint: t.id, maxLev: 1 });
-const memeFrom = (t: JupToken): Market => ({ ...tokenFacts(t), id: t.id, kind: 'meme', symbol: t.symbol, name: t.name, mint: t.id, maxLev: 1 });
-const spotFrom = (t: JupToken): Market => ({ ...tokenFacts(t), id: t.id, kind: 'crypto', symbol: t.symbol, name: t.name, mint: t.id, maxLev: 1 });
+/* ---------- where each price comes from ---------- */
+/** A Pyth symbol as "Class:SYM" ("Equity.Index.NVDA/USD" → Equity:NVDA), to match any feed on Base for the same thing. */
+function feedKey(symbol: string) {
+  const s = pythSym(symbol);
+  return s ? `${symbol.split('.')[0]}:${s}` : undefined;
+}
+type Src = { pyth?: string; feed?: string; cb?: string; token?: string };
+/** Every market the catalog has seen, by price key: which Pyth feed, Coinbase market and Base token price it. */
+const SRC = new Map<string, Src>();
+/** The catalog's token lists, read whole and in a fixed order, so every player's screens ask GeckoTerminal (through the
+ *  relay's cache) with the same few URLs instead of each screen's own mix: it allows about 30 reads a minute. */
+const GROUPS: string[][] = [];
+const GROUP_OF = new Map<string, number>();
+function setGroups(lists: string[][]) {
+  GROUPS.length = 0; GROUP_OF.clear();
+  for (const l of lists) for (let i = 0; i < l.length; i += 30) {
+    const g = l.slice(i, i + 30);
+    for (const t of g) GROUP_OF.set(t, GROUPS.length);
+    GROUPS.push(g);
+  }
+}
+const remember = (m: Market) => { SRC.set(m.mint, { pyth: m.pyth, feed: m.feed, cb: m.cb, token: m.token }); return m; };
+/** A key the catalog hasn't listed (a position from an older list): a Base address is read as a token, a perp by its
+ *  Veranta symbol on the Pyth tape. */
+const srcOf = (k: string): Src => SRC.get(k) ?? (/^0x[0-9a-f]{40}$/.test(k) ? { token: k } : isPerpKey(k) ? { feed: `any:${k.slice(4)}` } : {});
+/** Where a market's price comes from, as the screens name it (the live price's own source once it has one). */
+export function priceSource(m: Pick<Market, 'pyth' | 'feed' | 'cb' | 'token'>, px?: Px) {
+  if (px?.src) return px.src;
+  return m.pyth || m.feed ? 'Pyth on Base' : m.cb ? BOOK_VENUE.name : m.token ? 'GeckoTerminal' : 'Pyth on Base';
+}
+/** A Pyth price on Base older than this gives way to the next source. */
+const PYTH_STALE_MS = 60_000;
 
 export type Catalog = {
   stocks: Market[]; crypto: Market[]; perps: Market[]; memes: Market[]; at: number;
@@ -152,42 +167,78 @@ export type Catalog = {
   venueErrors: Partial<Record<Venue, string>>;
 };
 let catCache: { at: number; p: Promise<Catalog> } | null = null;
+/** pump-style names are user-chosen: slurs and sexual names stay out of a product anyone can open. */
+const BLOCKED = /n[i1!]gg|f[a@]gg?[o0]t|retard|k[i1]ke|ch[i1]nk|tr[a@]nn|whore|sl[u*]t|t[i1]tt|boob|cum\b|porn|nsfw|pussy|d[i1]ck|cock|anal\b|hitler|nazi|rape/i;
+type TrendPool = {
+  id: string; attributes?: { name?: string; base_token_price_usd?: string; market_cap_usd?: string | null; fdv_usd?: string; reserve_in_usd?: string; pool_created_at?: string; price_change_percentage?: { h24?: string } };
+  relationships?: { base_token?: { data?: { id?: string } } };
+};
+type TrendToken = { id: string; attributes?: { address?: string; name?: string; symbol?: string; image_url?: string | null } };
+const n = (v: unknown) => { const x = Number(v); return v !== null && v !== undefined && v !== '' && Number.isFinite(x) ? x : undefined; };
 
-/** Every practice market: the five Clashy stocks plus every verified xStock trending on Jupiter, majors, the three
- *  perps, and the pump.fun launches trending in the last hour and day. Cached for a minute. */
+/** The Base tokens trending on GeckoTerminal now (two pages, about 40 pools): no stocks, majors or stables, one row per
+ *  token. GeckoTerminal ranks them; the list is whatever is trending, memes mostly. */
+async function trendingOnBase(): Promise<Market[]> {
+  const pages = await Promise.all([1, 2].map((p) => mktGet<{ data?: TrendPool[]; included?: TrendToken[] }>(`/gecko/networks/base/trending_pools?include=base_token&page=${p}`, 'GeckoTerminal')));
+  const tokens = new Map(pages.flatMap((r) => r.included ?? []).map((t) => [t.id, t.attributes]));
+  const out: Market[] = [];
+  const seen = new Set<string>();
+  for (const pool of pages.flatMap((r) => r.data ?? [])) {
+    const t = tokens.get(pool.relationships?.base_token?.data?.id ?? '');
+    const a = pool.attributes;
+    const addr = t?.address?.toLowerCase();
+    if (!t || !a || !addr || seen.has(addr) || NOT_MEME.has(addr) || addr.startsWith('0xb200000000000000000000')) continue;
+    if (!t.symbol || NOT_MEME_SYM.test(t.symbol) || BLOCKED.test(`${t.name} ${t.symbol}`)) continue;
+    const price = n(a.base_token_price_usd);
+    if (!price) continue;
+    seen.add(addr);
+    out.push(remember({
+      id: addr, kind: 'meme', symbol: t.symbol, name: t.name ?? t.symbol, mint: addr, token: addr, maxLev: 1,
+      icon: t.image_url && /^https:/.test(t.image_url) ? t.image_url : undefined, mcap: n(a.market_cap_usd) || n(a.fdv_usd), liquidity: n(a.reserve_in_usd),
+      createdAt: a.pool_created_at, price, change24h: n(a.price_change_percentage?.h24), pool: pool.id.startsWith('base_') ? pool.id.slice(5) : undefined,
+    }));
+  }
+  return out;
+}
+
+/** Every practice market: Coinbase's tokenized stocks on Base, crypto on Base, every Veranta perp with a live price
+ *  source, and the Base tokens trending on GeckoTerminal. Cached for a minute. */
 export function loadCatalog(force = false): Promise<Catalog> {
   if (!force && catCache && Date.now() - catCache.at < 60_000) return catCache.p;
   const p = (async () => {
-    const curated = [...STOCKS.map((s) => s.mint), ...CRYPTO.map((c) => c.mint), MINT.WBTC];
-    const phxP = loadPhoenix(), pacP = loadPacifica();
-    phxP.catch(() => {}); pacP.catch(() => {});
-    const [known, t1, t24] = await Promise.all([
-      getJson<JupToken[]>(`${JUP}/tokens/v2/search?query=${curated.join(',')}`, 'Jupiter tokens'),
-      getJson<JupToken[]>(`${JUP}/tokens/v2/toptrending/1h?limit=100`, 'Jupiter trending'),
-      getJson<JupToken[]>(`${JUP}/tokens/v2/toptrending/24h?limit=100`, 'Jupiter trending'),
+    const vP = loadVeranta(), tP = trendingOnBase(), marksP = pythMarks(), namesP = coinbaseNames(), cbP = coinbaseProducts();
+    for (const x of [vP, tP, marksP, namesP, cbP] as Promise<unknown>[]) x.catch(() => {});
+    // facts (logo, market cap, liquidity) for the stocks and coins: rows still list without them
+    const facts = await geckoTokens([...BASE_STOCKS.map((s) => s.token), ...CRYPTO.map((c) => c.token)]).catch(() => ({} as Record<string, GeckoToken>));
+    const [names, cb, marks] = await Promise.all([
+      namesP.catch(() => new Map<string, string>()), cbP.catch(() => new Set<string>()), marksP.catch(() => [] as PythMark[]),
     ]);
+    const onTape = new Set(marks.flatMap((m) => [m.symbol, feedKey(m.symbol) ?? '']));
+    const tokenFacts = (g?: GeckoToken): Partial<Market> => (g ? { icon: g.icon, mcap: g.mcap, liquidity: g.liquidity, price: g.price } : {});
+
+    const stocks: Market[] = BASE_STOCKS.map((s) => remember({
+      ...tokenFacts(facts[s.token]), id: s.token, kind: 'stock', symbol: s.symbol, ticker: s.ticker, name: s.name, mint: s.token, stockSym: s.symbol,
+      maxLev: 1, token: s.token, feed: `Equity:${s.symbol}`,
+    }));
+    const crypto: Market[] = CRYPTO.map((c) => remember({
+      ...tokenFacts(facts[c.token]), id: c.token, kind: 'crypto', symbol: c.symbol, ticker: c.ticker, name: c.name, mint: c.token, art: c.art, maxLev: 1,
+      token: c.token, cb: c.cb && cb.has(c.cb) ? c.cb : undefined, feed: `Crypto:${c.symbol}`,
+    }));
+
     const venueErrors: Catalog['venueErrors'] = {};
-    const [phx, pac] = await Promise.all([
-      phxP.catch((e) => { venueErrors.phoenix = (e as Error).message; return [] as VenueMarket[]; }),
-      pacP.catch((e) => { venueErrors.pacifica = (e as Error).message; return [] as VenueMarket[]; }),
-    ]);
-    const phxBySym = new Map(phx.map((m) => [m.sym, m]));
-    const books = [...phx, ...pac].map((v) => venueMarket(v, phxBySym))
-      .sort((a, b) => rank(a.venueSym!) - rank(b.venueSym!) || a.venueSym!.localeCompare(b.venueSym!) || a.venue!.localeCompare(b.venue!));
-    const byId = new Map(known.map((t) => [t.id, t]));
-    const stocks: Market[] = STOCKS.map((s) => ({ ...tokenFacts(byId.get(s.mint)), id: s.mint, kind: 'stock', symbol: s.symbol, name: s.name, mint: s.mint, stockSym: s.symbol, maxLev: 1 }));
-    const seen = new Set(stocks.map((m) => m.mint));
-    const memes: Market[] = [];
-    for (const t of [...t1, ...t24]) {
-      if (seen.has(t.id)) continue;
-      if (isXStock(t)) { stocks.push(stockFrom(t)); seen.add(t.id); } else if (isPump(t) && t.usdPrice && clean(t)) { memes.push(memeFrom(t)); seen.add(t.id); }
-    }
-    const crypto: Market[] = CRYPTO.map((c) => ({ ...tokenFacts(byId.get(c.mint)), id: c.mint, kind: 'crypto', symbol: c.symbol, name: c.name, mint: c.mint, art: c.art, maxLev: 1 }));
-    const perps: Market[] = [...PERPS.map((m) => ({ ...tokenFacts(byId.get(m.mint)), ...m })), ...books];
+    const vrt = await vP.catch((e) => { venueErrors.veranta = (e as Error).message; return [] as VenueMarket[]; });
+    // a perp is listed when something on Base (or Coinbase, for crypto) prices it: the Pyth tape, Coinbase, or the token
+    const perps = vrt.map((v) => perpMarket(v, names, cb))
+      .filter((m) => (m.pyth && onTape.has(m.pyth)) || (m.feed && onTape.has(m.feed)) || m.cb || m.token)
+      .sort((a, b) => rank(a.venueSym!) - rank(b.venueSym!) || a.venueSym!.localeCompare(b.venueSym!))
+      .map(remember);
+    const memes = await tP.catch(() => [] as Market[]);
     // the list's own prices (real, up to a minute old) fill a row until the live price arrives; they are stamped
     // older than FRESH_MS so no trade can open or close on them
     const listedAt = Date.now() - FRESH_MS - 1;
-    for (const m of [...stocks, ...crypto, ...memes]) if (m.price && !PX.has(m.mint)) PX.set(m.mint, { usdPrice: m.price, change24h: m.change24h, t: listedAt });
+    for (const m of [...stocks, ...crypto, ...memes]) if (m.price && !PX.has(m.mint)) PX.set(m.mint, { usdPrice: m.price, change24h: m.change24h, t: listedAt, src: 'GeckoTerminal' });
+    setGroups([[...stocks, ...crypto].map((m) => m.token!), memes.map((m) => m.token!)]);
+    if (!memes.length) await tP; // the trending list failed: say why instead of an empty tab
     return { stocks, crypto, perps, memes, at: Date.now(), venueErrors };
   })();
   catCache = { at: Date.now(), p };
@@ -195,32 +246,31 @@ export function loadCatalog(force = false): Promise<Catalog> {
   return p;
 }
 
-export const findIn = (c: Catalog, id: string) => [...c.perps, ...c.stocks, ...c.crypto, ...c.memes].find((m) => m.id === id);
+const sameId = (a: string, b: string) => (a.startsWith('0x') ? a.toLowerCase() === b.toLowerCase() : a === b);
+export const findIn = (c: Catalog, id: string) => [...c.perps, ...c.stocks, ...c.crypto, ...c.memes].find((m) => sameId(m.id, id));
 
-/** A market by route id: from the catalog, or any Solana token by mint (a pump.fun launch that left the trending list). */
+/** A market by route id: from the catalog, or any Base token by address (a trending token that left the list). */
 export async function resolveMarket(id: string): Promise<Market | null> {
-  const vm = /^(phoenix|pacifica)-(.+)$/.exec(id);
+  const vm = /^veranta-(.+)$/.exec(id);
   if (vm) {
     const c = await loadCatalog();
     const hit = findIn(c, id);
     if (hit) return hit;
-    const err = c.venueErrors[vm[1] as BookVenue];
-    if (err) throw new Error(`${err} ${VENUES[vm[1] as BookVenue].name}'s markets couldn't load.`);
+    if (c.venueErrors.veranta) throw new Error(`${c.venueErrors.veranta} ${VENUES.veranta.name}'s markets couldn't load.`);
     return null;
-  }
-  const perp = PERPS.find((m) => m.id === id.toUpperCase());
-  if (perp) {
-    const c = await loadCatalog().catch(() => null);
-    return (c && findIn(c, perp.id)) ?? perp;
   }
   const c = await loadCatalog();
   const hit = findIn(c, id);
   if (hit) return hit;
-  if (!/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(id)) return null;
-  const found = await getJson<JupToken[]>(`${JUP}/tokens/v2/search?query=${id}`, 'Jupiter tokens');
-  const t = found.find((x) => x.id === id);
-  if (!t) return null;
-  return isXStock(t) ? stockFrom(t) : isPump(t) ? memeFrom(t) : spotFrom(t);
+  if (!/^0x[0-9a-fA-F]{40}$/.test(id)) return null;
+  const addr = id.toLowerCase();
+  const g = (await geckoTokens([addr]))[addr];
+  if (!g) return null;
+  const stock = addr.startsWith('0xb200000000000000000000') && /c$/.test(g.symbol);
+  return remember({
+    id: addr, kind: stock ? 'stock' : 'crypto', symbol: stock ? g.symbol.replace(/c$/, '') : g.symbol, ticker: stock ? g.symbol : undefined,
+    name: g.name, mint: addr, token: addr, maxLev: 1, icon: g.icon, mcap: g.mcap, liquidity: g.liquidity, price: g.price,
+  });
 }
 
 export function useCatalog() {
@@ -238,17 +288,59 @@ export function useCatalog() {
 }
 
 /* ---------- live prices ---------- */
-/** usdPrice: Jupiter's price, or an order-book venue's mark price (what the venue itself uses for P&L and liquidation). */
-export type Px = { usdPrice: number; change24h?: number; liquidity?: number; t: number; bid?: number; ask?: number; fundingPctHr?: number };
-/** Last price seen for each mint, shared by every practice screen, so a page opens on the price the list just showed. */
+/** usdPrice: the oracle or market price (what P&L and liquidation use). src names where it came from. t: when that
+ *  price was current (a Pyth price carries its own age; the others are stamped when read). */
+export type Px = { usdPrice: number; change24h?: number; liquidity?: number; t: number; bid?: number; ask?: number; fundingPctHr?: number; src?: string };
+/** Last price seen for each key, shared by every practice screen, so a page opens on the price the list just showed. */
 const PX = new Map<string, Px>();
 /** A trade only opens or closes on a price at most this old. */
 export const FRESH_MS = 20_000;
 export const isFresh = (p?: Px) => !!p && Date.now() - p.t < FRESH_MS;
-const chunks = <T,>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 
-/** Polls Jupiter Price v3 for these mints every few seconds while the screen is open. On a 429 or a network error it
- *  backs off (doubling, up to a minute) and says so; it never fills in a price it didn't receive. */
+/** GeckoTerminal facts for these tokens: a token from the catalog is read with its whole list, the rest together. */
+async function geckoGrouped(tokens: string[]) {
+  const groups = new Set<number>(), rest: string[] = [];
+  for (const t of tokens) { const g = GROUP_OF.get(t); if (g === undefined) rest.push(t); else groups.add(g); }
+  const reads = await Promise.all([...[...groups].sort().map((g) => geckoTokens(GROUPS[g]!)), ...(rest.length ? [geckoTokens(rest.sort())] : [])]);
+  return Object.assign({}, ...reads) as Record<string, GeckoToken>;
+}
+
+/** One read of every source these keys need, each settling on its own: one source being down never blanks another's
+ *  prices. Pyth on Base leads where it has a price under a minute old; then Coinbase Exchange; then GeckoTerminal. A
+ *  Pyth price older than that is still returned with its real age when nothing else has one (it can't trade). */
+export async function readPrices(keys: string[]): Promise<{ prices: Record<string, Px>; errors: (Error & { status?: number })[] }> {
+  const srcs = keys.map((k) => [k, srcOf(k)] as const);
+  const fail = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
+  const wantPyth = srcs.some(([, s]) => s.pyth || s.feed), wantCb = srcs.some(([, s]) => s.cb);
+  const tokens = [...new Set(srcs.flatMap(([, s]) => (s.token ? [s.token.toLowerCase()] : [])))].sort();
+  const [marks, stats, gecko] = await Promise.all([
+    wantPyth ? pythMarks().catch(fail) : ([] as PythMark[]),
+    wantCb ? coinbaseStats().catch(fail) : ({} as Record<string, CoinbaseStat>),
+    tokens.length ? geckoGrouped(tokens).catch(fail) : ({} as Record<string, GeckoToken>),
+  ]);
+  const errors = [marks, stats, gecko].filter((x): x is Error => x instanceof Error);
+  // the freshest mark per Pyth symbol, per "Class:SYM" and per plain symbol ("any:SYM", for a key the catalog hasn't seen)
+  const byKey = new Map<string, PythMark>();
+  const keep = (k: string | undefined, m: PythMark) => { if (!k) return; const p = byKey.get(k); if (!p || m.age < p.age) byKey.set(k, m); };
+  if (!(marks instanceof Error)) for (const m of marks) { keep(m.symbol, m); keep(feedKey(m.symbol), m); keep(pythSym(m.symbol) && `any:${pythSym(m.symbol)}`, m); }
+  const now = Date.now();
+  const prices: Record<string, Px> = {};
+  for (const [k, s] of srcs) {
+    const mark = (s.pyth ? byKey.get(s.pyth) : undefined) ?? (s.feed ? byKey.get(s.feed) : undefined);
+    const cb = s.cb && !(stats instanceof Error) ? stats[s.cb] : undefined;
+    const g = s.token && !(gecko instanceof Error) ? gecko[s.token.toLowerCase()] : undefined;
+    const ch = cb?.open ? (cb.last / cb.open - 1) * 100 : undefined;
+    if (mark && mark.age < PYTH_STALE_MS) prices[k] = { usdPrice: mark.price, change24h: ch, liquidity: g?.liquidity, t: now - mark.age, src: 'Pyth on Base' };
+    else if (cb) prices[k] = { usdPrice: cb.last, change24h: ch, t: now, src: BOOK_VENUE.name };
+    else if (g) prices[k] = { usdPrice: g.price, change24h: PX.get(k)?.change24h, liquidity: g.liquidity, t: now, src: 'GeckoTerminal' };
+    else if (mark) prices[k] = { usdPrice: mark.price, t: now - mark.age, src: 'Pyth on Base' };
+    if (prices[k]) PX.set(k, prices[k]);
+  }
+  return { prices, errors };
+}
+
+/** Polls these keys' prices every few seconds while the screen is open. On a 429 or a network error it backs off
+ *  (doubling, up to a minute) and says so; it never fills in a price it didn't receive. */
 export function usePrices(mints: string[], ms = 8000) {
   const key = useMemo(() => [...new Set(mints.filter(Boolean))].sort().join(','), [mints]);
   const snap = () => Object.fromEntries(key ? key.split(',').flatMap((m) => (PX.has(m) ? [[m, PX.get(m)!]] : [])) : []) as Record<string, Px>;
@@ -263,46 +355,18 @@ export function usePrices(mints: string[], ms = 8000) {
     let delay = ms;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const all = key.split(',');
-    const ids = all.filter((k) => !keyVenue(k));
-    const wantPhx = all.some((k) => keyVenue(k) === 'phoenix'), wantPac = all.some((k) => keyVenue(k) === 'pacifica');
-    const wantJup = ids.length > 0;
     const run = async () => {
-      // each source settles on its own: one venue being down never blanks another's prices
-      const fail = (e: unknown) => (e instanceof Error ? e : new Error(String(e)));
-      const [res, phx, pac] = await Promise.all([
-        wantJup ? Promise.all(chunks(ids, 50).map((c) =>
-          getJson<Record<string, { usdPrice?: number; priceChange24h?: number; liquidity?: number } | null>>(`${JUP}/price/v3?ids=${c.join(',')}`, 'Jupiter prices'))).catch(fail) : [],
-        wantPhx ? phoenixQuotes().catch(fail) : null,
-        wantPac ? pacificaQuotes().catch(fail) : null,
-      ]);
+      const { prices: next, errors: errs } = await readPrices(all);
       if (!alive) return;
       const t = Date.now();
-      const next: Record<string, Px> = {};
-      const errs: Error[] = [];
-      for (const [v, q] of [['phoenix', phx], ['pacifica', pac]] as const) {
-        if (q instanceof Error) { errs.push(q); continue; }
-        for (const [sym, x] of Object.entries(q ?? {})) {
-          const k = venueKey(v, sym);
-          if (!all.includes(k)) continue;
-          next[k] = { usdPrice: x.mark, change24h: x.change24h, bid: x.bid, ask: x.ask, fundingPctHr: x.fundingPctHr, t };
-          PX.set(k, next[k]);
-        }
-      }
-      if (res instanceof Error) errs.push(res);
-      else for (const r of res) for (const [m, v] of Object.entries(r ?? {})) {
-        if (v && typeof v.usdPrice === 'number' && Number.isFinite(v.usdPrice) && v.usdPrice > 0) {
-          next[m] = { usdPrice: v.usdPrice, change24h: v.priceChange24h, liquidity: v.liquidity, t };
-          PX.set(m, next[m]);
-        }
-      }
       if (Object.keys(next).length) { setPrices((p) => ({ ...p, ...next })); setAt(t); }
       if (!errs.length) { setError(undefined); delay = ms; } else {
         // back off only when nothing answered; a partial answer keeps the working sources on their normal pace
         delay = Object.keys(next).length ? ms : Math.min(60_000, Math.max(ms * 2, delay * 2));
         const s = Math.round(delay / 1000);
-        const e = errs[0] as Error & { status?: number };
+        const e = errs[0]!;
         setError(e.status === 429
-          ? `${e.message.split(' ')[0]} is rate limiting price reads. Trying again in ${s}s.`
+          ? `${e.message.replace(/ is rate limiting reads\.$/, '')} is rate limiting price reads. Trying again in ${s}s.`
           : `${e.message} Trying again in ${s}s.`);
       }
       if (alive) timer = setTimeout(run, delay);
@@ -313,43 +377,13 @@ export function usePrices(mints: string[], ms = 8000) {
   return { prices, error, at, reload: () => setN((x) => x + 1) };
 }
 
-/* ---------- Jupiter Perps pool info ---------- */
-export type PoolInfo = {
-  longBorrowPctHr: number; shortBorrowPctHr: number; longUtilPct: number; shortUtilPct: number;
-  longLiquidity: number; shortLiquidity: number; openFeePct: number; maxPriceImpactFeePct: number; t: number;
-};
-const POOL = new Map<string, PoolInfo>();
-export async function readPoolInfo(mint: string): Promise<PoolInfo> {
-  const r = await getJson<Record<string, string>>(`${PERPS_API}/pool-info?mint=${mint}`, 'Jupiter Perps');
-  const num = (k: string) => {
-    const v = Number(r?.[k]);
-    if (!Number.isFinite(v)) throw new ApiError(`Jupiter Perps didn't send ${k}.`);
-    return v;
-  };
-  const info: PoolInfo = {
-    longBorrowPctHr: num('longBorrowRatePercent'), shortBorrowPctHr: num('shortBorrowRatePercent'),
-    longUtilPct: num('longUtilizationPercent'), shortUtilPct: num('shortUtilizationPercent'),
-    longLiquidity: num('longAvailableLiquidity'), shortLiquidity: num('shortAvailableLiquidity'),
-    openFeePct: num('openFeePercent'), maxPriceImpactFeePct: Number(r?.maxPriceImpactFeePercent) || 0, t: Date.now(),
-  };
-  POOL.set(mint, info);
-  return info;
-}
-/** Live pool numbers for one perp (borrow rates, utilization, open fee, liquidity), refreshed every 30 s. */
-export function usePoolInfo(mint?: string, ms = 30_000) {
-  const [info, setInfo] = useState<PoolInfo | undefined>(mint ? POOL.get(mint) : undefined);
-  const [error, setError] = useState<string>();
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (!mint) return;
-    let alive = true;
-    const run = () => readPoolInfo(mint).then((i) => { if (alive) { setInfo(i); setError(undefined); } })
-      .catch((e) => alive && setError(`${(e as Error).message} Fees and borrow rates couldn't load.`));
-    run();
-    const h = setInterval(run, ms);
-    return () => { alive = false; clearInterval(h); };
-  }, [mint, ms, n]);
-  return { info, error, reload: () => setN((x) => x + 1) };
+/** Veranta's open fee for this side right now: the maker rate when the trade evens open interest (its side is the
+ *  lighter one), the taker rate when it adds to the heavier side (Veranta's own rule). */
+export function verantaFeePct(m: Pick<Market, 'takerPct' | 'makerPct'>, side: Side, oi?: { oiLong?: number; oiShort?: number }) {
+  if (m.takerPct === undefined) return undefined;
+  if (m.makerPct === undefined || oi?.oiLong === undefined || oi.oiShort === undefined) return m.takerPct;
+  const evens = side === 'long' ? oi.oiLong < oi.oiShort : oi.oiShort < oi.oiLong;
+  return evens ? m.makerPct : m.takerPct;
 }
 
 /* ---------- the paper book ---------- */
@@ -359,25 +393,30 @@ export type Position = {
   id: string; marketId: string; kind: Kind; symbol: string; name: string; mint: string;
   icon?: string; stockSym?: string; art?: Market['art'];
   side: Side; lev: number; margin: number; entry: number; openedAt: number;
-  /** Paid up front out of the paper balance (Jupiter: its open fee; order books: the taker or maker fee) on the notional. */
+  /** Paid up front out of the paper balance (Veranta's open fee, taker or maker) on the notional. */
   openFee: number;
-  /** Percent of the notional per hour while open, when the trade opened. Jupiter: its borrow rate (always paid).
-   *  Order books: the funding rate for this side (negative: this side is paid funding). Perps only. */
+  /** Percent of the notional per hour while open, when the trade opened: Veranta's funding plus borrow for this side
+   *  (negative: this side is paid). Perps only. */
   borrowPctHr: number;
-  /** Order-book perps: where it trades, and the taker fee % that closing at the market will cost. */
+  /** Veranta perps: where it trades, and the taker fee % that closing will cost. */
   venue?: Venue;
   closeFeePct?: number;
+  /** The Coinbase Exchange market whose book it closes against; none: it closes at the oracle price. */
+  cb?: string;
 };
 export type Closed = Position & {
   exit: number; closedAt: number; borrow: number; closeFee?: number;
   /** Net of every fee, borrow and funding. */ pnl: number; reason: 'closed' | 'liquidated';
 };
-/** A resting paper limit order on an order-book perp (post-only: it waits on the book and fills as a maker). Its margin
- *  and maker fee are set aside from the paper balance until it fills or is cancelled. */
+/** A resting paper limit order on a Veranta perp: it waits until the live book (or, with no book, the oracle price)
+ *  trades through its price, then fills at it. Its margin and fee are set aside from the paper balance until it fills or
+ *  is cancelled. */
 export type Order = {
   id: string; marketId: string; venue: BookVenue; symbol: string; name: string; mint: string;
   icon?: string; stockSym?: string; art?: Market['art'];
   side: Side; lev: number; margin: number; limit: number; fee: number; takerPct: number; fundingPctHr: number; createdAt: number;
+  /** The Coinbase Exchange market whose book it waits on; none: it waits on the oracle price. */
+  cb?: string;
 };
 /** One round of a game (../games/catalog.ts) played with practice money. The stake leaves the balance at the start;
  *  the payout (stake × multiplier, 0 on a loss) comes back at the end. `lines` is the round's receipt. */
@@ -455,15 +494,18 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export type OpenArgs = {
   side: Side; lev: number; margin: number; price: Px; openFeePct: number; borrowPctHr: number;
-  /** Order-book perps: the average price this size fills at, walking the live book. */
+  /** Veranta perps: the average price this size fills at, walking the live book (or the oracle price, with no book). */
   fillPrice?: number;
 };
-export type PlaceArgs = { side: Side; lev: number; margin: number; limit: number; fundingPctHr: number; bestBid?: number; bestAsk?: number };
+/** fundingPctHr: the long funding rate (a short pays the opposite) unless sidePctHr gives this side's own rate.
+ *  feePct: Veranta's fee for this side now (else the market's maker rate). */
+export type PlaceArgs = { side: Side; lev: number; margin: number; limit: number; fundingPctHr: number; sidePctHr?: number; feePct?: number; bestBid?: number; bestAsk?: number };
+const waitText = (m: Pick<Market, 'cb'>) => (m.cb ? `Waiting for ${BOOK_VENUE.name}'s live order book.` : 'Waiting for a fresh oracle price.');
 
 /** The player's paper book: per wallet when signed in, per device otherwise. */
 export function usePractice() {
   const w = useWallet();
-  const owner = w.signer?.publicKey?.toBase58();
+  const owner = w.signer?.address?.toLowerCase();
   const k = w.status === 'loading' ? null : storeKey(owner ?? 'device');
   const [book, setBook] = useState<Book | null>(k ? books.get(k) ?? null : null);
   useEffect(() => {
@@ -482,7 +524,7 @@ export function usePractice() {
       if (!isFresh(a.price)) throw new Error('Waiting for a fresh live price. Try again in a few seconds.');
       if (a.side === 'short' && m.kind !== 'perp') throw new Error('Only perps can go short');
       const book = isBookVenue(m.venue);
-      if (book && !(a.fillPrice && a.fillPrice > 0)) throw new Error(`Waiting for ${VENUES[m.venue!].name}'s live order book.`);
+      if (book && !(a.fillPrice && a.fillPrice > 0)) throw new Error(waitText(m));
       const lev = m.kind === 'perp' ? Math.min(m.maxLev, Math.max(1, Math.round(a.lev))) : 1;
       const margin = round2(a.margin);
       if (!(margin >= 1)) throw new Error('At least $1');
@@ -492,13 +534,13 @@ export function usePractice() {
       const p: Position = {
         id: newId(), marketId: m.id, kind: m.kind, symbol: m.symbol, name: m.name, mint: m.mint, icon: m.icon, stockSym: m.stockSym, art: m.art,
         side: a.side, lev, margin, entry: book ? a.fillPrice! : a.price.usdPrice, openedAt: Date.now(), openFee, borrowPctHr: m.kind === 'perp' ? a.borrowPctHr : 0,
-        ...(book ? { venue: m.venue, closeFeePct: m.takerPct } : {}),
+        ...(book ? { venue: m.venue, closeFeePct: m.takerPct, cb: m.cb } : {}),
       };
       return { ...b, balance: round2(b.balance - margin - openFee), open: [p, ...b.open] };
     }).then((b) => b.open[0]);
   }, [k]);
 
-  /** Close at the live price (Jupiter), or at `fillPrice`: the average the size fills at on the order book. A
+  /** Close at the live price (spot), or at `fillPrice`: what the size fills at on the book (or the oracle price). A
    *  liquidation settles at the mark price and hands nothing back. */
   const close = useCallback((id: string, price: Px, reason: Closed['reason'] = 'closed', fillPrice?: number) => {
     if (!k) return Promise.reject(new Error('Still loading your paper balance'));
@@ -508,7 +550,7 @@ export function usePractice() {
       if (!p) throw new Error('This trade was already closed');
       if (!isFresh(price)) throw new Error('Waiting for a fresh live price. Try again in a few seconds.');
       const book = isBookVenue(p.venue);
-      if (book && reason === 'closed' && !(fillPrice && fillPrice > 0)) throw new Error(`Waiting for ${VENUES[p.venue!].name}'s live order book.`);
+      if (book && reason === 'closed' && !(fillPrice && fillPrice > 0)) throw new Error(waitText(p));
       const now = Date.now();
       const exit = book && reason === 'closed' ? fillPrice! : price.usdPrice;
       const back = reason === 'liquidated' ? 0 : equityOf(p, exit, now);
@@ -518,25 +560,25 @@ export function usePractice() {
     }).then(() => done!);
   }, [k]);
 
-  /** Rest a post-only limit order on an order-book perp: margin and maker fee are set aside now. */
+  /** Rest a limit order on a Veranta perp: margin and fee are set aside now. */
   const place = useCallback((m: Market, a: PlaceArgs) => {
     if (!k) return Promise.reject(new Error('Still loading your paper balance'));
     return mutate(k, (b) => {
-      if (!isBookVenue(m.venue) || m.takerPct === undefined || m.makerPct === undefined) throw new Error('Limit orders are for order-book markets');
+      if (!isBookVenue(m.venue) || m.takerPct === undefined || m.makerPct === undefined) throw new Error('Limit orders are for perps');
       const venue = VENUES[m.venue].name;
       if (!(a.limit > 0)) throw new Error('Set a limit price');
       if (a.side === 'long' && a.bestAsk !== undefined && a.limit >= a.bestAsk) throw new Error(`That would fill right away: the best ask is ${fmtPrice(a.bestAsk)}. Use Market, or set a price below it.`);
       if (a.side === 'short' && a.bestBid !== undefined && a.limit <= a.bestBid) throw new Error(`That would fill right away: the best bid is ${fmtPrice(a.bestBid)}. Use Market, or set a price above it.`);
-      if (a.bestAsk === undefined || a.bestBid === undefined) throw new Error(`Waiting for ${venue}'s live order book.`);
+      if (a.bestAsk === undefined || a.bestBid === undefined) throw new Error(waitText(m));
       const lev = Math.min(m.maxLev, Math.max(1, Math.round(a.lev)));
       const margin = round2(a.margin);
       if (!(margin >= 1)) throw new Error('At least $1');
       if (m.minUsd && margin * lev < m.minUsd) throw new Error(`${venue}'s smallest order is $${m.minUsd} of position size`);
-      const fee = round2((margin * lev * m.makerPct) / 100);
+      const fee = round2((margin * lev * (a.feePct ?? m.makerPct)) / 100);
       if (margin + fee > b.balance + 1e-9) throw new Error(`You have $${b.balance.toFixed(2)} of paper cash`);
       const o: Order = {
         id: newId(), marketId: m.id, venue: m.venue, symbol: m.symbol, name: m.name, mint: m.mint, icon: m.icon, stockSym: m.stockSym, art: m.art,
-        side: a.side, lev, margin, limit: a.limit, fee, takerPct: m.takerPct, fundingPctHr: a.side === 'long' ? a.fundingPctHr : -a.fundingPctHr, createdAt: Date.now(),
+        side: a.side, lev, margin, limit: a.limit, fee, takerPct: m.takerPct, fundingPctHr: a.sidePctHr ?? (a.side === 'long' ? a.fundingPctHr : -a.fundingPctHr), createdAt: Date.now(), cb: m.cb,
       };
       return { ...b, balance: round2(b.balance - margin - fee), orders: [o, ...(b.orders ?? [])] };
     }).then((b) => b.orders![0]);
@@ -561,7 +603,7 @@ export function usePractice() {
       made = {
         id: newId(), marketId: o.marketId, kind: 'perp', symbol: o.symbol, name: o.name, mint: o.mint, icon: o.icon, stockSym: o.stockSym, art: o.art,
         side: o.side, lev: o.lev, margin: o.margin, entry: o.limit, openedAt: Date.now(), openFee: o.fee, borrowPctHr: o.fundingPctHr,
-        venue: o.venue, closeFeePct: o.takerPct,
+        venue: o.venue, closeFeePct: o.takerPct, cb: o.cb,
       };
       return { ...b, open: [made, ...b.open], orders: (b.orders ?? []).filter((x) => x.id !== id) };
     }).then(() => made);
@@ -665,10 +707,11 @@ export function useLiquidations(pr: Practice, prices: Record<string, Px>) {
 }
 
 export type Quote = { bid?: number; ask?: number; t: number };
-/** While Practice is open: a resting limit order fills when the live book trades through its price (the best ask at or
- *  below a buy, the best bid at or above a sell). `live` passes the best bid and ask of a book already streaming on
- *  screen; any other market with a resting order is read from a fresh book snapshot every 3 s. Nothing runs while the
- *  app is closed. Returns the last fill, for a notice. */
+/** While Practice is open: a resting limit order fills when the market trades through its price (the best ask at or
+ *  below a buy, the best bid at or above a sell; with no book on Base, the oracle price). `live` passes the best bid and
+ *  ask of a book already streaming on screen; any other market with a resting order is read fresh every 3 s: a book
+ *  snapshot from Coinbase Exchange, or the oracle price. Nothing runs while the app is closed. Returns the last fill,
+ *  for a notice. */
 export function useOrderFills(pr: Practice, live?: Record<string, Quote>) {
   const busy = useRef(new Set<string>());
   const [last, setLast] = useState<Position | null>(null);
@@ -681,9 +724,13 @@ export function useOrderFills(pr: Practice, live?: Record<string, Quote>) {
     const run = () => {
       for (const x of need.split(',')) {
         const [venue, mint] = x.split('|') as [BookVenue, string];
+        const oracle = () => readPrices([mint]).then(({ prices }) => {
+          const p = prices[mint];
+          if (alive && p && isFresh(p)) setSnap((s) => ({ ...s, [mint]: { bid: p.usdPrice, ask: p.usdPrice, t: p.t } }));
+        });
         readBook(venue, mint.slice(4)).then((b) => {
-          if (alive && b.bids[0] && b.asks[0]) setSnap((s) => ({ ...s, [mint]: { bid: b.bids[0][0], ask: b.asks[0][0], t: b.t } }));
-        }).catch(() => {});
+          if (alive && b.bids[0] && b.asks[0]) setSnap((s) => ({ ...s, [mint]: { bid: b.bids[0]![0], ask: b.asks[0]![0], t: b.t } }));
+        }).catch((e) => (e instanceof VenueError && e.status === 404 ? oracle() : undefined)).catch(() => {});
       }
     };
     run();
@@ -747,5 +794,5 @@ export function ago(t?: string | number) {
   const d = Math.round(h / 24);
   return d < 60 ? `${d}d ago` : `${Math.round(d / 30)}mo ago`;
 }
-export const kindLabel: Record<Kind, string> = { stock: 'Tokenized stock', crypto: 'Crypto', perp: 'Perpetual', meme: 'pump.fun' };
-export { VENUES, isBookVenue, type BookVenue, type Venue } from './venues';
+export const kindLabel: Record<Kind, string> = { stock: 'Tokenized stock', crypto: 'Crypto', perp: 'Perpetual', meme: 'Trending on Base' };
+export { BOOK_VENUE, VENUES, isBookVenue, type BookVenue, type Venue } from './venues';

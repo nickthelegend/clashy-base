@@ -188,7 +188,7 @@ export function RulesSheet({ def, open, onClose }: { def: GameDef; open: boolean
             <Txt v="body" style={{ flex: 1, lineHeight: 22 }}>{line}</Txt>
           </Row>
         ))}
-        <Txt v="small" style={{ marginTop: 4, lineHeight: 18 }}>Practice money on live prices from Phoenix and Pacifica. {def.vs === 'bot' ? 'Clashy Bot picks at random.' : def.vs === 'bots' ? 'The bots call at random.' : ''}</Txt>
+        <Txt v="small" style={{ marginTop: 4, lineHeight: 18 }}>Practice money on live prices: Pyth on Base, Coinbase Exchange and GeckoTerminal. {def.vs === 'bot' ? 'Clashy Bot picks at random.' : def.vs === 'bots' ? 'The bots call at random.' : ''}</Txt>
       </View>
     </Sheet>
   );
