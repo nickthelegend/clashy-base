@@ -152,9 +152,10 @@ contract ClashyRoyale is ERC2771Context, ReentrancyGuard, EntropyConsumer {
         emit TourJoined(id, me, 1);
     }
 
+    /// Joins an open lobby (before or after its coin is rolled: everyone sees the coin before the start).
     function joinTour(uint256 id) external nonReentrant {
         Tour storage t = _tours[id];
-        if (t.status != OPEN || t.vrfPending || t.coin != NO_COIN) revert WrongStatus();
+        if (t.status != OPEN) revert WrongStatus();
         if (t.count >= t.maxPlayers) revert TourFull();
         address me = _msgSender();
         for (uint256 i; i < t.count; i++) if (t.players[i] == me) revert AlreadyIn();
@@ -168,21 +169,24 @@ contract ClashyRoyale is ERC2771Context, ReentrancyGuard, EntropyConsumer {
         emit TourJoined(id, me, t.count);
     }
 
-    /// The creator (or anyone once the lobby time is up) closes the lobby and asks Entropy for the coin.
+    /// The creator (or anyone once the lobby time is up) asks Entropy for the coin, usually right after hosting, so
+    /// players see the coin before they join.
     function requestTourCoin(uint256 id) external payable nonReentrant {
         Tour storage t = _tours[id];
         if (t.status != OPEN || t.vrfPending || t.coin != NO_COIN) revert WrongStatus();
-        if (t.count < 2) revert TooFewPlayers();
         if (_msgSender() != t.creator && block.timestamp <= uint256(t.createdAt) + TOUR_LOBBY_SECS) revert Unauthorized();
         t.vrfPending = true;
         uint64 seq = _requestRoll(id, keccak256(abi.encode(id, t.players, block.prevrandao)));
         emit TourCoinRequested(id, seq);
     }
 
-    /// Anyone, once the coin is rolled: round 1 starts at a signed price stamped within `priceLag` of now.
+    /// Once the coin is rolled and 2+ players are in: the creator starts it, or anyone once the table is full or the
+    /// lobby time is up (so entries can't be held hostage). Round 1 starts at a signed price stamped within `priceLag`.
     function startTour(uint256 id, bytes calldata update) external nonReentrant {
         Tour storage t = _tours[id];
         if (t.status != OPEN || t.coin == NO_COIN) revert WrongStatus();
+        if (t.count < 2) revert TooFewPlayers();
+        if (_msgSender() != t.creator && t.count < t.maxPlayers && block.timestamp <= uint256(t.createdAt) + TOUR_LOBBY_SECS) revert Unauthorized();
         uint64 nowTs = uint64(block.timestamp);
         PythProPrice.Quote memory q = _price(update, t.coin, nowTs > arena.priceLag() ? nowTs - arena.priceLag() : 0, nowTs);
         t.status = LIVE;
@@ -274,13 +278,13 @@ contract ClashyRoyale is ERC2771Context, ReentrancyGuard, EntropyConsumer {
         emit TourSettled(id, winners, share, rake + dust);
     }
 
-    /// Refunds a Royale that never started: the creator while the lobby is open, anyone after the lobby time
-    /// (+ SETUP_SECS if a roll is in flight, so a lost Entropy answer cannot strand entries).
+    /// Refunds a Royale that never started: the creator any time before the start, anyone after the lobby time
+    /// (+ SETUP_SECS, so a lost Entropy answer can't strand entries). A roll still in flight is ignored when it lands.
     function cancelTour(uint256 id) external nonReentrant {
         Tour storage t = _tours[id];
         if (t.status != OPEN) revert WrongStatus();
-        bool late = block.timestamp > uint256(t.createdAt) + TOUR_LOBBY_SECS + (t.vrfPending || t.coin != NO_COIN ? SETUP_SECS : 0);
-        if (!(late || (_msgSender() == t.creator && !t.vrfPending && t.coin == NO_COIN))) revert NotExpired();
+        bool late = block.timestamp > uint256(t.createdAt) + TOUR_LOBBY_SECS + SETUP_SECS;
+        if (!(late || _msgSender() == t.creator)) revert NotExpired();
         t.status = CANCELLED;
         t.vrfPending = false;
         escrowed -= t.pot;

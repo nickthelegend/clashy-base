@@ -1,0 +1,17 @@
+{
+  "name": "@clashy/relay",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Clashy's relay on Base: gasless moves through an ERC-2771 forwarder, the Pyth-on-Base price tape, the keeper, and the fork faucet",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=23.6" },
+  "scripts": {
+    "start": "node src/index.ts",
+    "deploy:fork": "node src/deploy.ts --rpc http://127.0.0.1:8762 --name fork",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "viem": "2.38.6"
+  }
+}

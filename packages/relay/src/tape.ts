@@ -1,0 +1,160 @@
+// The Pyth-on-Base tape: every signed Pyth Pro price update that other apps post in Base mainnet transactions (Veranta's
+// keepers post one about every 0.4 s), read block by block from a Base mainnet RPC and decoded here. Each update is
+// signed by Pyth; ClashyArena checks the signature with Pyth Pro's verifier on Base before it uses a price, so the relay
+// can't change one. The relay keeps the last few minutes of updates in memory: the keeper submits them to start, knock
+// out and settle games, the app reads the latest prices from /mkt/pyth/marks, and /history samples them once a minute.
+//
+// With a Pyth API key (PYTH_PRO_API_KEY) this could stream 200 ms updates for any feed straight from Pyth Pro; without
+// one, the tape is limited to the ~13 feeds other apps post on Base. Nothing here is made up: if Base can't be read, the
+// tape goes stale and every consumer sees how old it is.
+
+const EVM_MAGIC = '2a22999a';
+const PAYLOAD_MAGIC = '93c7d375';
+const KEEP_MS = 5 * 60_000;
+
+/** Pyth Pro feed ids we know by name (Pyth's public symbol list); anything else on the tape is kept by id. */
+export const FEEDS: Record<number, string> = {
+  1: 'Crypto.BTC/USD', 2: 'Crypto.ETH/USD', 7: 'Crypto.USDC/USD', 271: 'Crypto.VVV/USD', 3183: 'FX.Index.EUR/USD',
+  3188: 'Equity.Index.NVDA/USD', 3191: 'Equity.Index.AAPL/USD', 3192: 'Equity.Index.AMZN/USD', 3194: 'Equity.Index.GOOGL/USD',
+  3262: 'Equity.Index.META/USD', 3264: 'Equity.Index.SNDK/USD', 3316: 'Equity.Index.SPCX/USD', 3618: 'Equity.Index.ANT/USD',
+};
+
+export type TapeUpdate = {
+  /** the full signed update, as ClashyArena takes it */
+  update: `0x${string}`;
+  /** Pyth's timestamp, microseconds */
+  tsMicros: number;
+  /** feed id -> price (plain number, e.g. 61089.44) */
+  prices: Map<number, number>;
+  block: number;
+  tx: string;
+};
+
+const WIDTH: Record<number, number> = { 0: 8, 1: 8, 2: 8, 3: 2, 4: 2, 5: 8, 9: 2, 10: 8, 11: 8 };
+
+/** Every signed Pyth Pro update inside a transaction's calldata. */
+export function decodeUpdates(input: string): { update: `0x${string}`; tsMicros: number; prices: Map<number, number> }[] {
+  const hex = input.startsWith('0x') ? input.slice(2) : input;
+  const out: { update: `0x${string}`; tsMicros: number; prices: Map<number, number> }[] = [];
+  let i = 0;
+  for (;;) {
+    i = hex.indexOf(EVM_MAGIC, i);
+    if (i < 0) break;
+    if (i % 2) { i += 1; continue; } // not on a byte boundary
+    if (i + 142 > hex.length) break;
+    const len = parseInt(hex.slice(i + 138, i + 142), 16);
+    const p = hex.slice(i + 142, i + 142 + len * 2);
+    if (p.length !== len * 2 || p.slice(0, 8) !== PAYLOAD_MAGIC) { i += 8; continue; }
+    try {
+      const b = Buffer.from(p, 'hex');
+      const tsMicros = Number(b.readBigUInt64BE(4));
+      const feeds = b[13]!;
+      let j = 14;
+      const prices = new Map<number, number>();
+      for (let f = 0; f < feeds; f++) {
+        const id = b.readUInt32BE(j); j += 4;
+        const props = b[j]!; j += 1;
+        let price = 0n, expo = 0, hasExpo = false;
+        for (let k = 0; k < props; k++) {
+          const prop = b[j]!; j += 1;
+          if (prop === 0) { price = b.readBigInt64BE(j); j += 8; }
+          else if (prop === 4) { expo = b.readInt16BE(j); hasExpo = true; j += 2; }
+          else if (WIDTH[prop] !== undefined) j += WIDTH[prop]!;
+          else if (prop === 6 || prop === 7 || prop === 8 || prop === 12) j += b[j] ? 9 : 1;
+          else throw new Error(`unknown property ${prop}`);
+        }
+        if (price > 0n && hasExpo) prices.set(id, Number(price) * 10 ** expo);
+      }
+      out.push({ update: `0x${hex.slice(i, i + 142 + len * 2)}`, tsMicros, prices });
+    } catch { /* a truncated or unknown payload: skip it, never guess */ }
+    i += 142 + len * 2;
+  }
+  return out;
+}
+
+type Rpc = (method: string, params: unknown[]) => Promise<unknown>;
+export function rpcClient(url: string): Rpc {
+  let id = 0;
+  return async (method, params) => {
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }), signal: AbortSignal.timeout(15_000) });
+    if (!r.ok) throw new Error(`${url} answered HTTP ${r.status}`);
+    const j = (await r.json()) as { result?: unknown; error?: { message: string } };
+    if (j.error) throw new Error(j.error.message);
+    return j.result;
+  };
+}
+
+const updates: TapeUpdate[] = [];
+const latest = new Map<number, { price: number; ts: number }>();
+let lastBlock = 0;
+let lastReadAt = 0;
+let lastError: string | undefined;
+const listeners = new Set<(u: TapeUpdate) => void>();
+
+export function onTape(f: (u: TapeUpdate) => void) { listeners.add(f); return () => listeners.delete(f); }
+
+/** Latest price per feed (ms timestamps), for /mkt/pyth/marks. */
+export function tapeMarks() {
+  const marks: Record<string, { symbol: string; price: number; ts: number }> = {};
+  for (const [id, m] of latest) marks[String(id)] = { symbol: FEEDS[id] ?? `pyth-pro:${id}`, price: m.price, ts: m.ts };
+  return { at: lastReadAt, block: lastBlock, error: lastError, marks };
+}
+
+/** The first update for `feed` stamped at or after `fromSec` (and no later than `toSec`), or undefined. */
+export function firstAfter(feed: number, fromSec: number, toSec: number): TapeUpdate | undefined {
+  return updates.find((u) => u.prices.has(feed) && u.tsMicros >= fromSec * 1e6 && u.tsMicros <= (toSec + 1) * 1e6 - 1);
+}
+
+/** One update holding both feeds, stamped in [fromSec, toSec]. */
+export function firstWithBoth(a: number, b: number, fromSec: number, toSec: number): TapeUpdate | undefined {
+  return updates.find((u) => u.prices.has(a) && u.prices.has(b) && u.tsMicros >= fromSec * 1e6 && u.tsMicros <= (toSec + 1) * 1e6 - 1);
+}
+
+/** The newest update holding `feed`. */
+export function newest(feed: number): TapeUpdate | undefined {
+  for (let i = updates.length - 1; i >= 0; i--) if (updates[i]!.prices.has(feed)) return updates[i];
+  return undefined;
+}
+
+export function tapeUpdates(): readonly TapeUpdate[] { return updates; }
+
+/** Reads Base mainnet block by block (200 ms blocks), a few blocks per call, and never gives up. */
+export async function runTape(upstreamRpc: string, opts: { log?: (s: string) => void } = {}) {
+  const rpc = rpcClient(upstreamRpc);
+  const log = opts.log ?? (() => {});
+  for (;;) {
+    try {
+      const head = parseInt((await rpc('eth_blockNumber', [])) as string, 16);
+      if (!lastBlock) lastBlock = head - 5;
+      const to = Math.min(head, lastBlock + 5);
+      const blocks = await Promise.all(Array.from({ length: Math.max(0, to - lastBlock) }, (_, k) => rpc('eth_getBlockByNumber', [`0x${(lastBlock + 1 + k).toString(16)}`, true])));
+      for (const blk of blocks as { number: string; transactions: { hash: string; input: string }[] }[]) {
+        if (!blk) continue;
+        const n = parseInt(blk.number, 16);
+        for (const tx of blk.transactions) {
+          if (!tx.input.includes(EVM_MAGIC)) continue;
+          for (const u of decodeUpdates(tx.input)) {
+            const tu: TapeUpdate = { ...u, block: n, tx: tx.hash };
+            const at = updates.findIndex((x) => x.tsMicros > tu.tsMicros);
+            if (at < 0) updates.push(tu); else updates.splice(at, 0, tu);
+            for (const [id, price] of u.prices) {
+              const prev = latest.get(id);
+              if (!prev || prev.ts <= u.tsMicros / 1000) latest.set(id, { price, ts: Math.floor(u.tsMicros / 1000) });
+            }
+            listeners.forEach((f) => f(tu));
+          }
+        }
+        lastBlock = Math.max(lastBlock, n);
+      }
+      lastReadAt = Date.now();
+      lastError = undefined;
+      const cut = Date.now() * 1000 - KEEP_MS * 1000;
+      while (updates.length && updates[0]!.tsMicros < cut) updates.shift();
+      if (to >= head) await new Promise((r) => setTimeout(r, 400));
+    } catch (e) {
+      lastError = (e as Error).message;
+      log(`tape: ${lastError}`);
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+  }
+}

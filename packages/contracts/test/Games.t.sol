@@ -32,7 +32,13 @@ contract RoyaleForkTest is ForkBase {
         uint256 id = _lobby();
         uint256 s = at(t0() + 5);
         vm.warp(tsOf(s));
-        royale.startTour(id, upd(s));
+        // a stranger can't start a table that isn't full before the lobby time is up; the host can
+        bytes memory u0 = upd(s);
+        vm.prank(dave.addr);
+        vm.expectRevert(ClashyRoyale.Unauthorized.selector);
+        royale.startTour(id, u0);
+        vm.prank(alice.addr);
+        royale.startTour(id, u0);
         ClashyRoyale.Tour memory t = royale.tour(id);
         assertEq(t.roundPrice, priceOf(s, ETH));
         uint64 start = t.roundPrice;
@@ -73,7 +79,9 @@ contract RoyaleForkTest is ForkBase {
         uint256 id = _lobby();
         uint256 s = at(t0() + 5);
         vm.warp(tsOf(s));
-        royale.startTour(id, upd(s));
+        bytes memory u0 = upd(s);
+        vm.prank(alice.addr);
+        royale.startTour(id, u0);
         ClashyRoyale.Tour memory t = royale.tour(id);
         vm.warp(uint256(t.roundStartedAt) + 10);
         vm.prank(alice.addr);
@@ -101,7 +109,7 @@ contract RoyaleForkTest is ForkBase {
         vm.prank(bob.addr);
         vm.expectRevert(ClashyRoyale.Unauthorized.selector);
         royale.requestTourCoin{value: fee_}(id);
-        vm.warp(block.timestamp + royale.TOUR_LOBBY_SECS() + 1);
+        vm.warp(block.timestamp + royale.TOUR_LOBBY_SECS() + royale.SETUP_SECS() + 1);
         uint256 b0 = USDC.balanceOf(bob.addr);
         vm.prank(dave.addr);
         royale.cancelTour(id);
@@ -113,7 +121,9 @@ contract RoyaleForkTest is ForkBase {
         uint256 id = _lobby();
         uint256 s = at(t0() + 5);
         vm.warp(tsOf(s));
-        royale.startTour(id, upd(s));
+        bytes memory u0 = upd(s);
+        vm.prank(alice.addr);
+        royale.startTour(id, u0);
         ClashyRoyale.Tour memory t = royale.tour(id);
         vm.expectRevert(ClashyRoyale.NotExpired.selector);
         royale.settleTour(id);

@@ -1,0 +1,226 @@
+// Clashy's relay on Base. Players hold USDC only and sign typed data; the relay pays the gas.
+//   GET  /info              the deployment (contract addresses, chain, coins), the relayer, the Entropy roll fee, faucet on/off
+//   POST /relay             { req, permit? }: an ERC-2771 ForwardRequest the player signed (and optionally a USDC permit for
+//                           the game contract), sent through the forwarder. Only Clashy contracts and player functions pass.
+//   POST /usdc-transfer     an EIP-3009 transferWithAuthorization the player signed (sending USDC out, gasless)
+//   POST /faucet            fork only: 100 test USDC moved from a real USDC holder by impersonation, one claim an hour
+//   GET  /pyth/update?feed= the newest signed Pyth Pro update holding that feed (for moves that carry a price)
+//   GET  /mkt/...           read-only market data cache (mkt.ts)
+//   GET  /history?range=    one sample a minute of the Pyth-on-Base prices
+// The keeper (keeper.ts) runs in the same process. Nothing is mocked: a step that can't be done answers with why.
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { readFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createPublicClient, createWalletClient, decodeFunctionData, http, parseUnits, type Address, type Hex } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { arenaAbi, royaleAbi, clansAbi, profilesAbi, socialAbi, stashAbi, forwarderAbi } from './abi.gen.ts';
+import { ADDR, chainFor } from './config.ts';
+import { forkKeys, hashChain } from './deploy.ts';
+import { startKeeper, type Deployment } from './keeper.ts';
+import { runTape, tapeMarks, newest, FEEDS } from './tape.ts';
+import { mkt } from './mkt.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '../../..');
+const PORT = Number(process.env.CLASHY_RELAY_PORT ?? 8797);
+const RPC = process.env.CLASHY_RPC ?? 'http://127.0.0.1:8762';
+const UPSTREAM = process.env.CLASHY_UPSTREAM_RPC ?? 'https://base-rpc.publicnode.com';
+const DEPLOYMENT = process.env.CLASHY_DEPLOYMENT ?? join(root, 'deployments/fork.json');
+const log = (s: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`);
+
+const d = JSON.parse(readFileSync(DEPLOYMENT, 'utf8')) as Deployment & { relayer: Address; keeper: Address; stash: Address };
+const IS_FORK = d.chainId !== 8453;
+const chain = chainFor(d.chainId, RPC);
+const pub = createPublicClient({ chain, transport: http(RPC) });
+const keys = IS_FORK ? forkKeys() : null;
+const keyOf = (fork: Hex | undefined, env: string) => {
+  const k = fork ?? (process.env[env] as Hex | undefined);
+  if (!k) throw new Error(`Setup required: ${env} is not set`);
+  return privateKeyToAccount(k);
+};
+const relayer = createWalletClient({ account: keyOf(keys?.relayer, 'CLASHY_RELAYER_KEY'), chain, transport: http(RPC) });
+const keeper = createWalletClient({ account: keyOf(keys?.keeper, 'CLASHY_KEEPER_KEY'), chain, transport: http(RPC) });
+
+// ------------------------------------------------------------------ what the relay will send
+const TARGETS: Record<string, { abi: readonly unknown[]; fns: string[] }> = {
+  [d.arena.toLowerCase()]: { abi: arenaAbi, fns: ['openDuel', 'joinDuel', 'cancelDuel', 'commitPick', 'revealPick', 'abortDuel', 'claimKnockout', 'settleDuel', 'startDuel'] },
+  [d.royale.toLowerCase()]: { abi: royaleAbi, fns: ['createTour', 'joinTour', 'requestTourCoin', 'callRound', 'cancelTour', 'startTour', 'resolveRound', 'settleTour'] },
+  [d.clans.toLowerCase()]: { abi: clansAbi, fns: ['createClan', 'joinClan', 'leaveClan', 'depositChest', 'withdrawChest', 'propose', 'vote', 'executeProposal', 'rejectProposal', 'closePosition', 'declareWar', 'acceptWar', 'cancelWar', 'settleWar'] },
+  [d.profiles.toLowerCase()]: { abi: profilesAbi, fns: ['createProfile', 'setAvatar', 'setDailyLimit', 'setSaving', 'takeBreak'] },
+  [d.stash.toLowerCase()]: { abi: stashAbi, fns: ['setGoal', 'save', 'withdraw', 'invest', 'sell', 'withdrawShares'] },
+  [d.social.toLowerCase()]: { abi: socialAbi, fns: ['post', 'like', 'message'] },
+};
+const PAYS_ROLL = new Set(['joinDuel', 'requestTourCoin']);
+const usdcAbi = [
+  { type: 'function', name: 'permit', stateMutability: 'nonpayable', inputs: [{ type: 'address' }, { type: 'address' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint8' }, { type: 'bytes32' }, { type: 'bytes32' }], outputs: [] },
+  { type: 'function', name: 'transferWithAuthorization', stateMutability: 'nonpayable', inputs: [{ type: 'address' }, { type: 'address' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'bytes32' }, { type: 'uint8' }, { type: 'bytes32' }, { type: 'bytes32' }], outputs: [] },
+  { type: 'function', name: 'transfer', stateMutability: 'nonpayable', inputs: [{ type: 'address' }, { type: 'uint256' }], outputs: [{ type: 'bool' }] },
+  { type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] },
+] as const;
+
+class Refused extends Error { status = 400; }
+const rollFee = () => pub.readContract({ address: d.arena, abi: arenaAbi, functionName: 'rollFee' });
+
+/** Per wallet: at most 30 relayed sends a minute (a whole duel is 4 sends per player). */
+const rate = new Map<string, number[]>();
+function limit(who: string, n = 30) {
+  const t = Date.now();
+  const xs = (rate.get(who) ?? []).filter((x) => t - x < 60_000);
+  if (xs.length >= n) throw Object.assign(new Refused('Too many moves in a minute; wait a moment'), { status: 429 });
+  xs.push(t);
+  rate.set(who, xs);
+}
+
+let sendQueue: Promise<unknown> = Promise.resolve();
+/** The relayer sends one transaction at a time, so its nonces never collide. */
+function serial<T>(f: () => Promise<T>): Promise<T> {
+  const run = sendQueue.then(f, f);
+  sendQueue = run.catch(() => undefined);
+  return run;
+}
+
+type Req = { from: Address; to: Address; value: string; gas: string; deadline: number; data: Hex; signature: Hex };
+type Permit = { value: string; deadline: string; v: number; r: Hex; s: Hex };
+
+async function relay(body: { req?: Req; permit?: Permit }) {
+  const q = body.req;
+  if (!q) throw new Refused('Missing req');
+  const target = TARGETS[q.to?.toLowerCase?.() ?? ''];
+  if (!target) throw new Refused('The relay only sends to Clashy contracts');
+  let fn: string;
+  try { fn = decodeFunctionData({ abi: target.abi as never, data: q.data }).functionName as string; } catch { throw new Refused('Unreadable call'); }
+  if (!target.fns.includes(fn)) throw new Refused(`The relay doesn't send ${fn}`);
+  const value = BigInt(q.value);
+  if (value > 0n) {
+    if (!PAYS_ROLL.has(fn)) throw new Refused('Only the coin roll carries ETH');
+    if (value > (await rollFee()) * 2n) throw new Refused('Roll fee too high');
+  }
+  limit(q.from.toLowerCase());
+  const request = { from: q.from, to: q.to, value, gas: BigInt(q.gas), deadline: Number(q.deadline), data: q.data, signature: q.signature };
+  const ok = await pub.readContract({ address: d.forwarder, abi: forwarderAbi, functionName: 'verify', args: [request] });
+  if (!ok) throw new Refused('Signature, nonce or deadline is not valid for this request');
+  const t0 = Date.now();
+  return serial(async () => {
+    if (body.permit) {
+      const p = body.permit;
+      const h = await relayer.writeContract({ address: d.usdc, abi: usdcAbi, functionName: 'permit', args: [q.from, q.to, BigInt(p.value), BigInt(p.deadline), p.v, p.r, p.s] });
+      const pr = await pub.waitForTransactionReceipt({ hash: h });
+      if (pr.status !== 'success') throw new Refused('The USDC permit was refused');
+    }
+    // simulate first: a revert comes back with the contract's own error, and costs the relayer nothing
+    await pub.simulateContract({ account: relayer.account, address: d.forwarder, abi: forwarderAbi, functionName: 'execute', args: [request], value }).catch((e: Error) => {
+      throw new Refused(revertText(e, target.abi));
+    });
+    const hash = await relayer.writeContract({ address: d.forwarder, abi: forwarderAbi, functionName: 'execute', args: [request], value });
+    const r = await pub.waitForTransactionReceipt({ hash });
+    if (r.status !== 'success') throw new Refused(`${fn} reverted on chain (${hash})`);
+    log(`relay ${fn} for ${q.from.slice(0, 8)} ${hash} ${Date.now() - t0} ms`);
+    return { hash, block: Number(r.blockNumber), ms: Date.now() - t0 };
+  });
+}
+
+/** The contract's own custom error name and arguments, not viem's wrapper. */
+function revertText(e: Error, _abi: readonly unknown[]): string {
+  const m = e.message;
+  const custom = /reverted with the following signature:\s*(0x[0-9a-f]{8})|Error: ([A-Za-z]+\([^)]*\))|reverted with reason string '([^']+)'|reason: ([^\n]+)/.exec(m);
+  if (custom) return (custom[2] ?? custom[3] ?? custom[4] ?? custom[1] ?? m).trim();
+  return m.split('\n').find((l) => /revert|Error/.test(l))?.trim() ?? m.split('\n')[0]!;
+}
+
+async function usdcTransfer(b: { from: Address; to: Address; value: string; validAfter: string; validBefore: string; nonce: Hex; v: number; r: Hex; s: Hex }) {
+  limit(b.from.toLowerCase(), 10);
+  return serial(async () => {
+    const hash = await relayer.writeContract({ address: d.usdc, abi: usdcAbi, functionName: 'transferWithAuthorization', args: [b.from, b.to, BigInt(b.value), BigInt(b.validAfter), BigInt(b.validBefore), b.nonce, b.v, b.r, b.s] });
+    const r = await pub.waitForTransactionReceipt({ hash });
+    if (r.status !== 'success') throw new Refused('USDC transfer reverted');
+    return { hash };
+  });
+}
+
+const faucetAt = new Map<string, number>();
+async function faucet(b: { owner?: Address }) {
+  if (!IS_FORK) throw new Refused('No faucet on Base mainnet');
+  const owner = b.owner;
+  if (!owner || !/^0x[0-9a-fA-F]{40}$/.test(owner)) throw new Refused('owner must be an address');
+  const last = faucetAt.get(owner.toLowerCase()) ?? 0;
+  if (Date.now() - last < 3_600_000) throw Object.assign(new Refused('One faucet claim an hour per wallet'), { status: 429 });
+  faucetAt.set(owner.toLowerCase(), Date.now());
+  return serial(async () => {
+    // the holder is a contract with no ETH on the fork: give it gas money (fork only), then move real USDC out of it
+    await pub.request({ method: 'anvil_setBalance' as never, params: [ADDR.usdcHolder, '0xDE0B6B3A7640000'] as never });
+    await pub.request({ method: 'anvil_impersonateAccount' as never, params: [ADDR.usdcHolder] as never });
+    const w = createWalletClient({ account: ADDR.usdcHolder, chain, transport: http(RPC) });
+    const hash = await w.writeContract({ address: d.usdc, abi: usdcAbi, functionName: 'transfer', args: [owner, parseUnits('100', 6)] });
+    await pub.waitForTransactionReceipt({ hash });
+    await pub.request({ method: 'anvil_stopImpersonatingAccount' as never, params: [ADDR.usdcHolder] as never });
+    log(`faucet 100 USDC -> ${owner.slice(0, 8)} ${hash}`);
+    return { usdc: 100, hash };
+  });
+}
+
+// ------------------------------------------------------------------ history (one sample a minute)
+const HIST = join(root, 'packages/relay/.fork/history.jsonl');
+const RANGES: Record<string, number> = { '1h': 3_600, '24h': 86_400, '7d': 7 * 86_400 };
+function sample() {
+  const m = tapeMarks();
+  const p: Record<string, number> = {};
+  for (const c of d.coins) { const x = m.marks[String(c.feedId)]; if (x && Date.now() - x.ts < 60_000) p[c.symbol] = x.price; }
+  if (!Object.keys(p).length) return;
+  mkdirSync(dirname(HIST), { recursive: true });
+  appendFileSync(HIST, JSON.stringify({ t: Math.floor(Date.now() / 1000), p }) + '\n');
+}
+function history(range: string | null) {
+  const secs = RANGES[range ?? ''];
+  if (!secs) throw new Refused(`range must be one of ${Object.keys(RANGES).join(', ')}`);
+  const all = existsSync(HIST) ? readFileSync(HIST, 'utf8').split('\n').flatMap((l) => { try { return [JSON.parse(l) as { t: number; p: Record<string, number> }]; } catch { return []; } }) : [];
+  const since = Math.floor(Date.now() / 1000) - secs;
+  const pts = all.filter((s) => s.t >= since);
+  const step = Math.max(1, Math.ceil(pts.length / 300));
+  return { range, every: 60, first: all[0]?.t ?? null, last: all.at(-1)?.t ?? null, count: pts.length, points: pts.filter((_, i) => i % step === 0) };
+}
+
+// ------------------------------------------------------------------ http
+function send(res: ServerResponse, status: number, body: unknown, type = 'application/json') {
+  res.writeHead(status, { 'content-type': type, 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization' });
+  res.end(typeof body === 'string' ? body : JSON.stringify(body, (_, v) => (typeof v === 'bigint' ? v.toString() : v)));
+}
+async function readBody(req: IncomingMessage) {
+  let s = '';
+  for await (const c of req) { s += c; if (s.length > 64_000) throw new Refused('Body too large'); }
+  try { return JSON.parse(s || '{}'); } catch { throw new Refused('Body must be JSON'); }
+}
+
+createServer(async (req, res) => {
+  const url = new URL(req.url ?? '/', 'http://x');
+  try {
+    if (req.method === 'OPTIONS') return send(res, 204, '');
+    if (req.method === 'GET' && url.pathname === '/info') {
+      const [fee, ethBal] = await Promise.all([rollFee(), pub.getBalance({ address: relayer.account.address })]);
+      return send(res, 200, { ...d, rpc: IS_FORK ? RPC : 'https://mainnet.base.org', fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), tape: { at: tapeMarks().at, block: tapeMarks().block, error: tapeMarks().error } });
+    }
+    if (req.method === 'POST' && url.pathname === '/relay') return send(res, 200, await relay(await readBody(req)));
+    if (req.method === 'POST' && url.pathname === '/usdc-transfer') return send(res, 200, await usdcTransfer(await readBody(req)));
+    if (req.method === 'POST' && url.pathname === '/faucet') return send(res, 200, await faucet(await readBody(req)));
+    if (req.method === 'GET' && url.pathname === '/pyth/update') {
+      const f = Number(url.searchParams.get('feed'));
+      const u = newest(f);
+      if (!u) return send(res, 503, { error: `No signed price for ${FEEDS[f] ?? f} on the Base tape yet` });
+      return send(res, 200, { feed: f, update: u.update, ts: Math.floor(u.tsMicros / 1000), price: u.prices.get(f), tx: u.tx, block: u.block });
+    }
+    if (req.method === 'GET' && url.pathname === '/history') return send(res, 200, history(url.searchParams.get('range')));
+    if (req.method === 'GET' && url.pathname.startsWith('/mkt/')) {
+      const r = await mkt(url.pathname.slice(4) + url.search);
+      return send(res, r.status, r.body, r.contentType);
+    }
+    send(res, 404, { error: 'not found' });
+  } catch (e) {
+    const status = (e as { status?: number }).status ?? 500;
+    if (status >= 500) log(`error ${url.pathname}: ${(e as Error).message.split('\n')[0]}`);
+    send(res, status, { error: (e as Error).message.split('\n')[0] });
+  }
+}).listen(PORT, () => log(`Clashy relay on :${PORT} · ${IS_FORK ? 'Base mainnet fork' : 'Base mainnet'} ${RPC} · tape from ${UPSTREAM}`));
+
+runTape(UPSTREAM, { log });
+setInterval(sample, 60_000);
+startKeeper({ pub: pub as never, wallet: keeper as never, chain, d, providerChain: IS_FORK && keys ? hashChain(keys.providerSeed) : undefined, log });
