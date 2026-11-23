@@ -12,6 +12,7 @@ import {ClashyArena} from "../src/ClashyArena.sol";
 import {ClashyRoyale} from "../src/ClashyRoyale.sol";
 import {ClashyClans} from "../src/ClashyClans.sol";
 import {ClashySocial} from "../src/ClashySocial.sol";
+import {ClashyStash, ISwapRouter02} from "../src/ClashyStash.sol";
 
 /// The parts of the deployed Entropy contract the tests drive as a provider.
 interface IEntropyProvider {
@@ -41,6 +42,9 @@ abstract contract ForkBase is Test {
     ClashyRoyale royale;
     ClashyClans clans;
     ClashySocial social;
+    ClashyStash stash;
+    ISwapRouter02 constant ROUTER = ISwapRouter02(0x2626664c2603336E57B271c5C0b26F421741e481);
+    address constant NVDAC = 0xb20000000000000000000078ee7ce2fE4908108C;
 
     address owner = makeAddr("owner");
     address treasury = makeAddr("treasury");
@@ -79,7 +83,11 @@ abstract contract ForkBase is Test {
         royale = new ClashyRoyale(address(forwarder), USDC, PYTH, ENTROPY, profiles, arena);
         clans = new ClashyClans(address(forwarder), USDC, PYTH, profiles, arena);
         social = new ClashySocial(address(forwarder), profiles, clans);
+        stash = new ClashyStash(address(forwarder), USDC, ROUTER, profiles, owner);
+        vm.prank(owner);
+        stash.list(NVDAC, 3000);
         vm.startPrank(owner);
+        profiles.setGame(address(stash), true);
         profiles.setGame(address(arena), true);
         profiles.setGame(address(royale), true);
         profiles.setGame(address(clans), true);
@@ -112,6 +120,7 @@ abstract contract ForkBase is Test {
             USDC.approve(address(arena), type(uint256).max);
             USDC.approve(address(royale), type(uint256).max);
             USDC.approve(address(clans), type(uint256).max);
+            USDC.approve(address(stash), type(uint256).max);
             profiles.createProfile(string.concat("p_", vm.toString(i)), uint8(i));
             vm.stopPrank();
             if (ws[i].addr != carol.addr) vm.deal(ws[i].addr, 1 ether); // carol stays gasless
@@ -202,7 +211,7 @@ contract DuelForkTest is ForkBase {
     /// Opens and joins a Knockout duel, reveals the roll, seals and reveals both picks at `armTs`.
     function _liveKnockout(uint8 sideA, uint16 levA, uint8 sideB, uint16 levB, uint32 len, uint256 startIdx) internal returns (uint256 id, uint8 c) {
         vm.prank(alice.addr);
-        id = arena.openDuel(0, uint64(STAKE), 0x8A, len, 600); // ETH, NVDA, META pool
+        id = arena.openDuel(0, uint64(STAKE), 0x8A, len, 600, 0); // ETH, NVDA, META pool
         vm.recordLogs();
         uint256 fee_ = fee();
         vm.prank(bob.addr);
@@ -323,7 +332,7 @@ contract DuelForkTest is ForkBase {
     function test_attack_stalePriceRefused() public {
         uint256 s = at(t0() + 25);
         vm.prank(alice.addr);
-        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 40, 600); // Coin clash: ETH or NVDA
+        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 40, 600, 0); // Coin clash: ETH or NVDA
         vm.prank(bob.addr);
         arena.joinDuel(id);
         _pick(id, alice.addr, 1, 1, 5, "a");
@@ -351,7 +360,7 @@ contract DuelForkTest is ForkBase {
     function test_coinClash_eachPicksOwnCoin() public {
         uint256 s = at(t0() + 5);
         vm.prank(alice.addr);
-        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 30, 600);
+        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 30, 600, 0);
         vm.prank(bob.addr);
         arena.joinDuel(id);
         _pick(id, alice.addr, 1, 1, 10, "a"); // ETH long
@@ -377,7 +386,7 @@ contract DuelForkTest is ForkBase {
     function test_attack_replayedMoveRefused() public {
         // a pick signed once through the forwarder can't be sent again
         vm.prank(alice.addr);
-        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 30, 600);
+        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 30, 600, 0);
         vm.prank(bob.addr);
         arena.joinDuel(id);
         bytes32 h = arena.pickHash(id, alice.addr, 1, 1, 5, keccak256("a"));
@@ -419,7 +428,7 @@ contract DuelForkTest is ForkBase {
     function test_attack_griefNeverStarts_refunds() public {
         // bob joins and then never seals a pick: after the setup window anyone refunds both, no rake
         vm.prank(alice.addr);
-        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 30, 600);
+        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 30, 600, 0);
         vm.prank(bob.addr);
         arena.joinDuel(id);
         _pick(id, alice.addr, 1, 1, 5, "a");
@@ -438,7 +447,7 @@ contract DuelForkTest is ForkBase {
     function test_attack_griefRevealWithheld_forfeits() public {
         // both seal, only alice reveals: after the reveal window alice takes the pot minus rake
         vm.prank(alice.addr);
-        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 30, 600);
+        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 30, 600, 0);
         vm.prank(bob.addr);
         arena.joinDuel(id);
         _pick(id, alice.addr, 1, 1, 5, "a");
@@ -456,7 +465,7 @@ contract DuelForkTest is ForkBase {
 
     function test_attack_rollNeverAnswered_refunds() public {
         vm.prank(alice.addr);
-        uint256 id = arena.openDuel(0, uint64(STAKE), 0x0A, 30, 600);
+        uint256 id = arena.openDuel(0, uint64(STAKE), 0x0A, 30, 600, 0);
         uint256 fee_ = fee();
         vm.prank(bob.addr);
         arena.joinDuel{value: fee_}(id);
@@ -481,7 +490,7 @@ contract DuelForkTest is ForkBase {
 
     function test_attack_openChallengeExpires_refundNoRake() public {
         vm.prank(alice.addr);
-        uint256 id = arena.openDuel(0, uint64(STAKE), 0x0A, 30, 60);
+        uint256 id = arena.openDuel(0, uint64(STAKE), 0x0A, 30, 60, 0);
         vm.prank(dave.addr);
         vm.expectRevert(ClashyArena.NotExpired.selector);
         arena.cancelDuel(id);
@@ -496,9 +505,24 @@ contract DuelForkTest is ForkBase {
         assertEq(USDC.balanceOf(alice.addr) - a0, STAKE);
     }
 
+    function test_perpsDuel_fixedLeverageEnforced() public {
+        // a perps clash opened at 25x: both must pick 25x, so the board shows the real risk before anyone joins
+        vm.prank(alice.addr);
+        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 30, 600, 25);
+        assertEq(arena.duel(id).duelLev, 25);
+        vm.prank(bob.addr);
+        arena.joinDuel(id);
+        _pick(id, alice.addr, 1, 1, 25, "a");
+        _pick(id, bob.addr, 1, 2, 50, "b"); // seals 50x
+        _reveal(id, alice.addr, 1, 1, 25, "a");
+        vm.prank(bob.addr);
+        vm.expectRevert(ClashyArena.BadLeverage.selector);
+        arena.revealPick(id, 1, 2, 50, keccak256("b"));
+    }
+
     function test_attack_cannotJoinOwnDuel() public {
         vm.prank(alice.addr);
-        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 30, 600);
+        uint256 id = arena.openDuel(1, uint64(STAKE), 0x0A, 30, 600, 0);
         vm.prank(alice.addr);
         vm.expectRevert(ClashyArena.SelfJoin.selector);
         arena.joinDuel(id);
@@ -514,15 +538,15 @@ contract DuelForkTest is ForkBase {
         vm.prank(alice.addr);
         profiles.setDailyLimit(15e6);
         vm.prank(alice.addr);
-        arena.openDuel(1, 10e6, 0x0A, 30, 600);
+        arena.openDuel(1, 10e6, 0x0A, 30, 600, 0);
         vm.prank(alice.addr);
         vm.expectRevert(abi.encodeWithSelector(ClashyProfiles.DailyLimit.selector, uint64(15e6), uint64(20e6)));
-        arena.openDuel(1, 10e6, 0x0A, 30, 600);
+        arena.openDuel(1, 10e6, 0x0A, 30, 600, 0);
         vm.prank(bob.addr);
         profiles.takeBreak(1 days);
         vm.prank(bob.addr);
         vm.expectRevert();
-        arena.openDuel(1, 10e6, 0x0A, 30, 600);
+        arena.openDuel(1, 10e6, 0x0A, 30, 600, 0);
     }
 
     function test_gasless_openThroughForwarderWithPermit() public {
@@ -540,7 +564,7 @@ contract DuelForkTest is ForkBase {
         vm.startPrank(keeper);
         (bool ok,) = address(USDC).call(abi.encodeWithSignature("permit(address,address,uint256,uint256,uint8,bytes32,bytes32)", c, address(arena), 20e6, deadline, v, r, s));
         assertTrue(ok, "permit");
-        ERC2771Forwarder.ForwardRequestData memory req = _signed(carol, address(arena), abi.encodeCall(ClashyArena.openDuel, (1, 20e6, 0x0A, 30, 600)));
+        ERC2771Forwarder.ForwardRequestData memory req = _signed(carol, address(arena), abi.encodeCall(ClashyArena.openDuel, (1, 20e6, 0x0A, 30, 600, 0)));
         forwarder.execute(req);
         vm.stopPrank();
         assertEq(arena.duel(0).creator, c);

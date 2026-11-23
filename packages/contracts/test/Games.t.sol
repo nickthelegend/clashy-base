@@ -7,6 +7,7 @@ import {ClashyRoyale} from "../src/ClashyRoyale.sol";
 import {ClashyClans} from "../src/ClashyClans.sol";
 import {ClashySocial} from "../src/ClashySocial.sol";
 import {ClashyProfiles} from "../src/ClashyProfiles.sol";
+import {ClashyStash} from "../src/ClashyStash.sol";
 
 contract RoyaleForkTest is ForkBase {
     uint64 constant ENTRY = 5e6;
@@ -263,4 +264,61 @@ contract SocialForkTest is ForkBase {
         vm.expectRevert(ClashyProfiles.BadHandle.selector);
         profiles.createProfile("Bad Name", 1);
     }
+}
+
+interface IQuoterV2 {
+    struct QuoteExactInputSingleParams {
+        address tokenIn;
+        address tokenOut;
+        uint256 amountIn;
+        uint24 fee;
+        uint160 sqrtPriceLimitX96;
+    }
+
+    function quoteExactInputSingle(QuoteExactInputSingleParams memory params) external returns (uint256, uint160, uint32, uint256);
+}
+
+contract StashForkTest is ForkBase {
+    IQuoterV2 constant QUOTER = IQuoterV2(0x3d4e44Eb1374240CE5F1B871ab261CD16335B76a);
+
+    function test_stash_saveBuySellRealNvdaOnUniswap() public {
+        vm.startPrank(alice.addr);
+        stash.save(30e6, 0);
+        stash.save(2e6, 1);
+        (uint256 q,,,) = QUOTER.quoteExactInputSingle(IQuoterV2.QuoteExactInputSingleParams(address(USDC), NVDAC, 10e6, 3000, 0));
+        assertGt(q, 0, "the real NVDAc pool quotes");
+        uint128 got = stash.invest(NVDAC, 10e6, uint128(q * 97 / 100));
+        assertEq(got, q, "filled at the quote");
+        (uint128 shares, uint128 cost,,) = stash.holdings(alice.addr, NVDAC);
+        assertEq(shares, got);
+        assertEq(cost, 10e6);
+        // NVDAc is a real B20 token with 8 decimals: 10 USDC buys a fraction of a share near the live price
+        assertGt(uint256(got), 1e5);
+        uint64 out = stash.sell(NVDAC, got / 2, 1);
+        (shares, cost,,) = stash.holdings(alice.addr, NVDAC);
+        assertEq(shares, got - got / 2);
+        assertGt(out, 4e6, "half comes back close to 5 USDC after the 0.3% fee and price impact");
+        stash.withdrawShares(NVDAC, shares);
+        assertEq(IERC20Like(NVDAC).balanceOf(alice.addr), shares, "shares in alice's own wallet");
+        (,, uint64 bal,,,,,,) = stash.jars(alice.addr);
+        stash.withdraw(bal);
+        vm.stopPrank();
+        assertEq(USDC.balanceOf(address(stash)), 0);
+        // nobody else can move alice's jar or shares
+        vm.prank(bob.addr);
+        vm.expectRevert(ClashyStash.NotEnough.selector);
+        stash.withdraw(1);
+    }
+
+    function test_stash_unlistedStockRefused() public {
+        vm.startPrank(alice.addr);
+        stash.save(5e6, 0);
+        vm.expectRevert(ClashyStash.NotListed.selector);
+        stash.invest(address(0xb2000000000000000000001e800a7f5189430cD0), 1e6, 0);
+        vm.stopPrank();
+    }
+}
+
+interface IERC20Like {
+    function balanceOf(address) external view returns (uint256);
 }

@@ -99,6 +99,7 @@ contract ClashyArena is ERC2771Context, Ownable2Step, ReentrancyGuard, EntropyCo
         bool vrfPending;
         uint8 winner; // 0 draw/none, 1 creator, 2 joiner
         uint8 ko; // 0 none, 1 creator knocked out, 2 joiner knocked out, 3 both at once
+        uint16 duelLev; // the leverage both players must pick (shown on the board before anyone joins); 0 = free
         uint8[2] coin;
         uint8[2] side;
         uint16[2] lev;
@@ -119,7 +120,7 @@ contract ClashyArena is ERC2771Context, Ownable2Step, ReentrancyGuard, EntropyCo
     uint256 public escrowed;
 
     // ------------------------------------------------------------------ events
-    event DuelOpened(uint256 indexed id, address indexed creator, uint8 mode, uint64 stake, uint16 poolMask, uint32 lenSecs, uint40 expiresAt);
+    event DuelOpened(uint256 indexed id, address indexed creator, uint8 mode, uint64 stake, uint16 poolMask, uint32 lenSecs, uint40 expiresAt, uint16 duelLev);
     event DuelJoined(uint256 indexed id, address indexed joiner, uint64 entropySeq);
     event DuelCancelled(uint256 indexed id);
     event CoinRolled(uint256 indexed id, uint8 coin, bytes32 randomness);
@@ -242,7 +243,12 @@ contract ClashyArena is ERC2771Context, Ownable2Step, ReentrancyGuard, EntropyCo
 
     /// Opens a duel and escrows the creator's stake. A short expiry is a quick-match ticket; a long one is an open
     /// challenge on the board. `poolMask` is the coins it may roll (Knockout) or the coins players may pick (Coin clash).
-    function openDuel(uint8 mode, uint64 stake, uint16 poolMask, uint32 lenSecs, uint64 expiresIn) external nonReentrant returns (uint256 id) {
+    function openDuel(uint8 mode, uint64 stake, uint16 poolMask, uint32 lenSecs, uint64 expiresIn, uint16 duelLev)
+        external
+        nonReentrant
+        returns (uint256 id)
+    {
+        if (duelLev > MAX_LEVERAGE) revert BadLeverage();
         if (mode > MODE_COIN_CLASH) revert BadMode();
         if (stake < MIN_STAKE) revert StakeTooLow();
         if (lenSecs < MIN_DUEL_SECS || lenSecs > MAX_DUEL_SECS) revert BadLength();
@@ -261,7 +267,8 @@ contract ClashyArena is ERC2771Context, Ownable2Step, ReentrancyGuard, EntropyCo
         d.lenSecs = lenSecs;
         d.expiresAt = uint40(block.timestamp + expiresIn);
         d.coin = [NO_COIN, NO_COIN];
-        emit DuelOpened(id, me, mode, stake, poolMask, lenSecs, d.expiresAt);
+        d.duelLev = duelLev;
+        emit DuelOpened(id, me, mode, stake, poolMask, lenSecs, d.expiresAt, duelLev);
     }
 
     /// Takes the other side and escrows the same stake. A Knockout duel asks Pyth Entropy to roll the coin here
@@ -318,7 +325,7 @@ contract ClashyArena is ERC2771Context, Ownable2Step, ReentrancyGuard, EntropyCo
         if (d.picksCommitted != 3) revert CommitsPending();
         if (block.timestamp > d.matchedAt + SETUP_SECS + REVEAL_SECS) revert StepClosed();
         if (side != LONG && side != SHORT) revert BadSide();
-        if (lev < 1 || lev > MAX_LEVERAGE) revert BadLeverage();
+        if (lev < 1 || lev > MAX_LEVERAGE || (d.duelLev != 0 && lev != d.duelLev)) revert BadLeverage();
         address me = _msgSender();
         uint256 i = _index(d, me);
         if (d.picksRevealed & (1 << i) != 0) revert AlreadyDone();

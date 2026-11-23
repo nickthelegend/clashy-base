@@ -45,6 +45,8 @@ contract ClashyProfiles is ERC2771Context, Ownable2Step {
         uint32 lastActiveDay;
         uint16 dayStreak;
         uint16 bestDayStreak;
+        uint16 saveBps; // share of each win the app moves to the Stash (the player's own setting)
+        uint64 roundupStep; // round payments up to this step and save the change (USDC units; 0 = off)
     }
 
     mapping(address => Player) public players;
@@ -58,6 +60,7 @@ contract ClashyProfiles is ERC2771Context, Ownable2Step {
     event AvatarSet(address indexed owner, uint8 avatar);
     event LimitsSet(address indexed owner, uint64 dailyLimit, uint64 pendingLimit, uint40 pendingAt);
     event BreakTaken(address indexed owner, uint40 until);
+    event SavingSet(address indexed owner, uint16 saveBps, uint64 roundupStep);
     event Result(address indexed a, address indexed b, uint8 winner, int32 ratingA, int32 ratingB);
     event GameSet(address indexed game, bool allowed);
 
@@ -67,6 +70,7 @@ contract ClashyProfiles is ERC2771Context, Ownable2Step {
     error NoProfile();
     error BadAvatar();
     error BadBreak();
+    error BadSaveShare();
     error NotGame();
     error OnBreak(uint40 until);
     error DailyLimit(uint64 limit, uint64 after_);
@@ -96,7 +100,8 @@ contract ClashyProfiles is ERC2771Context, Ownable2Step {
         uint32 today = _day(block.timestamp);
         profiles[me] = Profile({
             name: h, avatar: avatar, number: profileCount, createdAt: uint40(block.timestamp), dailyLimit: DEFAULT_DAILY_LIMIT,
-            pendingLimit: 0, pendingAt: 0, day: today, stakedToday: 0, breakUntil: 0, lastActiveDay: 0, dayStreak: 0, bestDayStreak: 0
+            pendingLimit: 0, pendingAt: 0, day: today, stakedToday: 0, breakUntil: 0, lastActiveDay: 0, dayStreak: 0, bestDayStreak: 0,
+            saveBps: 0, roundupStep: 0
         });
         profileCount++;
         _ensurePlayer(me);
@@ -123,6 +128,27 @@ contract ClashyProfiles is ERC2771Context, Ownable2Step {
             p.pendingAt = uint40(block.timestamp + LIMIT_RAISE_DELAY);
         }
         emit LimitsSet(_msgSender(), p.dailyLimit, p.pendingLimit, p.pendingAt);
+    }
+
+    /// How the app saves for this player: a share of each win, and round-ups on payments.
+    function setSaving(uint16 saveBps, uint64 roundupStep) external {
+        if (saveBps > 10_000) revert BadSaveShare();
+        Profile storage p = _profile(_msgSender());
+        p.saveBps = saveBps;
+        p.roundupStep = roundupStep;
+        emit SavingSet(_msgSender(), saveBps, roundupStep);
+    }
+
+    /// Marks a day active (a save counts toward the day streak, like a stake). Games and the Stash call it.
+    function markActive(address who) external onlyGame {
+        Profile storage p = profiles[who];
+        if (p.createdAt == 0) return;
+        uint32 today = _day(block.timestamp);
+        if (p.lastActiveDay != today) {
+            p.dayStreak = p.lastActiveDay + 1 == today ? p.dayStreak + 1 : 1;
+            if (p.dayStreak > p.bestDayStreak) p.bestDayStreak = p.dayStreak;
+            p.lastActiveDay = today;
+        }
     }
 
     /// A break from staking. It can be extended, never shortened.
