@@ -7,7 +7,7 @@ clients, stub RPCs or fake prices:
 - **Randomness:** the real Pyth Entropy `0x6E7D…81bb`.
 - **Stocks:** Coinbase's B20 stock tokens, traded in their live Uniswap v3 pools.
 
-Counts below are from real runs on Nov 24 2026.
+Counts below are from real runs on Nov 24–25 2026.
 
 | Suite | Command | Result |
 |---|---|---|
@@ -55,9 +55,25 @@ Last run (Nov 24 2026, 21:17 UTC):
 
 Relayed moves landed in 12–30 ms, or 0.5–1 s when a USDC permit goes first.
 
+## Screens at 375 and 1440 (manual, Nov 25 2026)
+
+The production web build (`app/dist`, served by `scripts/serve-web.mjs`) was checked against the running fork stack in
+a real browser. Each route was checked for horizontal page overflow and for `undefined`, `NaN`, `Cannot read` or
+`[object` in its text:
+- **375 × 812:** all 28 routes pass. The only wide elements are carousels that scroll on purpose.
+- **1440 × 900:** 12 routes pass, with 0 px overflow and no bad text: home, clash, the ETH-PERP desk, Royale, squads,
+  Stash, the NVIDIA page, wallet, play, profile, leaderboard and chats. The tab screens use the desktop three-column
+  layout; game and detail screens stay a centred column.
+
+`node packages/relay/test/seed.ts` fills a fresh fork with real activity through the relay first: three wallets, calls
+on the board, a squad with deposits and a chat message, an open clash and a Royale lobby. Screens:
+`grokbot/shots/clashy-base/INDEX.md` (375 px) and `grokbot/shots/clashy-base/desktop/` (1440 px).
+
 ## Not covered yet
 
 - The app's screens were run on the fork in the production web build, with real moves: sign-up, three duels (one
   refunded after it missed its price window, two settled or live), a Stash buy of real NVDAc, a squad with a deposit, a
   passed vote and a live chest trade, plus a coin clash (NVIDIA vs ETH) won and shared to the calls board. See `grokbot/shots/clashy-base/INDEX.md`. There's no automated UI test.
+- The Expo dev build logs a React "Do not call Hooks inside useEffect" warning at startup. It doesn't show in the
+  production build, and its cause isn't found yet.
 - Base mainnet: not deployed (BLOCKED on a funded deployer).
