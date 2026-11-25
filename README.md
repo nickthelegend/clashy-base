@@ -81,6 +81,7 @@ PORT=8798 node server/src/index.ts                     # social server
 cd app && bash ../scripts/app-web.sh                   # Expo web (dev) against the fork, device test wallet
 node scripts/serve-web.mjs                             # or serve the production build (app/dist) on :8082
 node packages/relay/test/rival.ts                      # a second real wallet that joins your open duel
+node packages/relay/test/seed.ts                       # fork only: 3 wallets post calls, start a squad, open a clash and a Royale
 ```
 
 Tests: `cd packages/contracts && ~/.foundry/bin/base-forge test` (Foundry's Base build: Coinbase's B20 stock
