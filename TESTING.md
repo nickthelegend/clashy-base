@@ -56,6 +56,7 @@ Relayed moves landed in 12–30 ms, or 0.5–1 s when a USDC permit goes first.
 
 ## Not covered yet
 
-- The app's screens are checked by running them on the fork: see `grokbot/shots/clashy-base/INDEX.md`. There's no
-  automated UI test.
+- The app's screens were run on the fork in the production web build, with real moves: sign-up, three duels (one
+  refunded after it missed its price window, two settled or live), a Stash buy of real NVDAc, a squad with a deposit, a
+  passed vote and a live chest trade. See `grokbot/shots/clashy-base/INDEX.md`. There's no automated UI test.
 - Base mainnet: not deployed (BLOCKED on a funded deployer).

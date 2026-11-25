@@ -125,8 +125,9 @@ export async function runTape(upstreamRpc: string, opts: { log?: (s: string) => 
   for (;;) {
     try {
       const head = parseInt((await rpc('eth_blockNumber', [])) as string, 16);
-      if (!lastBlock) lastBlock = head - 5;
-      const to = Math.min(head, lastBlock + 5);
+      // only fresh prices matter: if the RPC fell behind Base's 200 ms blocks, jump to the last few blocks
+      if (!lastBlock || head - lastBlock > 40) lastBlock = head - 6;
+      const to = Math.min(head, lastBlock + 12);
       const blocks = await Promise.all(Array.from({ length: Math.max(0, to - lastBlock) }, (_, k) => rpc('eth_getBlockByNumber', [`0x${(lastBlock + 1 + k).toString(16)}`, true])));
       for (const blk of blocks as { number: string; transactions: { hash: string; input: string }[] }[]) {
         if (!blk) continue;
@@ -150,7 +151,7 @@ export async function runTape(upstreamRpc: string, opts: { log?: (s: string) => 
       lastError = undefined;
       const cut = Date.now() * 1000 - KEEP_MS * 1000;
       while (updates.length && updates[0]!.tsMicros < cut) updates.shift();
-      if (to >= head) await new Promise((r) => setTimeout(r, 400));
+      if (to >= head) await new Promise((r) => setTimeout(r, 300));
     } catch (e) {
       lastError = (e as Error).message;
       log(`tape: ${lastError}`);

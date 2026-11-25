@@ -74,7 +74,9 @@ bash scripts/fork.sh                                   # Base mainnet fork on :8
 node packages/relay/src/deploy.ts                      # deploy to the fork (keys in packages/relay/.fork, gitignored)
 node packages/relay/src/index.ts                       # relay + keeper + tape on :8797
 PORT=8798 node server/src/index.ts                     # social server
-cd app && bash ../scripts/app-web.sh                   # Expo web against the fork, device test wallet
+cd app && bash ../scripts/app-web.sh                   # Expo web (dev) against the fork, device test wallet
+node scripts/serve-web.mjs                             # or serve the production build (app/dist) on :8082
+node packages/relay/test/rival.ts                      # a second real wallet that joins your open duel
 ```
 
 Tests: `cd packages/contracts && ~/.foundry/bin/base-forge test` (Foundry's Base build: Coinbase's B20 stock

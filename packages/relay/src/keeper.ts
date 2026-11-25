@@ -95,6 +95,8 @@ export function startKeeper(o: {
         const ua = both ?? firstAfter(fa, from, from + LAG);
         const ub = both ?? firstAfter(fb, from, from + LAG);
         if (ua && ub) write(`start-${k}`, `start duel ${k}`, { address: d.arena, abi: arenaAbi, functionName: 'startDuel', args: [id, [ua.update, ub.update]] } as never);
+        // no signed price landed in its window: refund both once the contract allows it (armed + 15 min)
+        else if (now > from + 900 + 2) write(`abort-${k}`, `refund duel ${k} (never priced)`, { address: d.arena, abi: arenaAbi, functionName: 'abortDuel', args: [id] } as never);
       } else if (x.status === LIVE) {
         const start = Number(x.startTs), bell = start + Number(x.lenSecs);
         // knockouts: the first update between the start and the bell at which a side is at -100%
@@ -115,7 +117,9 @@ export function startKeeper(o: {
         }
         koChecked.set(k, last);
         const ko = [x.koAt[0], x.koAt[1]].filter((t) => t > 0n).map(Number);
-        if (ko.length && now >= Math.min(...ko) / 1e6 + CLAIM_SECS) {
+        if (!ko.length && now > bell + 900 + 2) {
+          write(`void-${k}`, `refund duel ${k} (no bell price)`, { address: d.arena, abi: arenaAbi, functionName: 'abortDuel', args: [id] } as never);
+        } else if (ko.length && now >= Math.min(...ko) / 1e6 + CLAIM_SECS) {
           write(`settle-${k}`, `settle duel ${k} (knockout)`, { address: d.arena, abi: arenaAbi, functionName: 'settleDuel', args: [id, ['0x', '0x']] } as never);
         } else if (!ko.length && now >= bell + CLAIM_SECS) {
           const fa = feed(x.coin[0]), fb = feed(x.coin[1]);
