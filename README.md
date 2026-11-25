@@ -2,7 +2,7 @@
 
 **Trade against people, not the house.** Clashy is a PvP trading game: 1v1 clashes on live crypto and stock prices,
 Royale tables, and squads with shared chests and wars. Stakes are USDC, gas is on us, and every move is a Base
-transaction. Entry for **Base Stocks Maxxing · Meme & Community Economies** (due Dec 5 2026, 23:59 UTC).
+transaction. Entry for **Base Stocks Maxxing · Meme & Community Economies** (due Dec 12 2026, 23:59 UTC).
 
 > **Where this code comes from.** Clashy was built in November 2026 for Solana (MagicBlock's Blitz v10).
 > Its screens, game kit, art and social server were imported from our own repo (`projects/clashy` at e833c62). This is
@@ -16,13 +16,18 @@ transaction. Entry for **Base Stocks Maxxing · Meme & Community Economies** (du
 >
 > No Solana code is left in this repo.
 
-## Status (Nov 24 2026)
+## Status (Nov 25 2026)
 
 - **Everything runs on a local fork of Base mainnet.** It uses real USDC, the real Pyth Pro verifier, real signed prices
   read from Base mainnet, the real Pyth Entropy contract, and real Uniswap pools for Coinbase's tokenized stocks.
 - **Not on Base mainnet yet.** It is **BLOCKED** on a funded deployer. The deploy costs about 0.00011 ETH
   (measured against Base mainnet with `node packages/relay/src/cost.ts`), so 0.001 ETH is plenty. Nothing goes on
   mainnet without Nick's go. See [What's blocked](#whats-blocked).
+- **Going live is one command once Nick funds it:** `CLASHY_MAINNET=1 node packages/relay/src/golive.ts deploy`. It
+  runs a read-only preflight against Base mainnet, deploys, then reads every setting back. The whole runbook has been
+  rehearsed on a fork that answers as Base mainnet (`node packages/relay/src/rehearse.ts`): with the funding Nick is
+  asked for, it deploys, runs the relay in mainnet mode and settles a real coin clash.
+  [docs/MAINNET.md](docs/MAINNET.md) has every step.
 - **Tests:** 28/28 contract tests on the fork, 4/4 relay tests against the running stack (end to end plus the US
   geofence), and 4/4 social server tests.
   [TESTING.md](TESTING.md) has the real counts and commands.
@@ -69,7 +74,8 @@ Verified addresses and the full reasoning: `research/base-stocksmaxxing/clashy-b
 | Network | Status | Contracts |
 |---|---|---|
 | Base mainnet fork (local, chain id 31337) | Runs on demand | `node packages/relay/src/deploy.ts` writes `deployments/fork.json` (forwarder, profiles, arena, royale, clans, social, stash) |
-| Base mainnet (8453) | **BLOCKED**: funded deployer | — |
+| Mainnet rehearsal (local fork answering as 8453) | Runs on demand | `node packages/relay/src/rehearse.ts`: the real deploy path with throwaway wallets; `deployments/rehearsal.json` is gitignored |
+| Base mainnet (8453) | **BLOCKED**: funded wallets and Nick's go ([docs/MAINNET.md](docs/MAINNET.md)) | — |
 
 ## Run it
 
@@ -82,6 +88,8 @@ cd app && bash ../scripts/app-web.sh                   # Expo web (dev) against 
 node scripts/serve-web.mjs                             # or serve the production build (app/dist) on :8082
 node packages/relay/test/rival.ts                      # a second real wallet that joins your open duel
 node packages/relay/test/seed.ts                       # fork only: 3 wallets post calls, start a squad, open a clash and a Royale
+node packages/relay/src/golive.ts check                # read-only preflight against Base mainnet (no keys needed)
+node packages/relay/src/rehearse.ts                    # the whole mainnet runbook on a chain-8453 fork, throwaway wallets
 ```
 
 Tests: `cd packages/contracts && ~/.foundry/bin/base-forge test` (Foundry's Base build: Coinbase's B20 stock
@@ -113,8 +121,8 @@ Each price carries its source. A market with no real book on Base says so, and C
 
 | Need | For |
 |---|---|
-| A Base deployer with 0.001 ETH, and a relay key with ~0.01 ETH | Mainnet deploy (~0.00011 ETH measured), and gas plus Entropy fees for about 250 duels (~$0.04 each, measured) |
-| Pyth API key (free Pyth Terminal account) | 200 ms prices in the app, and coins beyond the 13 already posted on Base (TSLA, Base memes) |
+| A deployer with 0.001 ETH, a relayer with 0.01 ETH, a keeper with 0.002 ETH, and a treasury address | Mainnet deploy (~0.00011 ETH measured), and gas plus Entropy fees for about 250 duels (~$0.04 each, measured) |
+| Pyth Pro API key (free Pyth Terminal account) | The relay fetches its own signed prices every second. Without one, games wait on prices other Base apps post; those usually come several a second but pause at times (the rehearsal waited 123 s), and a 15 s window that falls in a gap refunds the game. Also opens coins beyond those posted on Base (TSLA, Base memes) |
 | Privy app id and origins | Email/Google sign-in. Until then: a browser wallet on Base (Coinbase Wallet, MetaMask), or the device test wallet on the fork |
 | A server and DNS | Hosting the relay, keeper and social server |
 | Nick's go | Mainnet, real-money play (geofenced), any token |

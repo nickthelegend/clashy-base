@@ -12,10 +12,11 @@ public, and no remote was added.
 | Project name | Clashy |
 | One line | Trade against people, not the house: 1v1 clashes, Royale and squad wars on live crypto and stock prices, with USDC stakes on Base |
 | X post | Nick posts a public X post with the demo video, tagging @buildonbase. The Quest Page asks for a Loom demo |
-| Form | The submission form link is **not confirmed**; the only Google Form linked today is the application form. Deadline: **Dec 5 2026, 23:59 UTC** (the application form says 11:59 pm EST; use the earlier time) |
+| Form | The Quest page's FAQ says: complete the submission form by **11:59 PM UTC on December 12, 2026** (read Nov 25). The only form linked is the "Apply Now" Google Form; it asks for the X post link and the track |
+| Network | The rules allow testnet deployments and say they're judged no worse. Traction (50% of the Meme track) is "real usage, verified onchain", so mainnet is the plan; the fork is a fallback for the demo only |
 | Repo | Nick makes it public when he chooses |
 | Live app | BLOCKED: needs a server and DNS, plus a mainnet deploy (funded deployer) |
-| Contracts on Base | BLOCKED: mainnet deploy needs 0.001 ETH (measured cost ~0.00011 ETH) and Nick's go |
+| Contracts on Base | BLOCKED: funded wallets (0.013 ETH in all), a Pyth Pro key, and Nick's go. Then one command: `CLASHY_MAINNET=1 node packages/relay/src/golive.ts deploy`, rehearsed end to end on a chain-8453 fork (docs/MAINNET.md) |
 | US users | Blocked: the relay refuses US money moves (HTTP 451, CF-IPCountry), the app explains, the Terms say so |
 | Token | None. Launching one is optional for the Base prize; every token-launchpad partner prize needs one, and Nick decides |
 

@@ -57,3 +57,6 @@ So a fully gasless duel costs Clashy about **$0.04**, and 0.01 ETH in the relay 
    closed on mainnet without a country, and the Terms say so.
 3. An external review of the contracts (the fork tests cover the attacks listed in TESTING.md).
 4. Pyth's default Entropy provider in the config (the deploy script does this on chain id 8453).
+5. A Pyth Pro API key on the relay, so games don't wait on prices other Base apps post.
+
+The exact steps, and the rehearsal that runs them on a fork answering as chain 8453: [MAINNET.md](MAINNET.md).

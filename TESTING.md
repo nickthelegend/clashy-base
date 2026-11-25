@@ -14,6 +14,8 @@ Counts below are from real runs on Nov 24–25 2026.
 | Contracts on a Base fork (`packages/contracts`) | `~/.foundry/bin/base-forge test` | **28 / 28 pass** |
 | End to end and US geofence through the running relay (`packages/relay/test/*.test.ts`) | `node --test packages/relay/test/e2e.test.ts packages/relay/test/geo.test.ts` | **4 / 4 pass** |
 | Social server (`server/test`) | `cd server && node --test --test-concurrency=1 test/api.test.ts` | **4 / 4 pass** |
+| Mainnet rehearsal on a fork answering as chain 8453 | `node packages/relay/src/rehearse.ts` | **passed** (Nov 25) |
+| Read-only preflight against Base mainnet | `node packages/relay/src/golive.ts check` | 8 pass, 1 warn, 5 blocked (the Pyth key, three wallets and the treasury) |
 
 ## Contract tests (28)
 
@@ -55,6 +57,42 @@ Last run (Nov 24 2026, 21:17 UTC):
 
 Relayed moves landed in 12–30 ms, or 0.5–1 s when a USDC permit goes first.
 
+Re-run Nov 25 after the relay changes (Pyth Pro API source, `/info` marks): 4/4. One earlier run failed on a single
+fork `eth_call` error while the test polled `duel(0)`; the relay log shows that duel settled normally. The test's wait
+loop now retries a failed read and reports the last error if it times out.
+
+## Mainnet rehearsal (Nov 25 2026)
+
+`packages/relay/src/rehearse.ts` runs the [runbook](docs/MAINNET.md) on a base-anvil fork of Base mainnet started with
+**chain id 8453**, so `deploy.ts`, the relay and the keeper all take their mainnet code paths:
+- keys come from the environment;
+- there's no faucet;
+- the US block is strict;
+- rolls go to Pyth's default Entropy provider.
+
+A small RPC front quotes Base mainnet's live tip and gas price. Anvil adds a 1 gwei tip, about 1000× Base's, which
+would otherwise make 0.001 ETH look too little. The front also records every transaction, so spend can be priced at
+mainnet's gas.
+
+The last run passed:
+1. **Wallets:** three throwaway wallets funded with exactly what Nick is asked for (0.001 / 0.01 / 0.002 ETH).
+2. **`golive.ts deploy`:** 14 preflight checks pass, plus one WARN for the missing Pyth key. Seven contracts deploy, and
+   6/6 read-back checks pass: settings, the eight coins, games wired, the six stocks, the Pyth fee float.
+3. **Relay in mainnet mode, then `golive.ts smoke`:** `/info` reports chain 8453 with the faucet refused. The US and "no
+   country" are blocked and DE is open. The Pyth Pro prices check shows BLOCKED, because there's no key.
+4. **A real coin clash between two wallets with no ETH:**
+   - a US move was refused with 451;
+   - the run **waited 123 s** for another Base app to post BTC and ETH prices (that wait is the reason for the key);
+   - the keeper started the clash at BTC 59,070.78 / ETH 1,655.50 and settled it at the bell (BTC long −0.013%, ETH
+     short −0.022%), and the long won 4.70 USDC;
+   - the 0.30 USDC rake reached the treasury.
+5. **A Quick match:** the roll was requested from Pyth's default provider `0x52De…6506`, with the 0.000015 ETH fee paid
+   by the relay. Pyth's keeper doesn't watch a fork, so it isn't answered there.
+6. **Spend at mainnet's gas price:**
+   - deployer: 28 txs, 17.8M gas, **0.000107 ETH**;
+   - relayer: 14 txs, **0.0000117 ETH**;
+   - keeper: 2 txs, **0.0000023 ETH**.
+
 ## Screens at 375 and 1440 (manual, Nov 25 2026)
 
 The production web build (`app/dist`, served by `scripts/serve-web.mjs`) was checked against the running fork stack in
@@ -76,4 +114,8 @@ on the board, a squad with deposits and a chat message, an open clash and a Roya
   passed vote and a live chest trade, plus a coin clash (NVIDIA vs ETH) won and shared to the calls board. See `grokbot/shots/clashy-base/INDEX.md`. There's no automated UI test.
 - The Expo dev build logs a React "Do not call Hooks inside useEffect" warning at startup. It doesn't show in the
   production build, and its cause isn't found yet.
-- Base mainnet: not deployed (BLOCKED on a funded deployer).
+- Base mainnet: not deployed (BLOCKED on funded wallets and Nick's go; see docs/MAINNET.md).
+- The Pyth Pro API price source (`runProTape`) follows Pyth's documented REST API but has never run: there's no key
+  yet. With a key, the relay logs whether updates flow, and `golive.ts smoke` fails if they don't.
+- A Quick-match or Royale roll answered by Pyth's own Entropy keeper. On the fork, our registered provider answers them.
+- The mainnet web build (`scripts/build-web-mainnet.sh`) hasn't been run: it needs the Privy app id.
