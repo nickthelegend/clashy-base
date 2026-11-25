@@ -5,12 +5,13 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PrivyProvider, usePrivy, useWallets, useFundWallet } from '@privy-io/react-auth';
 import { createWalletClient, custom, getAddress, type Address, type EIP1193Provider } from 'viem';
-import { REAL_MONEY, type WalletSigner } from './client';
+import { IS_MAINNET, REAL_MONEY, type WalletSigner } from './client';
 import { DeviceWallet, WalletCtx, useWallet, type WalletState } from './walletCore';
 
 export { useWallet };
 const APP_ID = process.env.EXPO_PUBLIC_PRIVY_APP_ID;
-const DEV = process.env.EXPO_PUBLIC_CLASHY_DEV_WALLET === '1';
+/** The device test key: never on Base mainnet, whatever the build flag says. */
+const DEV = process.env.EXPO_PUBLIC_CLASHY_DEV_WALLET === '1' && !IS_MAINNET;
 
 /** A signer over any EIP-1193 provider (Privy's embedded wallet or a browser wallet). */
 function providerSigner(provider: EIP1193Provider, address: Address, kind: WalletSigner['kind'], label: string, authToken?: () => Promise<string | null>): WalletSigner {

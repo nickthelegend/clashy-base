@@ -25,7 +25,8 @@ export const NET = {
 /** True when this build plays on the local fork (test USDC from the faucet; no real money). */
 export const IS_LOCAL_NET = /127\.0\.0\.1|localhost/.test(NET.rpc);
 /** True on Base mainnet. */
-export const IS_MAINNET = /mainnet\.base\.org|base-mainnet|base\.llamarpc|^https:\/\/base\./.test(NET.rpc) && !IS_LOCAL_NET;
+/** Base mainnet: a known public RPC, or any RPC when the build says chain 8453 (a paid RPC's URL may not say "base"). */
+export const IS_MAINNET = (/mainnet\.base\.org|base-mainnet|base\.llamarpc|^https:\/\/base\./.test(NET.rpc) || process.env.EXPO_PUBLIC_CLASHY_CHAIN_ID === '8453') && !IS_LOCAL_NET;
 /**
  * Real money (buying USDC, real stakes) is switched on only for a mainnet build made with
  * EXPO_PUBLIC_CLASHY_REAL_MONEY=1, which needs Nick's go (lawyer, geofence, audit fixes).
