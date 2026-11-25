@@ -38,6 +38,8 @@ const MODES = {
   crypto: { mask: CRYPTO_MASK, secs: 60, label: 'Crypto · 60 s', note: 'BTC, ETH or VVV' },
   stocks: { mask: STOCK_MASK, secs: 3600, label: 'Stocks · 1 hour', note: 'NVIDIA, Apple, Amazon, Alphabet or Meta' },
   perps: { mask: CRYPTO_MASK, secs: 60, label: 'Perps · 60 s', note: 'BTC, ETH or VVV with leverage' },
+  /** Coin clash: no roll, each player seals their own coin as well as the call; best return wins. */
+  coinclash: { mask: CRYPTO_MASK | STOCK_MASK, secs: 60, label: 'Coin clash · 60 s', note: 'each picks their own coin' },
 } as const;
 type Mode = keyof typeof MODES;
 const isMode = (m: unknown): m is Mode => typeof m === 'string' && m in MODES;
@@ -62,6 +64,10 @@ export default function OnChainDuel() {
   const [active, setActive] = useState<string | null>(null);
   const [duel, setDuel] = useState<DuelView | null>(null);
   const [price, setPrice] = useState<number | null>(null);
+  /** Live price of each player's coin (a Coin clash has two). */
+  const [prices, setPrices] = useState<[number | null, number | null]>([null, null]);
+  /** The coin this player is about to seal in a Coin clash. */
+  const [myCoin, setMyCoin] = useState<number | null>(null);
   const inflight = useRef(new Set<string>());
   const [proof, setProof] = useState(false);
   /** Prices seen while the clash is live, for the chart. */
@@ -94,7 +100,10 @@ export default function OnChainDuel() {
       const d = await readDuel(active).catch(() => null);
       if (!alive || !d) return;
       setDuel(d);
-      if (d.coin < COIN_SYMBOLS.length) setPrice(await priceOf(d.coin).catch(() => null));
+      // the chart follows your own coin (in a Coin clash each player has one)
+      const mine = d.mode === 1 ? d.coins[same(d.joiner, wallet) ? 1 : 0] : d.coin;
+      if (mine < COIN_SYMBOLS.length) setPrice(await priceOf(mine).catch(() => null));
+      if (d.mode === 1 && d.status >= 3) setPrices(await Promise.all(d.coins.map((c) => (c < COIN_SYMBOLS.length ? priceOf(c).catch(() => null) : Promise.resolve(null)))) as [number | null, number | null]);
       const me = same(d.creator, wallet) ? 0 : same(d.joiner, wallet) ? 1 : -1;
       // a duel remembered on this device from another wallet (signed in as someone else): not ours to show
       if (me < 0) { setActiveDuel(null); return; }
@@ -146,22 +155,24 @@ export default function OnChainDuel() {
     if (!wallet || !sponsor) return;
     const units = BigInt(stake * USDC);
     // a perps clash carries its leverage on chain, so the board and the joiner see it before anyone picks
-    const hash = await send('Open duel · escrow USDC stake', 'arena', 'openDuel', [0, units, MODES[mode].mask, MODES[mode].secs, 900n, mode === 'perps' ? lev : 1], { usdc: units });
+    const hash = await send('Open duel · escrow USDC stake', 'arena', 'openDuel', [mode === 'coinclash' ? 1 : 0, units, MODES[mode].mask, MODES[mode].secs, 900n, mode === 'perps' ? lev : 1], { usdc: units });
     const ev = await eventFrom(hash, 'arena', 'DuelOpened');
     await setActiveDuel(String(ev.id));
   });
   const join = (d: DuelView) => guard('join', async () => {
     if (!wallet) return;
-    // the relay pays the Pyth Entropy fee for the coin roll that this join asks for
-    await send('Join duel · escrow USDC stake · roll the coin', 'arena', 'joinDuel', [d.id], { usdc: BigInt(d.stake), value: await rollFee() });
+    // the relay pays the Pyth Entropy fee for the coin roll that this join asks for (a Coin clash has no roll)
+    await send(d.mode === 1 ? 'Join coin clash · escrow USDC stake' : 'Join duel · escrow USDC stake · roll the coin', 'arena', 'joinDuel', [d.id], { usdc: BigInt(d.stake), value: d.mode === 1 ? 0n : await rollFee() });
     await setActiveDuel(d.key);
   })();
   const pick = (side: 1 | 2, lev: number) => guard('pick', async () => {
     if (!wallet || !active || !duel) return;
     const salt = random32();
-    // the hash binds this arena, chain, duel and player, so a rival cannot copy it
-    const hash = await pickHash(duel.id, wallet, duel.coin, side, lev, salt);
-    await AsyncStorage.setItem(secretKey(active), JSON.stringify({ salt, side, lev, coin: duel.coin } satisfies Secrets));
+    const coin = duel.mode === 1 ? myCoin : duel.coin;
+    if (coin === null) throw new Error('Pick your coin first');
+    // the hash binds this arena, chain, duel and player (and the coin), so a rival cannot copy it
+    const hash = await pickHash(duel.id, wallet, coin, side, lev, salt);
+    await AsyncStorage.setItem(secretKey(active), JSON.stringify({ salt, side, lev, coin } satisfies Secrets));
     await send('Commit sealed pick', 'arena', 'commitPick', [duel.id, hash]);
   })();
   const cancel = guard('cancel', async () => {
@@ -180,11 +191,17 @@ export default function OnChainDuel() {
   const me = duel && wallet ? (same(duel.creator, wallet) ? 0 : same(duel.joiner, wallet) ? 1 : -1) : -1;
   const ready = hasPlayer && (bal ?? 0) >= stake;
   // live: P&L from the latest signed Pyth price on Base (the contract writes it only at the settle); settled: the contract's
-  const livePnl = (i: number) => (duel && duel.status === 3 && price !== null && duel.entryPrices[i] ? pnlBps(duel.entryPrices[i], price, duel.side[i]!, duel.lev[i]!) : duel?.pnlBps[i] ?? 0) / 100;
+  const pxOf = (i: number) => (duel?.mode === 1 ? prices[i] : price);
+  const livePnl = (i: number) => (duel && (duel.status === 3 || duel.status === 4) && pxOf(i) != null && duel.entryPrices[i] ? pnlBps(duel.entryPrices[i], pxOf(i)!, duel.side[i]!, duel.lev[i]!) : duel?.pnlBps[i] ?? 0) / 100;
   const myPnl = duel && me >= 0 ? livePnl(me) : 0;
   const theirPnl = duel && me >= 0 ? livePnl(1 - me) : 0;
 
-  const sym2 = duel ? (COIN_SYMBOLS[duel.coin] ?? '…') : '…';
+  // a Coin clash shows your own coin (each player has one)
+  const coinClash = duel?.mode === 1;
+  const mi = (me < 1 ? 0 : 1) as 0 | 1;
+  const ti = (1 - mi) as 0 | 1;
+  const sym2 = duel ? (COIN_SYMBOLS[coinClash && me >= 0 ? duel.coins[mi] : duel.coin] ?? (coinClash && myCoin !== null ? COIN_SYMBOLS[myCoin]! : '…')) : '…';
+  const theirSym = duel && coinClash && me >= 0 ? COIN_SYMBOLS[duel.coins[ti]] : undefined;
   const meProf = wallet ? names.get(wallet.toLowerCase()) : undefined;
   const rivalKey = duel && me >= 0 ? (me === 0 ? duel.joiner : duel.creator) : null;
   const rivalProf = rivalKey && !isZero(rivalKey) ? names.get(rivalKey.toLowerCase()) : undefined;
@@ -228,7 +245,7 @@ export default function OnChainDuel() {
                 <Text style={{ ...FONT.bold, fontSize: 38, letterSpacing: -1.2, color: won ? C.up : tie ? C.ink : C.down, marginTop: 8 }}>{won ? 'You won' : koMe && !koThem ? 'Liquidated' : tie ? 'Dead heat' : 'You lost'}</Text>
                 {duel.ko ? <Txt v="label" color={koMe && !koThem ? C.down : koThem && !koMe ? C.up : C.ink} style={{ textAlign: 'center' }}>{koMe && koThem ? 'Both sides liquidated' : koMe ? `Liquidated · your ${duel.lev[me]}× position lost its whole stake` : `Liquidated · ${rivalProf?.name ?? 'your rival'} lost it all at ${duel.lev[1 - me]}×`}</Txt> : null}
                 <Text style={{ ...FONT.display, fontSize: 30, color: C.ink }}>{won ? `+${fmtUsdc(duel.stake * 2 - Math.floor((duel.stake * 2 * 300) / 10_000))}` : tie ? `${fmtUsdc(duel.stake)} back` : `−${fmtUsdc(duel.stake)}`}</Text>
-                <Txt v="small" style={{ marginTop: 6, textAlign: 'center' }}>{coinName(sym2)} {duel.entryPrice.toFixed(2)} → {duel.exitPrice.toFixed(2)} · you {koMe ? 'liquidated' : `${myPnl >= 0 ? '+' : ''}${myPnl.toFixed(2)}%`}{duel.lev[me] > 1 ? ` at ${duel.lev[me]}×` : ''} · {rivalProf?.name ?? 'rival'} {koThem ? 'liquidated' : `${theirPnl >= 0 ? '+' : ''}${theirPnl.toFixed(2)}%`}{duel.lev[1 - me] > 1 ? ` at ${duel.lev[1 - me]}×` : ''}</Txt>
+                <Txt v="small" style={{ marginTop: 6, textAlign: 'center' }}>{coinClash ? `you ${coinName(sym2)} ${duel.entryPrices[mi].toFixed(2)} → ${duel.exitPrices[mi].toFixed(2)} · ${rivalProf?.name ?? 'rival'} ${coinName(theirSym ?? '…')} ${duel.entryPrices[ti].toFixed(2)} → ${duel.exitPrices[ti].toFixed(2)} · ` : `${coinName(sym2)} ${duel.entryPrice.toFixed(2)} → ${duel.exitPrice.toFixed(2)} · `}you {koMe ? 'liquidated' : `${myPnl >= 0 ? '+' : ''}${myPnl.toFixed(2)}%`}{duel.lev[me] > 1 ? ` at ${duel.lev[me]}×` : ''} · {rivalProf?.name ?? 'rival'} {koThem ? 'liquidated' : `${theirPnl >= 0 ? '+' : ''}${theirPnl.toFixed(2)}%`}{duel.lev[1 - me] > 1 ? ` at ${duel.lev[1 - me]}×` : ''}</Txt>
                 {won && active ? <WinExtras chain={chain} duel={duel.id} winnings={(duel.stake * 2 - Math.floor((duel.stake * 2 * 300) / 10_000)) / USDC} /> : null}
                 <Btn title="Clash again" kind="white" h={56} style={{ marginTop: 14, alignSelf: 'stretch', borderRadius: 20 }} onPress={() => setActiveDuel(null)} />
               </Animated.View>
@@ -259,6 +276,8 @@ export default function OnChainDuel() {
                     art={<Row style={{ gap: -14 }}><CoinToken sym="ETH" size={30} /><CoinToken sym="BTC" size={30} /></Row>} />
                   <ModeRow index={2} title="Stocks" sub="1 hour · NVIDIA, Apple, Amazon, Alphabet or Meta" on={mode === 'stocks'} onPress={() => setMode('stocks')}
                     art={<ClayLoop name="stocks" size={60} />} />
+                  <ModeRow index={3} title="Coin clash" sub="60 seconds · you each pick your own coin, best return wins" on={mode === 'coinclash'} onPress={() => setMode('coinclash')}
+                    art={<Row style={{ gap: -14 }}><CoinToken sym="NVDA" size={30} /><CoinToken sym="BTC" size={30} /></Row>} />
                 </TourTarget>
 
                 {mode === 'perps' ? (
@@ -334,7 +353,7 @@ export default function OnChainDuel() {
                 <Txt v="small" style={{ textAlign: 'center' }}>Your {fmtUsdc(duel.stake)} is in escrow on Base. The first player to join takes you on.</Txt>
                 {me === 0 ? <Pressable onPress={cancel} disabled={!!busy} style={{ marginTop: 18 }}><Txt v="label" color={C.muted}>{busy === 'cancel' ? 'Cancelling…' : 'Cancel and get it back'}</Txt></Pressable> : null}
               </View>
-            ) : duel.status === 1 || (duel.status === 2 && !rolledSeen) ? (
+            ) : duel.mode === 0 && (duel.status === 1 || (duel.status === 2 && !rolledSeen)) ? (
               <View style={{ alignItems: 'center' }}>
                 <FaceOff me={meProf} rival={rivalProf ?? undefined} meLabel={meProf?.name ?? 'You'} rivalLabel={rivalProf?.name ?? 'Rival'} />
                 <View style={{ height: 22 }} />
@@ -342,11 +361,24 @@ export default function OnChainDuel() {
               </View>
             ) : duel.status === 2 ? (
               <View style={{ alignItems: 'center' }}>
+                {coinClash && me >= 0 && !(duel.picksCommitted & (1 << me)) ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginBottom: 14 }}>
+                    {symbolsIn(duel.poolMask).map((s) => {
+                      const i = COIN_SYMBOLS.indexOf(s);
+                      return (
+                        <Pressable key={s} onPress={() => setMyCoin(i)} accessibilityRole="radio" accessibilityState={{ checked: myCoin === i }}
+                          style={{ borderRadius: 30, borderWidth: 3, borderColor: myCoin === i ? C.brand : 'transparent', padding: 2 }}>
+                          <CoinToken sym={s} size={50} />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                ) : null}
                 <CoinToken sym={sym2} size={130} />
                 <Text style={{ ...FONT.bold, fontSize: 38, letterSpacing: -1.2, color: C.ink, marginTop: 8 }}>{coinName(sym2)}</Text>
-                <Txt v="small" style={{ textAlign: 'center' }}>{perps ? `Long or short at ${duelLev}× for ${duel.lenSecs} seconds. A ${(100 / duelLev).toFixed(duelLev >= 25 ? 1 : 0)}% move against you and you're liquidated.` : duel.lenSecs >= 3600 ? 'Where is it in 1 hour?' : `Where is it in ${duel.lenSecs} seconds?`}</Txt>
+                <Txt v="small" style={{ textAlign: 'center' }}>{coinClash ? `Pick your coin, then call it. ${rivalProf?.name ?? 'Your rival'} picks theirs; the better return in ${duel.lenSecs} seconds wins.` : perps ? `Long or short at ${duelLev}× for ${duel.lenSecs} seconds. A ${(100 / duelLev).toFixed(duelLev >= 25 ? 1 : 0)}% move against you and you're liquidated.` : duel.lenSecs >= 3600 ? 'Where is it in 1 hour?' : `Where is it in ${duel.lenSecs} seconds?`}</Txt>
                 <View style={{ alignSelf: 'stretch', marginTop: 20 }}>
-                  {me >= 0 && !(duel.picksCommitted & (1 << me)) ? <CallButtons onUp={() => pick(1, duelLev)} onDown={() => pick(2, duelLev)} disabled={!!busy} {...(perps ? { upLabel: 'Long', downLabel: 'Short' } : {})} /> : (
+                  {me >= 0 && !(duel.picksCommitted & (1 << me)) ? <CallButtons onUp={() => pick(1, duelLev)} onDown={() => pick(2, duelLev)} disabled={!!busy || (coinClash && myCoin === null)} {...(perps ? { upLabel: 'Long', downLabel: 'Short' } : {})} /> : (
                     <View style={{ alignItems: 'center', backgroundColor: '#15151B', borderRadius: 24, padding: 18 }}>
                       <Text style={{ ...FONT.display, fontSize: 28, color: C.ink }}>🔒 Locked</Text>
                       <Txt v="small" style={{ marginTop: 4, textAlign: 'center' }}>{duel.picksCommitted === 0b11 ? (duel.picksRevealed === 0b11 ? 'Both calls in. Going live…' : 'Both calls in. Revealing…') : `Sealed. Waiting for ${rivalProf?.name ?? 'your rival'} to call it…`}</Txt>
@@ -360,7 +392,7 @@ export default function OnChainDuel() {
               </View>
             ) : (
               <>
-                <LiveBoard me={meProf} rival={rivalProf} myPnl={myPnl} theirPnl={theirPnl} myCall={duel.side[me]} theirCall={duel.side[1 - me]} sym={sym2} price={price} entry={duel.entryPrice} left={left} live={duel.status === 3}
+                <LiveBoard me={meProf} rival={rivalProf} myPnl={myPnl} theirPnl={theirPnl} myCall={duel.side[me]} theirCall={duel.side[1 - me]} sym={sym2} price={coinClash ? pxOf(me) : price} entry={coinClash ? duel.entryPrices[mi] : duel.entryPrice} left={left} live={duel.status === 3}
                   perps={perps || duel.lev.some((l) => l > 1) ? { myLev: duel.lev[me] || duelLev, theirLev: duel.lev[1 - me] || duelLev, myKo: koMe, theirKo: koThem } : undefined} />
                 {duel.status === 3 || duel.status === 4 ? <Taunts rival={rivalKey && !isZero(rivalKey) ? rivalKey : null} since={duel.startTs || duel.matchedAt} rivalName={rivalProf?.name ?? 'your rival'} /> : null}
                 {price !== null ? (

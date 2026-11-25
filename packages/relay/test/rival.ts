@@ -32,16 +32,18 @@ let id = -1n;
 for (let i = n - 1n; i >= 0n; i--) { const d = await pub.readContract({ address: info.arena, abi: arenaAbi, functionName: 'duel', args: [i] }); if (d.status === 0) { id = i; break; } }
 if (id < 0n) throw new Error('no open duel');
 const d0 = await pub.readContract({ address: info.arena, abi: arenaAbi, functionName: 'duel', args: [id] });
-await act(info.arena, arenaAbi as Abi, 'joinDuel', [id], { usdc: d0.stake, value: BigInt(info.rollFee) });
+await act(info.arena, arenaAbi as Abi, 'joinDuel', [id], { usdc: d0.stake, value: d0.mode === 1 ? 0n : BigInt(info.rollFee) });
 console.log(`joined duel ${id}`);
 let d = d0;
 while (d.status !== 2) { await new Promise((r) => setTimeout(r, 1000)); d = await pub.readContract({ address: info.arena, abi: arenaAbi, functionName: 'duel', args: [id] }); }
 const lev = d.duelLev || 1;
 const side = 2; // short
+// a Coin clash has no roll: the rival seals its own coin (ETH)
+const coin = d.mode === 1 ? 1 : d.coin[0];
 const salt = keccak256(toHex(`rival-${Date.now()}`));
-const h = keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'address' }, { type: 'uint8' }, { type: 'uint8' }, { type: 'uint16' }, { type: 'bytes32' }], [info.arena, BigInt(info.chainId), id, me.address, d.coin[0], side, lev, salt]));
+const h = keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }, { type: 'uint256' }, { type: 'address' }, { type: 'uint8' }, { type: 'uint8' }, { type: 'uint16' }, { type: 'bytes32' }], [info.arena, BigInt(info.chainId), id, me.address, coin, side, lev, salt]));
 await act(info.arena, arenaAbi as Abi, 'commitPick', [id, h]);
 console.log('sealed short');
 while (d.picksCommitted !== 3) { await new Promise((r) => setTimeout(r, 1000)); d = await pub.readContract({ address: info.arena, abi: arenaAbi, functionName: 'duel', args: [id] }); }
-await act(info.arena, arenaAbi as Abi, 'revealPick', [id, d.coin[0], side, lev, salt]);
+await act(info.arena, arenaAbi as Abi, 'revealPick', [id, coin, side, lev, salt]);
 console.log('revealed');
