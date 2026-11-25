@@ -28,12 +28,15 @@ async function json<T>(path: string, body?: unknown): Promise<T> {
   return j;
 }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Polls until f() returns something. A failed read (the fork briefly busy fetching state from Base) is retried, and
+ *  the last one is reported if time runs out. */
 async function until<T>(what: string, f: () => Promise<T | null | undefined | false>, ms = 90_000): Promise<T> {
   const t0 = Date.now();
+  let lastErr: Error | undefined;
   for (;;) {
-    const v = await f();
+    const v = await f().catch((e: Error) => { lastErr = e; return null; });
     if (v) return v;
-    if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${what}`);
+    if (Date.now() - t0 > ms) throw new Error(`timed out waiting for ${what}${lastErr ? ` (last read error: ${lastErr.message.split('\n')[0]})` : ''}`);
     await sleep(1000);
   }
 }
