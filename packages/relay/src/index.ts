@@ -20,7 +20,7 @@ import { arenaAbi, royaleAbi, clansAbi, profilesAbi, socialAbi, stashAbi, forwar
 import { ADDR, chainFor } from './config.ts';
 import { forkKeys, hashChain } from './deploy.ts';
 import { startKeeper, type Deployment } from './keeper.ts';
-import { runTape, tapeMarks, newest, FEEDS } from './tape.ts';
+import { runTape, runProTape, tapeMarks, newest, FEEDS } from './tape.ts';
 import { mkt } from './mkt.ts';
 import { stats } from './stats.ts';
 
@@ -30,10 +30,13 @@ const PORT = Number(process.env.CLASHY_RELAY_PORT ?? 8797);
 const RPC = process.env.CLASHY_RPC ?? 'http://127.0.0.1:8762';
 const UPSTREAM = process.env.CLASHY_UPSTREAM_RPC ?? 'https://base-rpc.publicnode.com';
 const DEPLOYMENT = process.env.CLASHY_DEPLOYMENT ?? join(root, 'deployments/fork.json');
+/** The RPC the app is told to read from (a paid Base RPC in production; the fork's on the fork). */
+const PUBLIC_RPC_ENV = process.env.CLASHY_PUBLIC_RPC;
 const log = (s: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`);
 
 const d = JSON.parse(readFileSync(DEPLOYMENT, 'utf8')) as Deployment & { relayer: Address; keeper: Address; stash: Address };
 const IS_FORK = d.chainId !== 8453;
+const PUBLIC_RPC = PUBLIC_RPC_ENV ?? (IS_FORK ? RPC : 'https://mainnet.base.org');
 const chain = chainFor(d.chainId, RPC);
 const pub = createPublicClient({ chain, transport: http(RPC), pollingInterval: 250 });
 const keys = IS_FORK ? forkKeys() : null;
@@ -218,7 +221,10 @@ createServer(async (req, res) => {
     if (req.method === 'OPTIONS') return send(res, 204, '');
     if (req.method === 'GET' && url.pathname === '/info') {
       const [fee, ethBal] = await Promise.all([rollFee(), pub.getBalance({ address: relayer.account.address })]);
-      return send(res, 200, { ...d, rpc: IS_FORK ? RPC : 'https://mainnet.base.org', fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), tape: { at: tapeMarks().at, block: tapeMarks().block, error: tapeMarks().error } });
+      const t = tapeMarks();
+      // the coins' last price times, so a client (or the smoke test) can see whether prices are flowing
+      const marks = Object.fromEntries(d.coins.map((c) => [String(c.feedId), { ts: t.marks[String(c.feedId)]?.ts ?? 0 }]));
+      return send(res, 200, { ...d, rpc: PUBLIC_RPC, fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), tape: { at: t.at, block: t.block, error: t.error, pro: t.pro, marks } });
     }
     if (req.method === 'GET' && url.pathname === '/geo') {
       const c = countryOf(req);
@@ -248,5 +254,8 @@ createServer(async (req, res) => {
 }).listen(PORT, () => log(`Clashy relay on :${PORT} · ${IS_FORK ? 'Base mainnet fork' : 'Base mainnet'} ${RPC} · tape from ${UPSTREAM}`));
 
 runTape(UPSTREAM, { log });
+// With a Pyth Pro API key, the relay also fetches its own signed updates (no waiting on other Base apps to post one)
+if (process.env.CLASHY_PYTH_PRO_KEY) runProTape(process.env.CLASHY_PYTH_PRO_KEY, [...new Set(d.coins.map((c) => c.feedId))], { log });
+else log('Pyth Pro API key not set (CLASHY_PYTH_PRO_KEY): prices come only from updates other apps post on Base, which pause at times');
 setInterval(sample, 60_000);
 startKeeper({ pub: pub as never, wallet: keeper as never, chain, d, providerChain: IS_FORK && keys ? hashChain(keys.providerSeed) : undefined, log });

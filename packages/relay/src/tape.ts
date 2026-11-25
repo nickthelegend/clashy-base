@@ -89,6 +89,10 @@ const latest = new Map<number, { price: number; ts: number }>();
 let lastBlock = 0;
 let lastReadAt = 0;
 let lastError: string | undefined;
+/** The keyed Pyth Pro source (runProTape): when it last answered, and why it didn't. */
+let proAt = 0;
+let proError: string | undefined;
+let proOn = false;
 const listeners = new Set<(u: TapeUpdate) => void>();
 
 export function onTape(f: (u: TapeUpdate) => void) { listeners.add(f); return () => listeners.delete(f); }
@@ -97,7 +101,7 @@ export function onTape(f: (u: TapeUpdate) => void) { listeners.add(f); return ()
 export function tapeMarks() {
   const marks: Record<string, { symbol: string; price: number; ts: number }> = {};
   for (const [id, m] of latest) marks[String(id)] = { symbol: FEEDS[id] ?? `pyth-pro:${id}`, price: m.price, ts: m.ts };
-  return { at: lastReadAt, block: lastBlock, error: lastError, marks };
+  return { at: lastReadAt, block: lastBlock, error: lastError, marks, pro: { on: proOn, at: proAt, error: proError } };
 }
 
 /** The first update for `feed` stamped at or after `fromSec` (and no later than `toSec`), or undefined. */
@@ -118,6 +122,57 @@ export function newest(feed: number): TapeUpdate | undefined {
 
 export function tapeUpdates(): readonly TapeUpdate[] { return updates; }
 
+/** Files an update in time order and tells the listeners (the keeper, the price stream). */
+function add(tu: TapeUpdate) {
+  if (updates.some((x) => x.update === tu.update)) return;
+  const at = updates.findIndex((x) => x.tsMicros > tu.tsMicros);
+  if (at < 0) updates.push(tu); else updates.splice(at, 0, tu);
+  for (const [id, price] of tu.prices) {
+    const prev = latest.get(id);
+    if (!prev || prev.ts <= tu.tsMicros / 1000) latest.set(id, { price, ts: Math.floor(tu.tsMicros / 1000) });
+  }
+  listeners.forEach((f) => f(tu));
+}
+
+/** Pyth Pro's REST API (https://docs.pyth.network/pro): with an API key from a free Pyth Terminal account
+ *  (app.pyth.com), the relay asks for a fresh signed EVM update holding every Clashy coin once a second, so a game
+ *  never waits for another Base app to post one. The bytes are the same format the block reader finds on Base, and
+ *  ClashyArena checks them with Pyth Pro's verifier either way. Without a key this doesn't run.
+ *  Not yet run against the live API (no key yet): the first call with a key logs exactly what came back. */
+export async function runProTape(key: string, feeds: number[], opts: { log?: (s: string) => void; url?: string } = {}) {
+  const url = opts.url ?? 'https://pyth-lazer.dourolabs.app/v1/latest_price';
+  const log = opts.log ?? (() => {});
+  proOn = true;
+  let first = true;
+  for (;;) {
+    try {
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ channel: 'fixed_rate@200ms', formats: ['evm'], jsonBinaryEncoding: 'hex', parsed: false, priceFeedIds: feeds, properties: ['price', 'exponent'] }),
+        signal: AbortSignal.timeout(5_000),
+      });
+      if (r.status === 401 || r.status === 403) throw new Error(`Pyth Pro refused the API key (HTTP ${r.status})`);
+      if (!r.ok) throw new Error(`Pyth Pro answered HTTP ${r.status}: ${(await r.text()).slice(0, 120)}`);
+      const j = (await r.json()) as { evm?: { encoding?: string; data?: string } | null };
+      const data = j.evm?.data;
+      if (!data || j.evm?.encoding !== 'hex') throw new Error(`Pyth Pro sent no hex EVM update (got keys: ${Object.keys(j).join(', ')})`);
+      const us = decodeUpdates(data.startsWith('0x') ? data : `0x${data}`);
+      if (!us.length) throw new Error(`Pyth Pro's EVM update didn't decode (starts ${data.slice(0, 16)})`);
+      for (const u of us) add({ ...u, block: 0, tx: 'pyth-pro-api' });
+      if (first) { log(`Pyth Pro API: signed updates flowing (${us[0]!.prices.size} feeds per update)`); first = false; }
+      proAt = Date.now();
+      proError = undefined;
+      await new Promise((res) => setTimeout(res, 1000));
+    } catch (e) {
+      const m = (e as Error).message;
+      if (m !== proError) log(`Pyth Pro API: ${m}`);
+      proError = m;
+      await new Promise((res) => setTimeout(res, 5000));
+    }
+  }
+}
+
 /** Reads Base mainnet block by block (200 ms blocks), a few blocks per call, and never gives up. */
 export async function runTape(upstreamRpc: string, opts: { log?: (s: string) => void } = {}) {
   const rpc = rpcClient(upstreamRpc);
@@ -134,16 +189,7 @@ export async function runTape(upstreamRpc: string, opts: { log?: (s: string) => 
         const n = parseInt(blk.number, 16);
         for (const tx of blk.transactions) {
           if (!tx.input.includes(EVM_MAGIC)) continue;
-          for (const u of decodeUpdates(tx.input)) {
-            const tu: TapeUpdate = { ...u, block: n, tx: tx.hash };
-            const at = updates.findIndex((x) => x.tsMicros > tu.tsMicros);
-            if (at < 0) updates.push(tu); else updates.splice(at, 0, tu);
-            for (const [id, price] of u.prices) {
-              const prev = latest.get(id);
-              if (!prev || prev.ts <= u.tsMicros / 1000) latest.set(id, { price, ts: Math.floor(u.tsMicros / 1000) });
-            }
-            listeners.forEach((f) => f(tu));
-          }
+          for (const u of decodeUpdates(tx.input)) add({ ...u, block: n, tx: tx.hash });
         }
         lastBlock = Math.max(lastBlock, n);
       }
