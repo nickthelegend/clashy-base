@@ -41,7 +41,7 @@ export function hashChain(seed: Hex, n = CHAIN_LEN): Hex[] {
 }
 
 async function main() {
-  const pub = createPublicClient({ transport: http(rpc) });
+  const pub = createPublicClient({ transport: http(rpc), pollingInterval: 250 });
   const chainId = await pub.getChainId();
   const mainnet = chainId === 8453;
   if (mainnet && process.env.CLASHY_MAINNET !== '1') throw new Error('Refusing to deploy on Base mainnet without CLASHY_MAINNET=1 (needs Nick\'s go).');

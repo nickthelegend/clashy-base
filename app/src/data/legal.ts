@@ -37,6 +37,13 @@ export const LEGAL: Record<LegalKey, LegalDoc> = {
         ],
       },
       {
+        h: 'Not available in the United States',
+        body: [
+          "Clashy's USDC games, squad chests and Stash are not available to people in the United States or its territories (Puerto Rico, Guam, the US Virgin Islands, American Samoa and the Northern Mariana Islands). Clashy blocks them by location before any money moves.",
+          "Don't use a VPN or anything else to get around the block. If you do, we may refuse your moves, and you agree you're responsible for it.",
+        ],
+      },
+      {
         h: 'Practice money is not money',
         body: [[
           "Practice money has no cash value. You can't withdraw it, cash it out, sell it or swap it for anything.",

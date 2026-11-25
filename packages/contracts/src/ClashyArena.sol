@@ -239,6 +239,14 @@ contract ClashyArena is ERC2771Context, Ownable2Step, ReentrancyGuard, EntropyCo
         return int64(p);
     }
 
+    /// The return that decides a duel at the bell, at 1e-12 precision (the -100% knockout floor applied).
+    function score(uint64 entry, uint64 price, uint8 side, uint16 lev) public pure returns (int256) {
+        if (entry == 0) return 0;
+        int256 move = (int256(uint256(price)) - int256(uint256(entry))) * 1e12 / int256(uint256(entry));
+        int256 r = (side == SHORT ? -move : move) * int256(uint256(lev));
+        return r < -1e12 ? int256(-1e12) : r;
+    }
+
     // ------------------------------------------------------------------ knockout duel / coin clash
 
     /// Opens a duel and escrows the creator's stake. A short expiry is a quick-match ticket; a long one is an open
@@ -350,13 +358,12 @@ contract ClashyArena is ERC2771Context, Ownable2Step, ReentrancyGuard, EntropyCo
         Duel storage d = _duels[id];
         if (d.status != ROLLED || d.picksRevealed != 3) revert WrongStatus();
         uint64 from = d.armedAt;
-        uint64 last;
         for (uint256 i; i < 2; i++) {
             PythProPrice.Quote memory q = _price(updates[i], d.coin[i], from, from + priceLag);
             d.entryPrice[i] = q.price;
-            if (q.ts > last) last = q.ts;
         }
-        d.startTs = uint40(last);
+        // the clock starts now (signed prices reach the chain a few seconds after they're stamped; both picks are sealed)
+        d.startTs = uint40(block.timestamp);
         d.status = LIVE;
         emit DuelStarted(id, d.entryPrice[0], d.entryPrice[1], d.startTs, d.startTs + d.lenSecs);
     }
@@ -408,7 +415,10 @@ contract ClashyArena is ERC2771Context, Ownable2Step, ReentrancyGuard, EntropyCo
                 d.exitPrice[i] = q.price;
                 d.pnlBps[i] = pnlBps(d.entryPrice[i], q.price, d.side[i], d.lev[i]);
             }
-            d.winner = d.pnlBps[0] > d.pnlBps[1] ? 1 : d.pnlBps[1] > d.pnlBps[0] ? 2 : 0;
+            // decided at 1e-12 precision: a 60 s clash on BTC often moves less than one basis point
+            int256 sa = score(d.entryPrice[0], d.exitPrice[0], d.side[0], d.lev[0]);
+            int256 sb = score(d.entryPrice[1], d.exitPrice[1], d.side[1], d.lev[1]);
+            d.winner = sa > sb ? 1 : sb > sa ? 2 : 0;
             d.endTs = uint40(bell);
         }
         (uint64 paid, uint64 rake) = _settle(d);

@@ -193,7 +193,8 @@ contract ClashyRoyale is ERC2771Context, ReentrancyGuard, EntropyConsumer {
         t.alive = t.count;
         t.round = 1;
         t.roundPrice = q.price;
-        t.roundStartedAt = uint40(q.ts);
+        // every round gets its full roundSecs to call from the moment it starts on chain
+        t.roundStartedAt = uint40(block.timestamp);
         emit TourStarted(id, q.price, t.roundStartedAt);
     }
 
@@ -245,7 +246,7 @@ contract ClashyRoyale is ERC2771Context, ReentrancyGuard, EntropyConsumer {
         } else {
             t.round++;
             t.roundPrice = q.price;
-            t.roundStartedAt = uint40(q.ts);
+            t.roundStartedAt = uint40(block.timestamp);
         }
     }
 

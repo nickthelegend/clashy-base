@@ -261,10 +261,11 @@ contract DuelForkTest is ForkBase {
         assertEq(d.status, arena.SETTLED());
         uint64 exitP = priceOf(b, feed);
         assertEq(d.exitPrice[0], exitP);
-        int64 pa = arena.pnlBps(d.entryPrice[0], exitP, 1, 2);
-        int64 pb = arena.pnlBps(d.entryPrice[1], exitP, 2, 3);
-        assertEq(d.pnlBps[0], pa);
-        assertEq(d.pnlBps[1], pb);
+        assertEq(d.pnlBps[0], arena.pnlBps(d.entryPrice[0], exitP, 1, 2));
+        assertEq(d.pnlBps[1], arena.pnlBps(d.entryPrice[1], exitP, 2, 3));
+        // the winner is decided at 1e-12 precision, not on rounded basis points
+        int256 pa = arena.score(d.entryPrice[0], exitP, 1, 2);
+        int256 pb = arena.score(d.entryPrice[1], exitP, 2, 3);
         uint256 pot = 2 * STAKE;
         uint256 rake = pot * 300 / 10_000;
         if (pa > pb) {
@@ -518,6 +519,16 @@ contract DuelForkTest is ForkBase {
         vm.prank(bob.addr);
         vm.expectRevert(ClashyArena.BadLeverage.selector);
         arena.revealPick(id, 1, 2, 50, keccak256("b"));
+    }
+
+    function test_tinyMoveStillHasAWinner() public {
+        // a 1x long vs a 1x short on a move of well under one basis point: basis points round both to 0, the score doesn't
+        uint64 e = 59_242_004_033;
+        uint64 x = 59_237_934_204; // BTC -0.0069% (a real 60 s move from the fork run)
+        assertEq(arena.pnlBps(e, x, 1, 1), 0);
+        assertEq(arena.pnlBps(e, x, 2, 1), 0);
+        assertLt(arena.score(e, x, 1, 1), 0);
+        assertGt(arena.score(e, x, 2, 1), 0);
     }
 
     function test_attack_cannotJoinOwnDuel() public {

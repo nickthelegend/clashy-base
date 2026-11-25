@@ -6,7 +6,7 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { arenaAbi, forwarderAbi, profilesAbi } from '../src/abi.gen.ts';
 
 const RELAY = 'http://127.0.0.1:8797';
-const pub = createPublicClient({ transport: http('http://127.0.0.1:8762') });
+const pub = createPublicClient({ transport: http('http://127.0.0.1:8762'), pollingInterval: 250 });
 const me = privateKeyToAccount(generatePrivateKey());
 const info = (await (await fetch(`${RELAY}/info`)).json()) as { chainId: number; usdc: Address; forwarder: Address; arena: Address; profiles: Address; rollFee: string };
 const post = async (p: string, b: unknown) => { const r = await fetch(`${RELAY}${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; };

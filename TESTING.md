@@ -11,10 +11,11 @@ Counts below are from real runs on Nov 24 2026.
 
 | Suite | Command | Result |
 |---|---|---|
-| Contracts on a Base fork (`packages/contracts`) | `~/.foundry/bin/base-forge test` | **27 / 27 pass** |
-| End to end through the running relay and keeper (`packages/relay/test/e2e.test.ts`) | `node --test packages/relay/test/e2e.test.ts` | **2 / 2 pass** |
+| Contracts on a Base fork (`packages/contracts`) | `~/.foundry/bin/base-forge test` | **28 / 28 pass** |
+| End to end and US geofence through the running relay (`packages/relay/test/*.test.ts`) | `node --test packages/relay/test/e2e.test.ts packages/relay/test/geo.test.ts` | **4 / 4 pass** |
+| Social server (`server/test`) | `cd server && node --test --test-concurrency=1 test/api.test.ts` | **4 / 4 pass** |
 
-## Contract tests (27)
+## Contract tests (28)
 
 `test/Fork.t.sol`, `test/Games.t.sol`. They fork Base at block 61,376,179 and replay **524 signed Pyth Pro updates
 that other apps posted on Base mainnet** in blocks 61,376,180–61,377,979 (6 minutes). Each update in
@@ -23,7 +24,7 @@ rebuild the fixture from any block range. A made-up update can't pass: the verif
 
 | Area | Tests |
 |---|---|
-| Knockout duel | settles at the bell on real prices (entry and exit equal the signed bytes, rake to treasury, Elo moves); the first player knocked out loses (a real 0.1% move at 1000×, proven with the update where it happened); fixed leverage enforced |
+| Knockout duel | a move under one basis point still has a winner (decided at 1e-12, not rounded bps); settles at the bell on real prices (entry and exit equal the signed bytes, rake to treasury, Elo moves); the first player knocked out loses (a real 0.1% move at 1000×, proven with the update where it happened); fixed leverage enforced |
 | Coin clash | each player's own coin priced from its own feed |
 | Royale | a full game on real prices (lives, survivors, pot split, settle once) |
 | Squads | chest shares, a share-weighted vote, a trade at a signed price, a war won on return, solvency |

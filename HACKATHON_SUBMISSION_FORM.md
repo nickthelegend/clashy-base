@@ -15,8 +15,8 @@ public, and no remote was added.
 | Form | The submission form link is **not confirmed**; the only Google Form linked today is the application form. Deadline: **Dec 5 2026, 23:59 UTC** (the application form says 11:59 pm EST; use the earlier time) |
 | Repo | Nick makes it public when he chooses |
 | Live app | BLOCKED: needs a server and DNS, plus a mainnet deploy (funded deployer) |
-| Contracts on Base | BLOCKED: mainnet deploy needs about 0.015 ETH and Nick's go |
-| US users | Blocked from real-money play: geofence plus terms (the event requires it) |
+| Contracts on Base | BLOCKED: mainnet deploy needs 0.001 ETH (measured cost ~0.00011 ETH) and Nick's go |
+| US users | Blocked: the relay refuses US money moves (HTTP 451, CF-IPCountry), the app explains, the Terms say so |
 | Token | None. Launching one is optional for the Base prize; every token-launchpad partner prize needs one, and Nick decides |
 
 ## Description draft (≤ 1,500 characters)

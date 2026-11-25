@@ -7,6 +7,8 @@
 //   GET  /pyth/update?feed= the newest signed Pyth Pro update holding that feed (for moves that carry a price)
 //   GET  /mkt/...           read-only market data cache (mkt.ts)
 //   GET  /history?range=    one sample a minute of the Pyth-on-Base prices
+//   GET  /stats             traction counted from the contracts' events (wallets, txs, duels, royales, squads, USDC)
+//   GET  /geo               the visitor's country and whether money moves are blocked (US geofence)
 // The keeper (keeper.ts) runs in the same process. Nothing is mocked: a step that can't be done answers with why.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -20,6 +22,7 @@ import { forkKeys, hashChain } from './deploy.ts';
 import { startKeeper, type Deployment } from './keeper.ts';
 import { runTape, tapeMarks, newest, FEEDS } from './tape.ts';
 import { mkt } from './mkt.ts';
+import { stats } from './stats.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../../..');
@@ -32,7 +35,7 @@ const log = (s: string) => console.log(`${new Date().toISOString().slice(11, 19)
 const d = JSON.parse(readFileSync(DEPLOYMENT, 'utf8')) as Deployment & { relayer: Address; keeper: Address; stash: Address };
 const IS_FORK = d.chainId !== 8453;
 const chain = chainFor(d.chainId, RPC);
-const pub = createPublicClient({ chain, transport: http(RPC) });
+const pub = createPublicClient({ chain, transport: http(RPC), pollingInterval: 250 });
 const keys = IS_FORK ? forkKeys() : null;
 const keyOf = (fork: Hex | undefined, env: string) => {
   const k = fork ?? (process.env[env] as Hex | undefined);
@@ -60,6 +63,24 @@ const usdcAbi = [
 ] as const;
 
 class Refused extends Error { status = 400; }
+
+// ------------------------------------------------------------------ US geofence (the event's rule: no trading for US users)
+/** The US and its territories. */
+const BLOCKED = new Set(['US', 'PR', 'GU', 'VI', 'AS', 'MP', 'UM']);
+/** On mainnet the relay must sit behind a proxy that sets the visitor's country (Cloudflare's CF-IPCountry); with no
+ *  country it refuses money moves rather than guess. On the fork it trusts the header when one is present. */
+const GEOFENCE = (process.env.CLASHY_GEOFENCE ?? (IS_FORK ? 'header' : 'strict')) as 'off' | 'header' | 'strict';
+function countryOf(req: IncomingMessage): string | null {
+  const h = req.headers['cf-ipcountry'] ?? req.headers['x-vercel-ip-country'] ?? req.headers['x-clashy-country'];
+  const c = (Array.isArray(h) ? h[0] : h)?.trim().toUpperCase();
+  return c && /^[A-Z]{2}$/.test(c) && c !== 'XX' ? c : null;
+}
+function geoCheck(req: IncomingMessage) {
+  if (GEOFENCE === 'off') return;
+  const c = countryOf(req);
+  if (c && BLOCKED.has(c)) throw Object.assign(new Refused("Clashy's USDC games aren't available in the United States."), { status: 451 });
+  if (!c && GEOFENCE === 'strict') throw Object.assign(new Refused("Setup required: Clashy's relay can't tell where this move comes from, so it refuses it (run it behind Cloudflare, which sets CF-IPCountry)."), { status: 451 });
+}
 const rollFee = () => pub.readContract({ address: d.arena, abi: arenaAbi, functionName: 'rollFee' });
 
 /** Per wallet: at most 30 relayed sends a minute (a whole duel is 4 sends per player). */
@@ -199,8 +220,12 @@ createServer(async (req, res) => {
       const [fee, ethBal] = await Promise.all([rollFee(), pub.getBalance({ address: relayer.account.address })]);
       return send(res, 200, { ...d, rpc: IS_FORK ? RPC : 'https://mainnet.base.org', fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), tape: { at: tapeMarks().at, block: tapeMarks().block, error: tapeMarks().error } });
     }
-    if (req.method === 'POST' && url.pathname === '/relay') return send(res, 200, await relay(await readBody(req)));
-    if (req.method === 'POST' && url.pathname === '/usdc-transfer') return send(res, 200, await usdcTransfer(await readBody(req)));
+    if (req.method === 'GET' && url.pathname === '/geo') {
+      const c = countryOf(req);
+      return send(res, 200, { country: c, blocked: GEOFENCE !== 'off' && (c ? BLOCKED.has(c) : GEOFENCE === 'strict'), mode: GEOFENCE });
+    }
+    if (req.method === 'POST' && url.pathname === '/relay') { geoCheck(req); return send(res, 200, await relay(await readBody(req))); }
+    if (req.method === 'POST' && url.pathname === '/usdc-transfer') { geoCheck(req); return send(res, 200, await usdcTransfer(await readBody(req))); }
     if (req.method === 'POST' && url.pathname === '/faucet') return send(res, 200, await faucet(await readBody(req)));
     if (req.method === 'GET' && url.pathname === '/pyth/update') {
       const f = Number(url.searchParams.get('feed'));
@@ -208,6 +233,7 @@ createServer(async (req, res) => {
       if (!u) return send(res, 503, { error: `No signed price for ${FEEDS[f] ?? f} on the Base tape yet` });
       return send(res, 200, { feed: f, update: u.update, ts: Math.floor(u.tsMicros / 1000), price: u.prices.get(f), tx: u.tx, block: u.block });
     }
+    if (req.method === 'GET' && url.pathname === '/stats') return send(res, 200, await stats(pub as never, d as never));
     if (req.method === 'GET' && url.pathname === '/history') return send(res, 200, history(url.searchParams.get('range')));
     if (req.method === 'GET' && url.pathname.startsWith('/mkt/')) {
       const r = await mkt(url.pathname.slice(4) + url.search);

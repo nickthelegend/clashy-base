@@ -80,6 +80,7 @@ export function chainClient(): Promise<PublicClient> {
       rpcUrls: { default: { http: [NET.rpc] } }, contracts: { multicall3: { address: '0xcA11bde05977b3631167028862bE2a173976CA11' } },
     }),
     transport: http(NET.rpc),
+    pollingInterval: 500,
   }) as PublicClient).catch((e) => { chainP = null; throw e; });
   return chainP;
 }
@@ -194,6 +195,13 @@ export async function act<K extends ContractKey>(signer: WalletSigner, k: K, fun
   const req = { from: signer.address, to, value: value.toString(), gas: gas.toString(), deadline, data, signature };
   const { hash } = await post<{ hash: string }>('/relay', { req, permit }, (await signer.authToken?.()) ?? null);
   return hash;
+}
+
+/** Whether the relay blocks money moves from where this player is (the US geofence), and the country it saw. */
+export async function readGeo(): Promise<{ country: string | null; blocked: boolean }> {
+  const r = await fetch(`${NET.sponsor}/geo`);
+  if (!r.ok) throw new Error(`the relay answered HTTP ${r.status}`);
+  return (await r.json()) as { country: string | null; blocked: boolean };
 }
 
 /** The Entropy roll fee (wei) the relay pays with a join or a Royale roll. */

@@ -14,7 +14,7 @@ import { arenaAbi, clansAbi, forwarderAbi, profilesAbi, royaleAbi } from '../src
 
 const RELAY = process.env.CLASHY_RELAY ?? 'http://127.0.0.1:8797';
 const RPC = process.env.CLASHY_RPC ?? 'http://127.0.0.1:8762';
-const pub = createPublicClient({ transport: http(RPC) });
+const pub = createPublicClient({ transport: http(RPC), pollingInterval: 250 });
 type Info = { chainId: number; usdc: Address; forwarder: Address; arena: Address; royale: Address; clans: Address; profiles: Address; rollFee: string };
 const erc20 = [
   { type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] },

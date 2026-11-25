@@ -20,11 +20,15 @@ transaction. Entry for **Base Stocks Maxxing · Meme & Community Economies** (du
 
 - **Everything runs on a local fork of Base mainnet.** It uses real USDC, the real Pyth Pro verifier, real signed prices
   read from Base mainnet, the real Pyth Entropy contract, and real Uniswap pools for Coinbase's tokenized stocks.
-- **Not on Base mainnet yet.** It is **BLOCKED** on a funded deployer, about 0.015 ETH. Nothing goes on mainnet
-  without Nick's go. See [What's blocked](#whats-blocked).
-- **Tests:** 27/27 contract tests on the fork, 2/2 end-to-end relay tests on the fork, plus the social server's own.
+- **Not on Base mainnet yet.** It is **BLOCKED** on a funded deployer. The deploy costs about 0.00011 ETH
+  (measured against Base mainnet with `node packages/relay/src/cost.ts`), so 0.001 ETH is plenty. Nothing goes on
+  mainnet without Nick's go. See [What's blocked](#whats-blocked).
+- **Tests:** 28/28 contract tests on the fork, 4/4 relay tests against the running stack (end to end plus the US
+  geofence), and 4/4 social server tests.
   [TESTING.md](TESTING.md) has the real counts and commands.
-- **US players are blocked** from anything with real money (the event's rule). The game copy and the
+- **US players are blocked** from anything with real money (the event's rule). The relay refuses every money move
+  from the US and its territories (HTTP 451), going by the proxy's country header (Cloudflare's CF-IPCountry). On
+  mainnet it fails closed when no country is present. `/geo` tells the app, which shows why. The game copy and the
   responsible-play floor are unchanged from Clashy: 18+, daily stake limit, breaks.
 
 ## What runs where
@@ -108,7 +112,7 @@ Each price carries its source. A market with no real book on Base says so, and C
 
 | Need | For |
 |---|---|
-| Funded Base deployer (~0.015 ETH) and a relay key with a little ETH | Mainnet deploy, gas for players |
+| A Base deployer with 0.001 ETH, and a relay key with ~0.01 ETH | Mainnet deploy (~0.00011 ETH measured), and gas plus Entropy fees for about 250 duels (~$0.04 each, measured) |
 | Pyth API key (free Pyth Terminal account) | 200 ms prices in the app, and coins beyond the 13 already posted on Base (TSLA, Base memes) |
 | Privy app id and origins | Email/Google sign-in. Until then: a browser wallet on Base (Coinbase Wallet, MetaMask), or the device test wallet on the fork |
 | A server and DNS | Hosting the relay, keeper and social server |

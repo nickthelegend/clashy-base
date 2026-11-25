@@ -37,16 +37,23 @@ trustworthy as fetching them ourselves. With a Pyth API key, the relay could str
 
 ## Costs (estimates, Base mainnet at today's gas)
 
-| Item | Cost |
-|---|---|
-| Deploy six contracts plus the forwarder | ~0.01 ETH |
-| One duel (8 txs, paid by the relay) | well under $0.01 |
-| Entropy fee per roll | 0.000015 ETH (~$0.03), paid by the relay |
-| Relay, keeper and social server | one small VM (~€6/month) |
+Measured on Nov 25 2026. Gas is from fork receipts; the deploy was estimated against Base mainnet at 0.006 gwei with
+`node packages/relay/src/cost.ts`, which also adds the L1 data fee from Base's GasPriceOracle.
+
+| Item | Gas | Cost |
+|---|---|---|
+| Deploy the seven contracts plus setup calls | 17.9M | **0.00011 ETH** all in (~$0.19) |
+| One duel: open 270k, join 245k, 2 seals 79k, 2 reveals 78k, start 125k, settle 197k, 2 USDC permits ~60k | ~1.27M | ~0.0000076 ETH (~$0.013) |
+| Pyth Entropy fee per coin roll (mainnet default provider) | — | 0.000015 ETH (~$0.026) |
+| A Royale call / a squad deposit / a profile | 69k / 114k / 164k | under $0.002 each |
+| Relay, keeper and social server | — | one small VM (~€6/month) |
+
+So a fully gasless duel costs Clashy about **$0.04**, and 0.01 ETH in the relay funds roughly 250 duels.
 
 ## Mainnet gate
 
-1. Nick's go and a funded deployer.
-2. A geofence that blocks US IPs from real-money screens, with the terms updated.
+1. Nick's go and a funded deployer (0.001 ETH covers the deploy).
+2. The relay behind Cloudflare, so CF-IPCountry is set. The geofence is built: it refuses US money moves with 451, fails
+   closed on mainnet without a country, and the Terms say so.
 3. An external review of the contracts (the fork tests cover the attacks listed in TESTING.md).
 4. Pyth's default Entropy provider in the config (the deploy script does this on chain id 8453).

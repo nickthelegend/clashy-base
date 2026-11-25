@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, TextInput, View } from 'react-native';
 import { getAddress, isAddress } from 'viem';
 import {
-  IS_LOCAL_NET, NET, act, addrUrl, faucetUsdc, getInfo, read, sendUsdc, short as shortHex, txUrl, usdcBalance,
+  IS_LOCAL_NET, NET, act, addrUrl, faucetUsdc, getInfo, read, readGeo, sendUsdc, short as shortHex, txUrl, usdcBalance,
   type Address, type ContractKey, type Deployment,
 } from './client';
 import { useWallet } from './wallet';
@@ -40,6 +40,9 @@ export function useChain(foldLabels: string[] = []) {
   const [err, setErr] = useState<string>();
   const [busy, setBusy] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  /** The US geofence: null until the relay answers. */
+  const [geo, setGeo] = useState<{ country: string | null; blocked: boolean } | null>(null);
+  useEffect(() => { readGeo().then(setGeo).catch(() => {}); }, []);
 
   // the relay pays every fee: keep asking until it answers (it may come back after being offline)
   useEffect(() => {
@@ -73,8 +76,9 @@ export function useChain(foldLabels: string[] = []) {
   /** One gasless move on a Clashy contract, signed by the player and sent by the relay. */
   const send = useCallback((label: string, k: ContractKey, fn: string, args: readonly unknown[], opts?: { value?: bigint; usdc?: bigint }) => {
     if (!signer) throw new Error('Sign in first');
+    if (geo?.blocked) throw new Error("Clashy's USDC games aren't available in the United States.");
     return onBase(label, () => act(signer, k, fn, args, opts));
-  }, [signer, onBase]);
+  }, [signer, onBase, geo]);
 
   const guard = (name: string, fn: () => Promise<unknown>) => async () => {
     if (busy) return;
@@ -121,7 +125,7 @@ export function useChain(foldLabels: string[] = []) {
   });
 
   return {
-    wallet, me, signer, info, sponsor: info?.relayer ?? null, faucet: !!info?.faucet, bal,
+    wallet, me, signer, info, geo, sponsor: info?.relayer ?? null, faucet: !!info?.faucet, bal,
     hasPlayer: !!hasProfile, hasProfile, hasStash: true, txs, err, setErr, busy, guard,
     onBase, send, setup, join, tick, refresh: () => setTick((n) => n + 1),
   };
@@ -158,9 +162,12 @@ export function SendUsdc({ chain, onDone }: { chain: ReturnType<typeof useChain>
 
 /** The player's wallet: sign in, USDC balance, get started. `need` is the USDC this screen needs. */
 export function WalletCard({ chain, note, need = 1 }: { chain: ReturnType<typeof useChain>; note: string; need?: number }) {
-  const { wallet, me, bal, hasPlayer, busy, setup, faucet, sponsor, info } = chain;
+  const { wallet, me, bal, hasPlayer, busy, setup, faucet, sponsor, info, geo } = chain;
   const [sending, setSending] = useState(false);
   const ready = hasPlayer && (bal ?? 0) >= need;
+  if (geo?.blocked) {
+    return <Card style={{ padding: 14 }}><Txt v="label">Not available where you are</Txt><Txt v="small" style={{ marginTop: 4 }}>{geo.country ? `Clashy's USDC games, squad chests and Stash aren't available in the United States (we see ${geo.country}). Practice games stay free.` : "Clashy can't confirm where you are, so USDC play is off. Practice games stay free."}</Txt></Card>;
+  }
   if (wallet.status === 'setup' || wallet.status === 'error') {
     return <Card style={{ padding: 14 }}><Txt v="label">Setup required</Txt><Txt v="small" style={{ marginTop: 4 }}>{wallet.error}</Txt></Card>;
   }
