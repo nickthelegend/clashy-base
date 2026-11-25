@@ -6,6 +6,10 @@
 // (gitignored, never printed), funds them with anvil_setBalance, and registers the provider on the real Entropy contract
 // with a fresh hash chain: Pyth's own keeper doesn't watch a fork. Mainnet takes the deployer key from the environment
 // and Pyth's default Entropy provider; it refuses to run without CLASHY_MAINNET=1 (Nick's go).
+//
+// Chain id 8453 on a local RPC is the mainnet rehearsal (rehearse.ts: a fork started with --chain-id 8453): it runs the
+// exact mainnet path and must be named "rehearsal". The real deploy must be named "base" and is refused if
+// deployments/base.json already exists. Use golive.ts, which checks everything first.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,12 +48,17 @@ async function main() {
   const pub = createPublicClient({ transport: http(rpc), pollingInterval: 250 });
   const chainId = await pub.getChainId();
   const mainnet = chainId === 8453;
+  const local = /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(rpc);
   if (mainnet && process.env.CLASHY_MAINNET !== '1') throw new Error('Refusing to deploy on Base mainnet without CLASHY_MAINNET=1 (needs Nick\'s go).');
+  if (mainnet && local && name !== 'rehearsal') throw new Error('Chain id 8453 on a local RPC is the rehearsal fork: use --name rehearsal');
+  if (mainnet && !local && name !== 'base') throw new Error('The Base mainnet deploy must be named "base" (--name base)');
+  if (mainnet && !local && existsSync(join(root, 'deployments/base.json'))) throw new Error('deployments/base.json already exists: Clashy is already on Base mainnet. Move it aside only if you mean to deploy again.');
   const chain = chainFor(chainId, rpc);
   let keys: Keys;
   if (mainnet) {
     const need = (v: string) => { const x = process.env[v]; if (!x) throw new Error(`Setup required: ${v} is not set`); return x as Hex; };
     keys = { deployer: need('CLASHY_DEPLOYER_KEY'), relayer: need('CLASHY_RELAYER_KEY'), keeper: need('CLASHY_KEEPER_KEY'), provider: '0x', providerSeed: '0x' };
+    need('CLASHY_TREASURY');
   } else {
     keys = forkKeys();
     for (const k of [keys.deployer, keys.relayer, keys.keeper, keys.provider]) {
@@ -107,7 +116,7 @@ async function main() {
   }
   const block = await pub.getBlockNumber();
   const d = {
-    name, chainId, rpc: mainnet ? 'https://mainnet.base.org' : rpc, deploymentBlock: Number(block), forkOf: mainnet ? null : 8453,
+    name, chainId, rpc: mainnet && !local ? 'https://mainnet.base.org' : rpc, deploymentBlock: Number(block), forkOf: mainnet && !local ? null : 8453, rehearsal: mainnet && local,
     usdc: ADDR.usdc, pythPro: ADDR.pythPro, entropy: ADDR.entropy, entropyProvider: provider, entropyProviderBase: providerBase.toString(),
     forwarder, profiles, arena, royale, clans, social, stash, treasury, stocks: STOCKS,
     relayer: privateKeyToAccount(keys.relayer).address, keeper: privateKeyToAccount(keys.keeper).address,

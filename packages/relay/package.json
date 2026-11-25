@@ -9,7 +9,12 @@
   "scripts": {
     "start": "node src/index.ts",
     "deploy:fork": "node src/deploy.ts --rpc http://127.0.0.1:8762 --name fork",
-    "test": "node --test test/*.test.ts"
+    "test": "node --test test/*.test.ts",
+    "golive:check": "node src/golive.ts check",
+    "golive:deploy": "node src/golive.ts deploy",
+    "golive:verify": "node src/golive.ts verify",
+    "golive:smoke": "node src/golive.ts smoke",
+    "rehearse": "node src/rehearse.ts"
   },
   "dependencies": {
     "viem": "2.38.6"
