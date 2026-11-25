@@ -80,7 +80,7 @@ export const SCREEN_TOURS: Record<string, TourStep[]> = {
     { target: 'sc-composer', radius: 22, title: 'Say it in 120 bytes.', body: 'Stickers and emoji, plus 📎 for a clash challenge.' },
   ],
   practiceclash: [
-    { target: 'pc-coins', radius: 20, title: 'Pick your coin.', body: 'SOL, BTC or ETH, on live prices.' },
+    { target: 'pc-coins', radius: 20, title: 'Pick your coin.', body: 'BTC, ETH or VVV, on live prices.' },
     { target: 'pc-mode', radius: 21, title: 'Play it safe or go big.', body: 'Classic, or perps up to 50×. Big moves knock you out.' },
     { target: 'pc-stake', radius: 21, title: 'Free money, real nerves.', body: 'Pick a stake from your practice balance. Nothing real moves.' },
     { target: 'pc-call', radius: 30, title: 'Make the call.', body: 'Higher or lower in 60 seconds. The bot takes the other side.' },

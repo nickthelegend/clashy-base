@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react';
 import { NET, COIN_FEEDS, COIN_SYMBOLS, clanName, read, readMany, readMarks, type Address, type Hex } from './client';
 import { clashyEvents, eventsNamed, memberships, profileOwners } from './events';
-import { SHARE, STOCKS, stockByToken, walletShares, type Stock } from './stocks';
+import { SHARE, STOCKS, poolState, stockByToken, walletShares, type Stock } from './stocks';
 import { CALL_PERP, CALL_TOKEN, splitTrade, type TradeTag } from './calls';
 
 export type Load<T> = { status: 'loading' } | { status: 'error'; error: string } | { status: 'ready'; data: T };
@@ -106,6 +106,8 @@ export async function readPrices(): Promise<Record<string, number>> {
   const m = await readMarks();
   const out: Record<string, number> = {};
   COIN_SYMBOLS.forEach((sym, i) => { const x = m[String(COIN_FEEDS[i])]; if (x && Date.now() - x.ts < 60_000) out[sym] = x.price; });
+  // a Stash stock with no Pyth price posted on Base (MSFT): its live Uniswap pool price on Base, quoted by Uniswap's quoter
+  await Promise.all(STOCKS.filter((s) => !(s.symbol in out)).map(async (s) => { try { out[s.symbol] = (await poolState(s)).price; } catch { /* no quote: stays unpriced */ } }));
   return out;
 }
 export const usePrices = () => usePoll(readPrices, 5000);

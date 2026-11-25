@@ -9,7 +9,7 @@ import { Image } from 'expo-image';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  COIN_SYMBOLS, CRYPTO_MASK, STOCK_MASK, USDC, eventFrom, fmtUsdc, isZero, openDuels, pickHash, priceOf, random32, readDuel, rollFee, same,
+  COIN_SYMBOLS, CRYPTO_MASK, STOCK_MASK, USDC, eventFrom, fmtUsdc, isZero, openDuels, pickHash, pnlBps, priceOf, random32, readDuel, rollFee, same,
   type DuelView, type Hex,
 } from '@/chain/client';
 import { TxStrip, WalletCard, errText, useChain } from '@/chain/useChain';
@@ -179,8 +179,10 @@ export default function OnChainDuel() {
   const setupLeft = duel && (duel.status === 1 || duel.status === 2) && duel.picksRevealed !== 3 ? duel.matchedAt + DUEL_SETUP_SECS + 3 - Date.now() / 1000 : null;
   const me = duel && wallet ? (same(duel.creator, wallet) ? 0 : same(duel.joiner, wallet) ? 1 : -1) : -1;
   const ready = hasPlayer && (bal ?? 0) >= stake;
-  const myPnl = duel && me >= 0 ? duel.pnlBps[me]! / 100 : 0;
-  const theirPnl = duel && me >= 0 ? duel.pnlBps[1 - me]! / 100 : 0;
+  // live: P&L from the latest signed Pyth price on Base (the contract writes it only at the settle); settled: the contract's
+  const livePnl = (i: number) => (duel && duel.status === 3 && price !== null && duel.entryPrices[i] ? pnlBps(duel.entryPrices[i], price, duel.side[i]!, duel.lev[i]!) : duel?.pnlBps[i] ?? 0) / 100;
+  const myPnl = duel && me >= 0 ? livePnl(me) : 0;
+  const theirPnl = duel && me >= 0 ? livePnl(1 - me) : 0;
 
   const sym2 = duel ? (COIN_SYMBOLS[duel.coin] ?? '…') : '…';
   const meProf = wallet ? names.get(wallet.toLowerCase()) : undefined;

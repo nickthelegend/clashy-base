@@ -310,7 +310,7 @@ export default function OnchainClan() {
               right={<TourTarget id="clan-propose"><HeadAction label="Propose" disabled={!!busy} onPress={() => { setErr(undefined); setProposing(true); }} /></TourTarget>} />
             {errHere('trades')}
             {openProps.length === 0 ? (
-              <ArtCard art={<Image source={ART.coinsPile} style={{ width: 84, height: 84 }} contentFit="contain" />} title="No open votes" body={mine.chest === 0 ? 'Add to the chest first: an empty chest has nothing to trade.' : 'Call a move on SOL, BTC or ETH and the squad votes on it for 60 seconds.'}>
+              <ArtCard art={<Image source={ART.coinsPile} style={{ width: 84, height: 84 }} contentFit="contain" />} title="No open votes" body={mine.chest === 0 ? 'Add to the chest first: an empty chest has nothing to trade.' : 'Call a move on BTC, ETH or VVV and the squad votes on it for 60 seconds.'}>
                 <Btn title="Propose a trade" h={48} disabled={!!busy || mine.chest === 0} onPress={() => { setErr(undefined); setProposing(true); }} />
               </ArtCard>
             ) : openProps.map((p) => {

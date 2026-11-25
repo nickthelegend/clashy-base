@@ -22,7 +22,7 @@ import { C } from './tokens';
 
 export const CARD = '#111116';
 export const HAIR = '#1F1F27';
-const MAJOR: Record<string, number> = { SOL: ART.logoSOL, BTC: ART.logoBTC, ETH: ART.logoETH };
+const MAJOR: Record<string, number> = { BTC: ART.logoBTC, ETH: ART.logoETH, VVV: ART.logoVVV };
 
 type LogoOf = Pick<Market, 'kind' | 'icon' | 'stockSym' | 'art'> & { symbol?: string };
 /** The real logo: bundled for the stocks that have one and SOL / BTC / ETH, GeckoTerminal's token logo for everything
