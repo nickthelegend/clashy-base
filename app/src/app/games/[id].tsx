@@ -1,17 +1,20 @@
 // One game: /games/[id]. The hero says what it is, the engine (../../games/engines) draws the setup and the live round,
 // and the result card settles it: the payout lands in the practice balance with a receipt of real prices. Every game
-// is practice money on live prices from Phoenix and Pacifica; nothing is sent on chain.
+// is practice money on live prices. Behind it, the round's call is a real trade on Base: the relay's desk opens it when
+// the round starts and closes it at the bell (games/kit/trade.ts), and the trade card shows every transaction.
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePractice, type GameRun } from '@/chain/practice';
 import { errText } from '@/chain/useChain';
+import { getInfo } from '@/chain/client';
+import { deskClose, deskOpen, type DeskRun } from '@/chain/desk';
 import { GAMES } from '@/games/catalog';
 import { ENGINES } from '@/games/engines';
 import { useFeed, useInfo } from '@/games/feed';
-import { GameHero, MarketClosedBanner, ResultCard, RulesSheet, StakeRow, type GameApi, type Line, type Phase } from '@/games/kit';
+import { GameHero, MarketClosedBanner, NO_TRADE, ResultCard, RulesSheet, StakeRow, TradeCard, type GameApi, type Leg, type Line, type Phase, type TradeState } from '@/games/kit';
 import { TourScroll, TourTarget, useScreenTour, useTourScroll } from '@/tour';
 import { BackBtn, ErrorLine, Pending, Row, Txt } from '@/ui/kit';
 import { useDeskColumn } from '@/ui/layout';
@@ -40,44 +43,72 @@ export default function GameScreen() {
   const [result, setResult] = useState<Result | null>(null);
   const [rules, setRules] = useState(false);
   const runId = useRef<string | null>(null);
+  // the round's real trade on Base (the relay's desk), opened in the background and closed at the bell
+  const [trade, setTrade] = useState<TradeState | null>(null);
+  const deskP = useRef<Promise<DeskRun | null> | null>(null);
+  const [mainnet, setMainnet] = useState(false);
+  useEffect(() => { getInfo().then((x) => setMainnet(x.chainId === 8453)).catch(() => {}); }, []);
   const ts = useTourScroll<React.ComponentRef<typeof ScrollView>>();
   const balance = pr.book?.balance ?? 0;
   useScreenTour(def ? `game:${def.id}` : 'game:none', !!def && pr.ready);
 
-  const begin = useCallback(async (endsAt?: number) => {
+  const begin = useCallback(async (endsAt?: number, legs?: Leg[]) => {
     if (!def) return false;
     setErr(undefined); setBusy(true);
     try {
       const run = await pr.startGame({ gameId: def.id, name: def.name, stake, endsAt });
       runId.current = run.id;
+      if (legs?.length) {
+        setTrade({ k: 'opening' });
+        deskP.current = deskOpen(run.id, def.id, legs, stake)
+          .then((r) => { setTrade({ k: 'open', run: r }); return r; })
+          .catch((e) => { setTrade({ k: 'failed', why: errText(e) }); return null; });
+      } else {
+        deskP.current = null;
+        setTrade({ k: 'none', why: NO_TRADE[def.engine] ?? 'This round sent no call to trade.' });
+      }
       setPhase('live');
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       return true;
     } catch (e) { setErr(errText(e)); return false; } finally { setBusy(false); }
   }, [def, pr, stake]);
 
+  /** Closes the round's trade (after it finished opening). */
+  const closeTrade = useCallback(() => {
+    const p = deskP.current;
+    deskP.current = null;
+    p?.then((r) => {
+      if (!r) return;
+      if (!r.legs.some((l) => !l.setup)) { setTrade({ k: 'closed', run: r }); return; }
+      setTrade({ k: 'closing', run: r });
+      return deskClose(r.id).then((c) => setTrade({ k: 'closed', run: c })).catch((e) => setTrade({ k: 'failed', why: errText(e), run: r }));
+    });
+  }, []);
+
   const end = useCallback((mult: number, verdict: string, lines: Line[]) => {
     const rid = runId.current;
     if (!rid) return;
     runId.current = null;
+    closeTrade();
     setPhase('done');
     pr.finishGame(rid, mult, lines).then((run) => {
       setResult({ run, verdict });
       Haptics.notificationAsync(run.result === 'won' ? Haptics.NotificationFeedbackType.Success : run.result === 'lost' ? Haptics.NotificationFeedbackType.Error : Haptics.NotificationFeedbackType.Warning);
       setTimeout(() => ts.scroller.by(10_000), 120);
     }).catch((e) => setErr(errText(e)));
-  }, [pr, ts.scroller]);
+  }, [pr, ts.scroller, closeTrade]);
 
   const abandon = useCallback((why: string) => {
     const rid = runId.current;
     if (!rid) return;
     runId.current = null;
+    closeTrade();
     setPhase('done');
     pr.abandonGame(rid).then(() => setResult({ run: { id: rid, gameId: def?.id ?? '', name: def?.name ?? '', stake, startedAt: Date.now(), result: 'abandoned', payout: stake, pnl: 0 }, verdict: why }))
       .catch((e) => setErr(errText(e)));
-  }, [pr, def, stake]);
+  }, [pr, def, stake, closeTrade]);
 
-  const again = () => { setResult(null); setErr(undefined); setPhase('setup'); setRound((r) => r + 1); ts.scroller.by(-10_000); };
+  const again = () => { setTrade(null); setResult(null); setErr(undefined); setPhase('setup'); setRound((r) => r + 1); ts.scroller.by(-10_000); };
 
   if (!def) {
     return (
@@ -128,6 +159,7 @@ export default function GameScreen() {
         {err ? <View style={{ marginTop: 12 }}><ErrorLine msg={err} /></View> : null}
 
         {result ? <ResultCard run={result.run} verdict={result.verdict} tint={def.tint} onAgain={again} /> : null}
+        {trade ? <TradeCard s={trade} mainnet={mainnet} /> : null}
       </TourScroll>
 
       <RulesSheet def={def} open={rules} onClose={() => setRules(false)} />

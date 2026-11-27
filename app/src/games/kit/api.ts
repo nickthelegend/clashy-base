@@ -2,6 +2,7 @@
 import type { ReactNode } from 'react';
 import type { Feed, Info } from '../feed';
 import type { GameDef } from '../types';
+import type { Leg } from './trade';
 
 /** One receipt line: label, value. */
 export type Line = [string, string];
@@ -14,8 +15,12 @@ export type GameApi = {
   balance: number;
   phase: Phase;
   busy: boolean;
-  /** Takes the stake and starts the round. False (with the reason shown) when it can't. */
-  begin: (endsAt?: number) => Promise<boolean>;
+  /**
+   * Takes the stake and starts the round. False (with the reason shown) when it can't. `legs` is the round's call as
+   * positions ({ sym, side }): the game screen has the relay's desk open them as real trades on Base in the background
+   * and close them when the round ends (kit/trade.ts). Leave it out only for an engine listed in NO_TRADE.
+   */
+  begin: (endsAt?: number, legs?: Leg[]) => Promise<boolean>;
   /** Ends the round: pays stake × mult (0 lost, 1 push, 2 a win against Clashy Bot…) with a verdict and receipt. */
   end: (mult: number, verdict: string, lines: Line[]) => void;
   /** No fair way to settle (the feed went quiet): the stake comes back. */
