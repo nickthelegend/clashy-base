@@ -140,12 +140,18 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     return ev.filter((e) => e.address.toLowerCase() === ADDR.usdc.toLowerCase() && e.args.to.toLowerCase() === account!.address.toLowerCase()).reduce((a, e) => a + e.args.value, 0n);
   };
 
-  /** The signed Pyth Pro update Veranta fills with: the newest one on the tape holding the pair's feed, under 10 s old. */
-  const freshUpdate = (feedId: number, sym: string) => {
-    const u = newest(feedId);
-    const age = u ? Date.now() - u.tsMicros / 1000 : Infinity;
-    if (!u || age > 10_000) throw new DeskRefused(`No signed ${sym} price on Base in the last 10 s, so Veranta can't fill`);
-    return { update: u.update, price: u.prices.get(feedId)! };
+  /**
+   * The signed Pyth Pro update Veranta fills with: the newest one on the tape holding the pair's feed, under 10 s old.
+   * The updates other apps post on Base pause at times, so this waits up to 20 s for one (as Veranta's operator waits
+   * for a price), then refuses.
+   */
+  const freshUpdate = async (feedId: number, sym: string) => {
+    for (let waited = 0; ; waited += 500) {
+      const u = newest(feedId);
+      if (u && Date.now() - u.tsMicros / 1000 <= 10_000) return { update: u.update, price: u.prices.get(feedId)! };
+      if (waited >= 20_000) throw new DeskRefused(`No signed ${sym} price on Base in the last 10 s (waited 20 s), so Veranta can't fill`);
+      await new Promise((r) => setTimeout(r, 500));
+    }
   };
 
   /** Sends Veranta's fill for a pending order (the operator's own call; impersonated on the fork). */
@@ -189,7 +195,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
 
   const openVeranta = async (leg: Leg, pair: Pair, usd: number): Promise<OpenLeg> => {
     const me = account!.address;
-    const { update, price } = freshUpdate(pair.lazerFeed!.feedId, leg.sym);
+    const { update, price } = await freshUpdate(pair.lazerFeed!.feedId, leg.sym);
     const lev = Math.min(pair.leverages.maxLeverage, Math.max(pair.leverages.minLeverage, 2, Math.ceil((pair.pairMinLevPosUSDC * 1.02) / usd)));
     const tradeIndex = Number(await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'firstEmptyTradeIndex', args: [me, BigInt(pair.index)] }));
     const tx = await vget<{ to: Address; data: Hex; value: string }>(`/v2/trade/open?pairIndex=${pair.index}&trader=${me}&side=${leg.side}&orderType=market&collateralUsdc=${usd}&leverage=${lev}&openPrice=${price}&slippagePercent=1&skipValidation=true`);
@@ -207,7 +213,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const t = await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(l.pairIndex!), BigInt(l.tradeIndex!)] });
     if (t[0].toLowerCase() !== me.toLowerCase()) throw new DeskRefused(`The ${l.market} position is no longer open (liquidated or closed)`);
     const pair = (await loadPairs()).find((x) => x.index === l.pairIndex)!;
-    const { update, price } = freshUpdate(pair.lazerFeed!.feedId, l.sym);
+    const { update, price } = await freshUpdate(pair.lazerFeed!.feedId, l.sym);
     const tx = await vget<{ to: Address; data: Hex; value: string }>(`/v2/trade/close?pairIndex=${l.pairIndex}&trader=${me}&tradeIndex=${l.tradeIndex}&collateralToCloseUsdc=${formatUnits(t[3], 6)}&expectedPrice=${price}&skipValidation=true`);
     if (tx.to.toLowerCase() !== VRT.router.toLowerCase()) throw new DeskRefused(`Veranta's API sent a transaction to ${tx.to}, not its router`);
     const closeTx = await wallet!.sendTransaction({ to: tx.to, data: tx.data, value: BigInt(tx.value) });
