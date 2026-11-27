@@ -10,7 +10,7 @@ import { Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
 import { TourTarget } from '@/tour';
 import { tickerOf, type Tick } from '../feed';
-import { BotSays, Clock, Go, MarketHead, Note, Panel, PxChart, RolledPanel, Ruler, Sides, Slider, absPct, bellPrice, fmtPx, mktLine, mv, pStr, roundPath, useClock, useRolled, type GameApi, type Line } from '../kit';
+import { legFor, BotSays, Clock, Go, MarketHead, Note, Panel, PxChart, RolledPanel, Ruler, Sides, Slider, absPct, bellPrice, fmtPx, mktLine, mv, pStr, roundPath, useClock, useRolled, type GameApi, type Line } from '../kit';
 import { evenMove, sigmaOf } from '../odds';
 
 type Mode = 'bell' | 'peak' | 'price';
@@ -50,7 +50,7 @@ export default function Guess({ g }: { g: GameApi }) {
     const range = rangeOf(sym);
     const t0 = Date.now();
     const end = t0 + def.secs * 1000;
-    if (!(await g.begin(end))) return;
+    if (!(await g.begin(end, mode === 'peak' || frac === 0 ? [] : [legFor(sym, frac > 0)]))) return;
     const bot = (mode === 'peak' ? Math.abs(tri()) : tri()) * range;
     setEntry({ t: t0, p: m.p }); setEndsAt(end); setLock({ range, you: frac * range, bot });
   };

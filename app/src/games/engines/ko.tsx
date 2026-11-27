@@ -13,7 +13,7 @@ import { ART, Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
 import { TourTarget } from '@/tour';
 import { nameOf, tickerOf, useLivePool } from '../feed';
-import { BotSays, Clock, Logo, MarketChart, MarketHead, Note, Panel, Tag, fmtPx, rollable, useClock, useRoll, type GameApi, type Line } from '../kit';
+import { legFor, BotSays, Clock, Logo, MarketChart, MarketHead, Note, Panel, Tag, fmtPx, rollable, useClock, useRoll, type GameApi, type Line } from '../kit';
 import { pick, signedPct } from '../odds';
 
 type Side = 'long' | 'short';
@@ -49,7 +49,7 @@ export default function Knockout({ g }: { g: GameApi }) {
     const m = g.feed.mark(sym);
     if (!m || !g.feed.fresh(sym)) { g.fail(`Waiting for a live ${tickerOf(sym)} price.`); return; }
     const end = Date.now() + def.secs * 1000;
-    if (!(await g.begin(end))) return;
+    if (!(await g.begin(end, [legFor(sym, s === 'long')]))) return;
     setSide(s); setEntry(m.p); setStartedAt(Date.now()); setEndsAt(end);
   };
 

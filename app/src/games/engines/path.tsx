@@ -11,10 +11,7 @@ import Svg, { Circle, Line as SvgLine, Polyline } from 'react-native-svg';
 import { Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
 import { TourTarget } from '@/tour';
-import {
-  Clock, GS, GT, Go, MarketHead, Note, Panel, PxChart, RolledPanel, Tag, bellPrice, fmtPx, fmtX, mktLine, mv, pNum, pick, rollable, tickerOf,
-  useClock, useRolled, type Dot, type GameApi, type Line, type Tick,
-} from '../kit';
+import { legFor, Clock, GS, GT, Go, MarketHead, Note, Panel, PxChart, RolledPanel, Tag, bellPrice, fmtPx, fmtX, mktLine, mv, pNum, pick, rollable, tickerOf, useClock, useRolled, type Dot, type GameApi, type Line, type Tick } from '../kit';
 
 type Dir = 'up' | 'down';
 type Real = Dir | 'flat';
@@ -68,7 +65,7 @@ export default function PathPick({ g }: { g: GameApi }) {
     if (!m || !g.feed.fresh(sym)) { g.fail(`Waiting for a live ${tickerOf(sym)} price.`); return; }
     const t0 = Date.now();
     const end = t0 + def.secs * 1000;
-    if (!(await g.begin(end))) return;
+    if (!(await g.begin(end, [legFor(sym, choice[0] === 'up')]))) return;
     setRun({ entry: { t: t0, p: m.p }, t0, endsAt: end });
   };
 

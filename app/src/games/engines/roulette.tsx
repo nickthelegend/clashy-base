@@ -14,10 +14,7 @@ import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from '
 import { Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
 import { TourTarget } from '@/tour';
-import {
-  Clock, GS, GT, Go, MarketHead, Note, Panel, Pill, PxChart, RolledPanel, StatTile, bellPrice, clampInt, fallbackSigma,
-  fmtPx, fmtX, mktLine, phi, sigmaOf, tickerOf, usd, useClock, useRolled, type GameApi, type Level, type Line, type Tick,
-} from '../kit';
+import { legFor, Clock, GS, GT, Go, MarketHead, Note, Panel, Pill, PxChart, RolledPanel, StatTile, bellPrice, clampInt, fallbackSigma, fmtPx, fmtX, mktLine, phi, sigmaOf, tickerOf, usd, useClock, useRolled, type GameApi, type Level, type Line, type Tick } from '../kit';
 
 const NAMES = ['BIG DROP', 'DROP', 'DIP', 'RISE', 'JUMP', 'BIG JUMP'] as const;
 const Z_EDGES = [0.6, 1.5];
@@ -120,7 +117,7 @@ export default function Roulette({ g }: { g: GameApi }) {
     if (!m || !g.feed.fresh(sym)) { g.fail(`Waiting for a live ${tickerOf(sym)} price.`); return; }
     const tb = shownTable; // the slots on screen are the slots played
     const end = Date.now() + def.secs * 1000;
-    if (!(await g.begin(end))) return;
+    if (!(await g.begin(end, [legFor(sym, bets.indexOf(Math.max(...bets)) >= 3)]))) return;
     setTable(tb); setEntry({ t: m.t, p: m.p }); setEndsAt(end);
   };
 

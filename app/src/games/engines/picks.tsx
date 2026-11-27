@@ -21,10 +21,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
 import { TourTarget } from '@/tour';
-import {
-  Clock, GS, GT, Go, Logo, Note, Panel, Pill, QUIET_MS, Tag, Waiting, bellPrices, clampInt, evenMove, fallbackSigma, fmtPx, lengthLabel,
-  readEntries, rollMarkets, sample, sigmaOf, signedPct, tickerOf, usd, useClock, useLivePool, type Feed, type GameApi, type Line,
-} from '../kit';
+import { legFor, Clock, GS, GT, Go, Logo, Note, Panel, Pill, QUIET_MS, Tag, Waiting, bellPrices, clampInt, evenMove, fallbackSigma, fmtPx, lengthLabel, readEntries, rollMarkets, sample, sigmaOf, signedPct, tickerOf, usd, useClock, useLivePool, type Feed, type GameApi, type Line } from '../kit';
 
 type Kind = 'price' | 'move';
 type Call = 'more' | 'less';
@@ -155,7 +152,7 @@ export default function Picks({ g }: { g: GameApi }) {
       return { ...b, entry: e, line: b.kind === 'price' ? e : sc, scale: sc };
     });
     const at = Date.now() + def.secs * 1000;
-    if (!(await g.begin(at))) return;
+    if (!(await g.begin(at, mine.filter((b) => b.kind === 'price').map((b) => legFor(b.sym, calls[b.sym] === 'more'))))) return;
     setSlip(play); setLocked(lk); setEndsAt(at);
   };
 

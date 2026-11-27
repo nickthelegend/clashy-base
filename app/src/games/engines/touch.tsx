@@ -8,7 +8,7 @@ import { Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
 import { TourTarget } from '@/tour';
 import { fallbackSigma, nameOf, tickerOf, useLivePool, type PoolKey } from '../feed';
-import { BigNumber, Choice, Clock, Go, MarketChart, MarketHead, Note, Panel, fmtPx, useClock, type GameApi } from '../kit';
+import { legFor, BigNumber, Choice, Clock, Go, MarketChart, MarketHead, Note, Panel, fmtPx, useClock, type GameApi } from '../kit';
 import { fmtX, payoutFor, pick, pTouch, sigmaOf, signedPct } from '../odds';
 
 type Ring = { d: number; mult: number; up: boolean };
@@ -44,7 +44,7 @@ export default function Touch({ g }: { g: GameApi }) {
     const m = g.feed.mark(sym);
     if (!m || !g.feed.fresh(sym)) { g.fail(`Waiting for a live ${tickerOf(sym)} price.`); return; }
     const end = Date.now() + def.secs * 1000;
-    if (!(await g.begin(end))) return;
+    if (!(await g.begin(end, [legFor(sym, ring.up)]))) return;
     setEntry(m.p); setLocked(ring); setStartedAt(Date.now()); setEndsAt(end);
   };
 

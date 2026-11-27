@@ -16,7 +16,7 @@ import { BotPic } from '@/ui/practice-kit';
 import { C, FONT } from '@/ui/tokens';
 import { TourTarget } from '@/tour';
 import { nameOf, tickerOf, useLivePool } from '../feed';
-import { Choice, Clock, Heart, Logo, MarketChart, MarketHead, Note, Panel, clampInt, fmtPx, rollable, useClock, useRoll, type GameApi, type Line } from '../kit';
+import { legFor, Choice, Clock, Heart, Logo, MarketChart, MarketHead, Note, Panel, clampInt, fmtPx, rollable, useClock, useRoll, type GameApi, type Line } from '../kit';
 import { fmtX, pick, signedPct } from '../odds';
 
 type Call = 'up' | 'down';
@@ -72,7 +72,7 @@ export default function Royale({ g }: { g: GameApi }) {
     if (done.current || !sym) return;
     if (g.phase === 'setup') {
       if (!g.feed.fresh(sym)) { g.fail(`Waiting for a live ${tickerOf(sym)} price.`); return; }
-      if (!(await g.begin())) return;
+      if (!(await g.begin(undefined, [legFor(sym, c === 'up')]))) return;
       const now = Date.now();
       setMyCall(c); setStartedAt(now); setWin(open(1, seats, now, true));
       return;
