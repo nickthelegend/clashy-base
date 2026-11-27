@@ -9,6 +9,9 @@
 //   GET  /history?range=    one sample a minute of the Pyth-on-Base prices
 //   GET  /stats             traction counted from the contracts' events (wallets, txs, duels, royales, squads, USDC)
 //   GET  /geo               the visitor's country and whether money moves are blocked (US geofence)
+//   POST /desk/open         { run, game, legs: [{ sym, side }], usd }: a practice round's call becomes a real trade (desk.ts)
+//   POST /desk/close        { run }: closes that round's trades at the bell
+//   GET  /desk/run/:id      the round's trades, each transaction's status read back from chain
 // The keeper (keeper.ts) runs in the same process. Nothing is mocked: a step that can't be done answers with why.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -23,6 +26,7 @@ import { startKeeper, type Deployment } from './keeper.ts';
 import { runTape, runProTape, tapeMarks, newest, FEEDS } from './tape.ts';
 import { mkt } from './mkt.ts';
 import { stats } from './stats.ts';
+import { createDesk } from './desk.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../../..');
@@ -46,6 +50,7 @@ const keyOf = (fork: Hex | undefined, env: string) => {
   return privateKeyToAccount(k);
 };
 const relayer = createWalletClient({ account: keyOf(keys?.relayer, 'CLASHY_RELAYER_KEY'), chain, transport: http(RPC) });
+const desk = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: IS_FORK, keyPath: join(root, 'packages/relay/.fork/desk-key.json'), logPath: join(root, 'packages/relay/.fork/desk.jsonl'), log: (s) => log(s) });
 const keeper = createWalletClient({ account: keyOf(keys?.keeper, 'CLASHY_KEEPER_KEY'), chain, transport: http(RPC) });
 
 // ------------------------------------------------------------------ what the relay will send
@@ -238,6 +243,15 @@ createServer(async (req, res) => {
       const u = newest(f);
       if (!u) return send(res, 503, { error: `No signed price for ${FEEDS[f] ?? f} on the Base tape yet` });
       return send(res, 200, { feed: f, update: u.update, ts: Math.floor(u.tsMicros / 1000), price: u.prices.get(f), tx: u.tx, block: u.block });
+    }
+    if (req.method === 'POST' && url.pathname === '/desk/open') { geoCheck(req); return send(res, 200, await desk.open(await readBody(req))); }
+    if (req.method === 'POST' && url.pathname === '/desk/close') return send(res, 200, await desk.close(await readBody(req)));
+    if (req.method === 'GET' && url.pathname.startsWith('/desk/run/')) {
+      const run = desk.get(decodeURIComponent(url.pathname.slice('/desk/run/'.length)));
+      if (!run) return send(res, 404, { error: 'No trades for that run' });
+      const txs = run.legs.flatMap((l) => ('setup' in l ? [] : [l.openTx, l.fillTx, l.closeTx, l.closeFillTx].filter(Boolean) as Hex[]));
+      const status = Object.fromEntries(await Promise.all(txs.map(async (h) => [h, (await pub.getTransactionReceipt({ hash: h }).catch(() => null))?.status ?? 'missing'])));
+      return send(res, 200, { ...run, chain: d.chainId, status });
     }
     if (req.method === 'GET' && url.pathname === '/stats') return send(res, 200, await stats(pub as never, d as never));
     if (req.method === 'GET' && url.pathname === '/history') return send(res, 200, history(url.searchParams.get('range')));

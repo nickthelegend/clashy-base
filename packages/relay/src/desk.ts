@@ -1,0 +1,303 @@
+// The trade desk: every practice game takes a real trade on Base in the background (Nov 27).
+//
+// When a round starts the app sends the game's call as legs ({ sym, side }); the desk opens a real position for each
+// leg, sized by the stake, and closes it when the round ends:
+//   - long or short on a market Veranta (formerly Avantis) lists  -> a Veranta perp, opened with the transaction
+//     Veranta's own tx-builder API returns (https://tx-builder.veranta.xyz), collateral = the stake, leverage just
+//     enough to clear the pair's minimum position;
+//   - long on a Coinbase tokenized stock (B20)                     -> the stock itself, bought with USDC through
+//     Uniswap v3 SwapRouter02 and sold back at the bell.
+//     A short on a stock goes to Veranta's perp for it.
+// Prediction markets (Limitless) are not used: their questions run for hours or days, so none settles with a round.
+//
+// Veranta fills a market order in a second step: its operator calls executeMarketOrder with a signed Pyth Pro price.
+// On Base mainnet the operator does that by itself. A fork has no operator, so on the fork the desk sends that same
+// call from the operator's address (impersonated; fork only), carrying a real signed Pyth Pro update that Veranta's
+// keepers posted on Base seconds earlier (the relay's tape). Veranta's contracts check the signature and price
+// exactly as they do on mainnet. Nothing is filled in: a leg with no venue, a closed market or no fresh signed price
+// is refused with the reason, and the app shows it as "Setup required".
+//
+// The desk trades from its own wallet (fork: a generated key in .fork/desk-key.json, given test USDC by setting its
+// balance; mainnet is refused until it has a funded wallet and Nick's go).
+import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { createWalletClient, encodeAbiParameters, encodeFunctionData, formatUnits, http, keccak256, maxUint256, pad, parseAbi, parseEventLogs, toHex, type Address, type Chain, type Hex, type PublicClient } from 'viem';
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
+import { ADDR, STOCKS } from './config.ts';
+import { newest } from './tape.ts';
+
+export type Side = 'long' | 'short';
+export type Leg = { sym: string; side: Side };
+export type OpenLeg = {
+  sym: string; side: Side; venue: 'veranta' | 'uniswap';
+  /** USDC put in (the stake's share for this leg) */
+  usd: number;
+  /** Veranta: the collateral left after its opening fee */
+  collateral?: number;
+  /** what was bought: the pair, or the stock token */
+  market: string;
+  lev?: number; pairIndex?: number; tradeIndex?: number; token?: Address; fee?: number; units?: string;
+  entry: number;
+  openTx: Hex; fillTx?: Hex;
+  closeTx?: Hex; closeFillTx?: Hex; exit?: number; payout?: number; pnl?: number;
+  error?: string;
+};
+export type DeskRun = { id: string; game: string; at: number; legs: (OpenLeg | { sym: string; side: Side; setup: string })[]; closedAt?: number };
+
+const VERANTA = 'https://tx-builder.veranta.xyz';
+/** Veranta's contracts on Base (GET /addresses). */
+export const VRT = {
+  router: '0x44914408af82bC9983bbb330e3578E1105e11d4e' as Address,
+  storage: '0x8a311D7048c35985aa31C131B9A13e03a5f7422d' as Address,
+  /** an operator address seen sending executeMarketOrder on Base mainnet (Nov 27 2026); impersonated on the fork only */
+  operator: '0x47811ea3eba7fc33550ec370bcfdc661b586cd4d' as Address,
+};
+const QUOTER_V2 = '0x3d4e44Eb1374240CE5F1B871ab261CD16335B76a' as Address;
+/** Our game symbol -> Veranta's base symbol, where they differ (the reverse of the app's GAME_ALIAS). */
+const VRT_NAME: Record<string, string> = { GOLD: 'XAU', SILVER: 'XAG', WTIOIL: 'WTI', BRENT: 'BRENTF7', SPY: 'US500', QQQ: 'US100' };
+
+const erc20 = parseAbi(['function balanceOf(address) view returns (uint256)', 'function approve(address,uint256) returns (bool)', 'function allowance(address,address) view returns (uint256)', 'event Transfer(address indexed from, address indexed to, uint256 value)']);
+/** Topic of the router's event for a new market order (trader indexed; data words: pair index, open flag, order id, …). */
+const ORDER_TOPIC = '0xdf4eefe414d2dc9d6c031eb82661052d92b0a4f41e6b8a291d45045a000b90a3';
+export const vrtAbi = parseAbi([
+  'function executeMarketOrder(uint256 orderId, bytes[] priceUpdateData, uint8 kind, (int256 a, uint256 b, int256 c, bool d, int256 e, bool f, int256 g) x) payable',
+  'function openTrades(address trader, uint256 pairIndex, uint256 index) view returns (address trader, uint256 pairIndex, uint256 index, uint256 collateral, uint256 openedAt, uint256 openPrice, bool buy, uint256 leverage, uint256 tp, uint256 sl, uint256 timestamp)',
+  'function firstEmptyTradeIndex(address trader, uint256 pairIndex) view returns (uint256)',
+  'function openTradesCount(address trader, uint256 pairIndex) view returns (uint256)',
+]);
+/** The operator's kind and settings arguments, as Veranta's operator sends them on Base mainnet (decoded Nov 27). */
+const FILL_KIND = 1;
+const FILL_X = { a: 100_000_000n, b: 0n, c: 0n, d: true, e: 0n, f: false, g: 0n } as const;
+const routerAbi = parseAbi(['struct P { address tokenIn; address tokenOut; uint24 fee; address recipient; uint256 amountIn; uint256 amountOutMinimum; uint160 sqrtPriceLimitX96; }', 'function exactInputSingle(P params) payable returns (uint256)']);
+const quoterAbi = parseAbi(['struct Q { address tokenIn; address tokenOut; uint256 amountIn; uint24 fee; uint160 sqrtPriceLimitX96; }', 'function quoteExactInputSingle(Q params) returns (uint256 amountOut, uint160, uint32, uint256)']);
+
+export class DeskRefused extends Error { status = 400; }
+
+type Pair = { index: number; from: string; to: string; symbol: string; isPairListed: boolean; closeOnly: boolean; pairMinLevPosUSDC: number; leverages: { minLeverage: number; maxLeverage: number }; lazerFeed?: { feedId: number }; schedule?: { isOpen: boolean } };
+
+async function vget<T>(path: string): Promise<T> {
+  let r: Response;
+  try { r = await fetch(`${VERANTA}${path}`, { headers: { accept: 'application/json' } }); } catch { throw new DeskRefused("Can't reach Veranta's API"); }
+  const j = (await r.json().catch(() => null)) as { ok?: boolean; data?: T; error?: { message?: string } } | null;
+  if (!r.ok || !j?.ok || !j.data) throw new DeskRefused(`Veranta's API: ${j?.error?.message ?? `HTTP ${r.status}`}`);
+  return j.data;
+}
+
+export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; isFork: boolean; keyPath: string; logPath: string; log: (s: string) => void }) {
+  const { pub, chain, rpc, isFork, log } = o;
+  let account: ReturnType<typeof privateKeyToAccount> | null = null;
+  if (isFork) {
+    if (!existsSync(o.keyPath)) { mkdirSync(dirname(o.keyPath), { recursive: true }); writeFileSync(o.keyPath, JSON.stringify({ desk: generatePrivateKey() }), { mode: 0o600 }); }
+    account = privateKeyToAccount((JSON.parse(readFileSync(o.keyPath, 'utf8')) as { desk: Hex }).desk);
+  } else if (process.env.CLASHY_DESK_KEY) {
+    account = privateKeyToAccount(process.env.CLASHY_DESK_KEY as Hex);
+  }
+  const wallet = account ? createWalletClient({ account, chain, transport: http(rpc) }) : null;
+  const runs = new Map<string, DeskRun>();
+  if (existsSync(o.logPath)) for (const l of readFileSync(o.logPath, 'utf8').split('\n')) { try { const r = JSON.parse(l) as DeskRun; runs.set(r.id, r); } catch { /* skip */ } }
+  const save = (r: DeskRun) => { runs.set(r.id, r); mkdirSync(dirname(o.logPath), { recursive: true }); appendFileSync(o.logPath, JSON.stringify(r) + '\n'); };
+
+  let q: Promise<unknown> = Promise.resolve();
+  const serial = <T,>(f: () => Promise<T>): Promise<T> => { const p = q.then(f, f); q = p.catch(() => undefined); return p; };
+
+  let pairs: { at: number; p: Promise<Pair[]> } | null = null;
+  const loadPairs = () => {
+    if (!pairs || Date.now() - pairs.at > 10 * 60_000) { pairs = { at: Date.now(), p: vget<Pair[]>('/v2/pairs') }; pairs.p.catch(() => { pairs = null; }); }
+    return pairs.p;
+  };
+
+  const ready = (): string | null => {
+    if (!wallet) return isFork ? 'Setup required: the desk wallet did not load' : 'Setup required: background trades on Base mainnet need a funded desk wallet (CLASHY_DESK_KEY) and Nick\'s go';
+    if (!isFork) return 'Setup required: background trades run on the Base fork only until mainnet is approved';
+    return null;
+  };
+
+  /** Fork only: gas and test USDC for the desk, and the two approvals. */
+  let funded: Promise<void> | null = null;
+  const fund = () => (funded ??= (async () => {
+    const me = account!.address;
+    await pub.request({ method: 'anvil_setBalance' as never, params: [me, '0x8AC7230489E80000'] as never }); // 10 ETH, fork only
+    const bal = await pub.readContract({ address: ADDR.usdc, abi: erc20, functionName: 'balanceOf', args: [me] });
+    if (bal < 1_000_000_000n) {
+      // FiatToken keeps balances in mapping slot 9; setting it is the fork's faucet for the desk (fork only)
+      const slot = keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [me, 9n]));
+      await pub.request({ method: 'anvil_setStorageAt' as never, params: [ADDR.usdc, slot, pad(toHex(10_000_000_000n))] as never });
+    }
+    for (const spender of [VRT.storage, ADDR.swapRouter02]) {
+      const a = await pub.readContract({ address: ADDR.usdc, abi: erc20, functionName: 'allowance', args: [me, spender] });
+      if (a < 10n ** 30n) await wait(await wallet!.writeContract({ address: ADDR.usdc, abi: erc20, functionName: 'approve', args: [spender, maxUint256] }));
+    }
+    log(`desk ${me.slice(0, 8)} funded on the fork`);
+  })().catch((e) => { funded = null; throw e; }));
+
+  const wait = async (hash: Hex) => {
+    const r = await pub.waitForTransactionReceipt({ hash, timeout: 60_000 });
+    if (r.status !== 'success') throw new DeskRefused(`Transaction ${hash} reverted`);
+    return r;
+  };
+  const usdcIn = (logs: { address: Address; topics: Hex[]; data: Hex }[]) => {
+    const ev = parseEventLogs({ abi: erc20, logs: logs as never, eventName: 'Transfer' }) as unknown as { address: Address; args: { to: Address; value: bigint } }[];
+    return ev.filter((e) => e.address.toLowerCase() === ADDR.usdc.toLowerCase() && e.args.to.toLowerCase() === account!.address.toLowerCase()).reduce((a, e) => a + e.args.value, 0n);
+  };
+
+  /** The signed Pyth Pro update Veranta fills with: the newest one on the tape holding the pair's feed, under 10 s old. */
+  const freshUpdate = (feedId: number, sym: string) => {
+    const u = newest(feedId);
+    const age = u ? Date.now() - u.tsMicros / 1000 : Infinity;
+    if (!u || age > 10_000) throw new DeskRefused(`No signed ${sym} price on Base in the last 10 s, so Veranta can't fill`);
+    return { update: u.update, price: u.prices.get(feedId)! };
+  };
+
+  /** Sends Veranta's fill for a pending order (the operator's own call; impersonated on the fork). */
+  const fillOrder = async (orderId: bigint, update: Hex): Promise<Hex> => {
+    const data = encodeFunctionData({ abi: vrtAbi, functionName: 'executeMarketOrder', args: [orderId, [update], FILL_KIND, FILL_X] });
+    await pub.request({ method: 'anvil_impersonateAccount' as never, params: [VRT.operator] as never });
+    await pub.request({ method: 'anvil_setBalance' as never, params: [VRT.operator, '0xDE0B6B3A7640000'] as never });
+    try {
+      await pub.call({ account: VRT.operator, to: VRT.router, data, value: 1n }).catch((e: Error & { shortMessage?: string }) => { throw new DeskRefused(`Veranta refused the fill: ${e.shortMessage ?? e.message}`); });
+      const hash = await pub.request({ method: 'eth_sendTransaction' as never, params: [{ from: VRT.operator, to: VRT.router, data, value: '0x1', gas: '0x2DC6C0' }] as never }) as Hex;
+      await wait(hash);
+      return hash;
+    } finally {
+      await pub.request({ method: 'anvil_stopImpersonatingAccount' as never, params: [VRT.operator] as never });
+    }
+  };
+  const orderIdOf = (logs: { address: Address; topics: Hex[]; data: Hex }[]) => {
+    const e = logs.find((x) => x.address.toLowerCase() === VRT.router.toLowerCase() && x.topics[0] === ORDER_TOPIC);
+    if (!e || e.data.length < 2 + 64 * 3) throw new DeskRefused("Veranta's router logged no order");
+    return BigInt(`0x${e.data.slice(2 + 64 * 2, 2 + 64 * 3)}`);
+  };
+
+  const pairOf = async (sym: string) => {
+    const name = VRT_NAME[sym] ?? sym;
+    const p = (await loadPairs()).find((x) => x.from.toUpperCase() === name.toUpperCase() && x.to === 'USD');
+    if (!p || !p.isPairListed) return { why: `Veranta doesn't list ${sym}` } as const;
+    if (p.closeOnly) return { why: `Veranta's ${p.symbol} is close-only` } as const;
+    if (p.schedule && !p.schedule.isOpen) return { why: `Veranta's ${p.symbol} market is closed right now` } as const;
+    if (!p.lazerFeed) return { why: `Veranta's ${p.symbol} has no Pyth Pro feed` } as const;
+    return { p } as const;
+  };
+
+  /** Where a leg trades, or why it can't. */
+  const route = async (leg: Leg): Promise<{ venue: 'uniswap'; stock: (typeof STOCKS)[number] } | { venue: 'veranta'; pair: Pair } | { why: string }> => {
+    const stock = STOCKS.find((s) => s.symbol === leg.sym);
+    if (stock && leg.side === 'long') return { venue: 'uniswap', stock };
+    const r = await pairOf(leg.sym);
+    if ('why' in r) return { why: stock ? `${r.why}, and a stock can't be shorted on Uniswap` : r.why! };
+    return { venue: 'veranta', pair: r.p };
+  };
+
+  const openVeranta = async (leg: Leg, pair: Pair, usd: number): Promise<OpenLeg> => {
+    const me = account!.address;
+    const { update, price } = freshUpdate(pair.lazerFeed!.feedId, leg.sym);
+    const lev = Math.min(pair.leverages.maxLeverage, Math.max(pair.leverages.minLeverage, 2, Math.ceil((pair.pairMinLevPosUSDC * 1.02) / usd)));
+    const tradeIndex = Number(await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'firstEmptyTradeIndex', args: [me, BigInt(pair.index)] }));
+    const tx = await vget<{ to: Address; data: Hex; value: string }>(`/v2/trade/open?pairIndex=${pair.index}&trader=${me}&side=${leg.side}&orderType=market&collateralUsdc=${usd}&leverage=${lev}&openPrice=${price}&slippagePercent=1&skipValidation=true`);
+    if (tx.to.toLowerCase() !== VRT.router.toLowerCase()) throw new DeskRefused(`Veranta's API sent a transaction to ${tx.to}, not its router`);
+    const openTx = await wallet!.sendTransaction({ to: tx.to, data: tx.data, value: BigInt(tx.value) });
+    const orderId = orderIdOf((await wait(openTx)).logs as never);
+    const fillTx = await fillOrder(orderId, update);
+    const t = await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(pair.index), BigInt(tradeIndex)] });
+    if (t[0].toLowerCase() !== me.toLowerCase()) throw new DeskRefused(`Veranta filled order ${orderId} but no ${pair.symbol} position is open at index ${tradeIndex}`);
+    return { sym: leg.sym, side: leg.side, venue: 'veranta', usd, collateral: Number(formatUnits(t[3], 6)), market: pair.symbol, lev: Number(t[7]) / 1e10, pairIndex: pair.index, tradeIndex, entry: Number(t[5]) / 1e10, openTx, fillTx };
+  };
+
+  const closeVeranta = async (l: OpenLeg) => {
+    const me = account!.address;
+    const t = await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(l.pairIndex!), BigInt(l.tradeIndex!)] });
+    if (t[0].toLowerCase() !== me.toLowerCase()) throw new DeskRefused(`The ${l.market} position is no longer open (liquidated or closed)`);
+    const pair = (await loadPairs()).find((x) => x.index === l.pairIndex)!;
+    const { update, price } = freshUpdate(pair.lazerFeed!.feedId, l.sym);
+    const tx = await vget<{ to: Address; data: Hex; value: string }>(`/v2/trade/close?pairIndex=${l.pairIndex}&trader=${me}&tradeIndex=${l.tradeIndex}&collateralToCloseUsdc=${formatUnits(t[3], 6)}&expectedPrice=${price}&skipValidation=true`);
+    if (tx.to.toLowerCase() !== VRT.router.toLowerCase()) throw new DeskRefused(`Veranta's API sent a transaction to ${tx.to}, not its router`);
+    const closeTx = await wallet!.sendTransaction({ to: tx.to, data: tx.data, value: BigInt(tx.value) });
+    const orderId = orderIdOf((await wait(closeTx)).logs as never);
+    const closeFillTx = await fillOrder(orderId, update);
+    const got = usdcIn((await pub.getTransactionReceipt({ hash: closeFillTx })).logs as never);
+    const payout = Number(formatUnits(got, 6));
+    return { closeTx, closeFillTx, exit: price, payout, pnl: payout - l.usd };
+  };
+
+  const quote = async (tokenIn: Address, tokenOut: Address, amountIn: bigint, fee: number) => {
+    const r = await pub.simulateContract({ address: QUOTER_V2, abi: quoterAbi, functionName: 'quoteExactInputSingle', args: [{ tokenIn, tokenOut, amountIn, fee, sqrtPriceLimitX96: 0n }] });
+    return r.result[0];
+  };
+  const swap = async (tokenIn: Address, tokenOut: Address, amountIn: bigint, fee: number) => {
+    const out = await quote(tokenIn, tokenOut, amountIn, fee);
+    const hash = await wallet!.writeContract({ address: ADDR.swapRouter02, abi: routerAbi, functionName: 'exactInputSingle', args: [{ tokenIn, tokenOut, fee, recipient: account!.address, amountIn, amountOutMinimum: (out * 99n) / 100n, sqrtPriceLimitX96: 0n }] });
+    const r = await wait(hash);
+    const ev = parseEventLogs({ abi: erc20, logs: r.logs as never, eventName: 'Transfer' }) as unknown as { address: Address; args: { to: Address; value: bigint } }[];
+    const got = ev.filter((e) => e.address.toLowerCase() === tokenOut.toLowerCase() && e.args.to.toLowerCase() === account!.address.toLowerCase()).reduce((a, e) => a + e.args.value, 0n);
+    return { hash, got };
+  };
+
+  const openStock = async (leg: Leg, s: (typeof STOCKS)[number], usd: number): Promise<OpenLeg> => {
+    const amountIn = BigInt(Math.round(usd * 1e6));
+    const { hash, got } = await swap(ADDR.usdc, s.token, amountIn, s.fee);
+    if (got === 0n) throw new DeskRefused(`Uniswap returned no ${s.symbol}c`);
+    return { sym: leg.sym, side: 'long', venue: 'uniswap', usd, market: `${s.symbol}c (Uniswap v3, ${s.fee / 1e4}% pool)`, token: s.token, fee: s.fee, units: got.toString(), entry: usd / Number(formatUnits(got, 8)), openTx: hash };
+  };
+  const closeStock = async (l: OpenLeg) => {
+    const units = BigInt(l.units!);
+    if (await pub.readContract({ address: l.token!, abi: erc20, functionName: 'allowance', args: [account!.address, ADDR.swapRouter02] }) < units) {
+      await wait(await wallet!.writeContract({ address: l.token!, abi: erc20, functionName: 'approve', args: [ADDR.swapRouter02, maxUint256] }));
+    }
+    const { hash, got } = await swap(l.token!, ADDR.usdc, units, l.fee!);
+    const payout = Number(formatUnits(got, 6));
+    return { closeTx: hash, exit: payout / Number(formatUnits(units, 8)), payout, pnl: payout - l.usd };
+  };
+
+  /** Opens every leg of a round. Legs that can't trade carry the reason; the others carry their transactions. */
+  async function open(b: { run?: string; game?: string; legs?: Leg[]; usd?: number }): Promise<DeskRun> {
+    const why = ready();
+    if (why) throw new DeskRefused(why);
+    const id = String(b.run ?? '');
+    if (!/^[\w-]{4,80}$/.test(id)) throw new DeskRefused('run must be the practice run id');
+    if (runs.has(id)) throw new DeskRefused('That run already traded');
+    const legs = (b.legs ?? []).slice(0, 8);
+    if (!legs.length) throw new DeskRefused('legs: at least one { sym, side }');
+    for (const l of legs) if (typeof l?.sym !== 'string' || !/^[A-Za-z0-9.]{1,16}$/.test(l.sym) || (l.side !== 'long' && l.side !== 'short')) throw new DeskRefused('each leg is { sym, side: long | short }');
+    const usd = Number(b.usd);
+    if (!Number.isFinite(usd) || usd < 1 || usd > 1000) throw new DeskRefused('usd must be between 1 and 1000');
+    return serial(async () => {
+      await fund();
+      const run: DeskRun = { id, game: String(b.game ?? '').slice(0, 40), at: Date.now(), legs: [] };
+      const routed = await Promise.all(legs.map((leg) => route(leg).catch((e: Error) => ({ why: e.message }))));
+      const live = routed.filter((r) => !('why' in r)).length;
+      // the stake is split across the legs that can trade
+      const each = live ? Math.floor((usd / live) * 100) / 100 : 0;
+      for (const [i, leg] of legs.entries()) {
+        const r = routed[i]!;
+        if ('why' in r) { run.legs.push({ ...leg, setup: r.why }); continue; }
+        try {
+          run.legs.push(r.venue === 'uniswap' ? await openStock(leg, r.stock, each) : await openVeranta(leg, r.pair, each));
+        } catch (e) { run.legs.push({ ...leg, setup: (e as Error).message }); }
+      }
+      save(run);
+      log(`desk open ${id} ${run.legs.map((l) => ('setup' in l ? `${l.sym} ${l.side}: ${l.setup}` : `${l.side} ${l.market} ${l.openTx.slice(0, 10)}`)).join(' · ')}`);
+      return run;
+    });
+  }
+
+  /** Closes a round's open legs at the bell. */
+  async function close(b: { run?: string }): Promise<DeskRun> {
+    const why = ready();
+    if (why) throw new DeskRefused(why);
+    const run = runs.get(String(b.run ?? ''));
+    if (!run) throw Object.assign(new DeskRefused('No trades for that run'), { status: 404 });
+    if (run.closedAt) return run;
+    return serial(async () => {
+      for (const l of run.legs) {
+        if ('setup' in l || l.closeTx) continue;
+        try { Object.assign(l, l.venue === 'uniswap' ? await closeStock(l) : await closeVeranta(l)); } catch (e) { l.error = (e as Error).message; }
+      }
+      run.closedAt = Date.now();
+      save(run);
+      log(`desk close ${run.id} ${run.legs.map((l) => ('setup' in l ? '' : `${l.market} ${l.pnl?.toFixed(3) ?? l.error}`)).join(' · ')}`);
+      return run;
+    });
+  }
+
+  const get = (id: string) => runs.get(id) ?? null;
+  return { open, close, get, ready, address: () => account?.address ?? null };
+}
