@@ -67,11 +67,16 @@ async function main() {
   }
   const deployer = privateKeyToAccount(keys.deployer);
   const w = createWalletClient({ account: deployer, chain, transport: http(rpc) });
+  /** Every transaction the deploy sends, for docs/proof (golive.ts). */
+  const txs: { what: string; hash: Hex; gasUsed: string; to?: Address }[] = [];
+  const note = (what: string, r: { transactionHash: Hex; gasUsed: bigint; contractAddress?: Address | null; to?: Address | null }) =>
+    txs.push({ what, hash: r.transactionHash, gasUsed: r.gasUsed.toString(), ...(r.contractAddress ? { to: r.contractAddress } : r.to ? { to: r.to } : {}) });
   const deploy = async (n: string, args: unknown[]) => {
     const a = out(n);
     const hash = await w.deployContract({ abi: a.abi, bytecode: a.bytecode.object, args });
     const r = await pub.waitForTransactionReceipt({ hash });
     if (!r.contractAddress) throw new Error(`${n} did not deploy`);
+    note(`deploy ${n}`, r);
     console.log(`${n.padEnd(17)} ${r.contractAddress}`);
     return r.contractAddress;
   };
@@ -79,6 +84,7 @@ async function main() {
     const hash = await createWalletClient({ account, chain, transport: http(rpc) }).writeContract({ address: to, abi: out(n).abi as never, functionName: fn as never, args: args as never });
     const r = await pub.waitForTransactionReceipt({ hash });
     if (r.status !== 'success') throw new Error(`${n}.${fn} reverted`);
+    note(`${n}.${fn}(${args.map((x) => (typeof x === 'string' && x.length > 20 ? `${x.slice(0, 10)}…` : String(x))).join(', ')})`, r);
   };
 
   // Entropy provider: ours on the fork, Pyth's default on mainnet
@@ -113,7 +119,7 @@ async function main() {
   // Pyth Pro's per-check fee is 0 on Base today; a little ETH covers it if that changes
   for (const g of [arena, royale, clans]) {
     const hash = await w.sendTransaction({ to: g, value: parseEther(mainnet ? '0.00001' : '0.01') });
-    await pub.waitForTransactionReceipt({ hash });
+    note('Pyth fee float', await pub.waitForTransactionReceipt({ hash }));
   }
   const block = await pub.getBlockNumber();
   const d = {
@@ -122,6 +128,7 @@ async function main() {
     forwarder, profiles, arena, royale, clans, social, stash, squadPot, treasury, stocks: STOCKS,
     relayer: privateKeyToAccount(keys.relayer).address, keeper: privateKeyToAccount(keys.keeper).address,
     coins: COINS,
+    deployer: deployer.address, txs,
   };
   mkdirSync(join(root, 'deployments'), { recursive: true });
   writeFileSync(join(root, `deployments/${name}.json`), JSON.stringify(d, null, 2));

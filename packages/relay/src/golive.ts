@@ -7,20 +7,32 @@
 //                                                        preflight, then deploy.ts --name base, then verify; stops at
 //                                                        the first failed or blocked check, before anything is sent
 //   node packages/relay/src/golive.ts verify             reads the deployed contracts back and checks every setting
+//   node packages/relay/src/golive.ts wallets            fills the four empty keys in deploy/mainnet.env (chmod 600)
+//                                                        and prints only their addresses and what to fund
+//   node packages/relay/src/golive.ts basescan           publishes every contract's source on Basescan (BASESCAN_API_KEY)
+//   CLASHY_SWEEP=1 node packages/relay/src/golive.ts sweep --roles desk,keeper,relayer,deployer
+//                                                        returns what those wallets hold to CLASHY_TREASURY (without
+//                                                        CLASHY_SWEEP=1 it only prints what it would send)
+//
+// The deploy is the whole launch in one command: preflight, deploy.ts, verify, then the deployer (the ONE wallet Nick
+// funds) hands the relayer, keeper and desk their share, docs/proof/mainnet.json gets every address and transaction,
+// the README table gets the Basescan links, and the deployer's leftover ETH goes back to the treasury (it keeps
+// CLASHY_OWNER_RESERVE_ETH, default 0.0002, for owner calls).
 //
 // --rpc <url> picks the chain (default BASE_RPC_URL or https://mainnet.base.org). rehearse.ts runs the same commands
 // against a local fork started with chain id 8453. Keys are read from the environment by name and never printed;
 // only their public addresses are shown.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPublicClient, formatEther, formatUnits, http, parseEther, type Address, type Hex, type PublicClient } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { ADDR, COINS, STOCKS } from './config.ts';
+import { ADDR, COINS, STOCKS, chainFor } from './config.ts';
 import { estimateDeploy } from './cost.ts';
 import { decodeUpdates } from './tape.ts';
 import * as gen from './abi.gen.ts';
+import { ROLES, HANDOUT, OWNER_RESERVE, accounts, fundingNeed, handOut, makeWallets, sweep, openPositions, writeProof, fillReadme, verifyCalls, type Sent, type Role } from './launch.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../../..');
@@ -147,26 +159,43 @@ export async function preflight(rpc: string, upstream: string, opts: { deploy: b
   const acct = (n: string) => { const k = env(n); if (!k) return undefined; try { return privateKeyToAccount(k as Hex); } catch { throw new Error(`${n} is not a valid private key`); } };
   const addrs: Record<string, Address> = {};
   // [env name, role, the least it can start with, what it should hold]
-  const roles = [
-    ['CLASHY_DEPLOYER_KEY', 'deployer', cost, cost * 3n, 'the deploy, with 3x headroom'],
-    ['CLASHY_RELAYER_KEY', 'relayer', FLOOR.relayer, FLOOR.relayerWanted, 'gas and Entropy fees for ~250 duels'],
-    ['CLASHY_KEEPER_KEY', 'keeper', FLOOR.keeper, FLOOR.keeper, 'starts, knockouts and settles'],
-  ] as const;
-  for (const [n, role, least, wanted, why] of roles) {
-    await attempt(checks, `Key: ${role}`, async () => {
-      const a = acct(n);
-      if (!a) return { status: 'blocked', detail: `Setup required: ${n} is not set` };
-      addrs[role] = a.address;
-      const bal = await pub.getBalance({ address: a.address });
-      const status: Status = bal >= wanted ? 'pass' : bal >= least ? 'warn' : 'blocked';
-      return { status, detail: `${a.address} holds ${formatEther(bal)} ETH; ${status === 'blocked' ? `needs at least ${formatEther(least)}` : `wants ${formatEther(wanted)}`} ETH (${why})` };
+  void FLOOR;
+  for (const r of ROLES) {
+    await attempt(checks, `Key: ${r.role}`, async () => {
+      const a = acct(r.key);
+      if (!a) return { status: 'blocked', detail: `Setup required: ${r.key} is not set (node packages/relay/src/golive.ts wallets)` };
+      addrs[r.role] = a.address;
+      return { status: 'pass', detail: `${a.address} (${r.why})` };
     });
   }
   await attempt(checks, 'Keys are distinct', async () => {
     const v = Object.values(addrs);
-    if (v.length < 3) return { status: 'blocked', detail: 'needs all three keys' };
-    return new Set(v.map((x) => x.toLowerCase())).size === 3 ? { status: 'pass', detail: 'deployer, relayer and keeper are three different wallets' } : { status: 'fail', detail: 'use three different wallets (separate nonces, separate risk)' };
+    if (v.length < ROLES.length) return { status: 'blocked', detail: `needs all ${ROLES.length} keys` };
+    return new Set(v.map((x) => x.toLowerCase())).size === ROLES.length ? { status: 'pass', detail: 'deployer, relayer, keeper and desk are four different wallets' } : { status: 'fail', detail: 'use four different wallets (separate nonces, separate risk)' };
   });
+  await attempt(checks, 'Funding wallet', async () => {
+    if (!addrs.deployer) return { status: 'blocked', detail: 'needs CLASHY_DEPLOYER_KEY' };
+    const need = await fundingNeed(pub, cost);
+    const [eth, usdc] = await Promise.all([pub.getBalance({ address: addrs.deployer }), pub.readContract({ address: ADDR.usdc, abi: [fn('balanceOf', ['address'], ['uint256'])] as const, functionName: 'balanceOf', args: [addrs.deployer] })]);
+    const ok = eth >= need.eth && usdc >= need.usdc;
+    return {
+      status: ok ? 'pass' : 'blocked',
+      detail: `${addrs.deployer} holds ${formatEther(eth)} ETH and ${formatUnits(usdc, 6)} USDC; the launch needs ${formatEther(need.eth)} ETH (deploy x3, relayer +${formatEther(need.top.relayer)}, keeper +${formatEther(need.top.keeper)}, desk +${formatEther(need.top.desk)}) and ${formatUnits(need.usdc, 6)} USDC for the desk${ok ? '' : ': fund this one address'}`,
+    };
+  });
+  await attempt(checks, 'Veranta (background trades)', async () => {
+    const [router, storage] = await Promise.all([pub.getCode({ address: '0x44914408af82bC9983bbb330e3578E1105e11d4e' }), pub.getCode({ address: '0x8a311D7048c35985aa31C131B9A13e03a5f7422d' })]);
+    if (!router?.length || !storage?.length) return { status: 'fail', detail: "no code at Veranta's router or trading storage" };
+    const r = await fetch('https://tx-builder.veranta.xyz/v2/pairs', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(10_000) });
+    const pairs = ((await r.json()) as { data?: { from: string; to: string; isPairListed: boolean; lazerFeed?: unknown; schedule?: { isOpen: boolean } }[] }).data ?? [];
+    const crypto = ['BTC', 'ETH'].filter((s) => pairs.some((p) => p.from === s && p.to === 'USD' && p.isPairListed && p.lazerFeed && p.schedule?.isOpen !== false));
+    return crypto.length === 2
+      ? { status: 'pass', detail: `router 0x4491…1d4e and trading storage 0x8a31…422d on chain; the tx-builder lists ${pairs.length} pairs, BTC and ETH open now` }
+      : { status: 'fail', detail: `the tx-builder answered HTTP ${r.status} without open BTC and ETH pairs` };
+  });
+  await attempt(checks, 'Background trades switch', async () => (process.env.CLASHY_DESK_LIVE === '1'
+    ? { status: 'pass', detail: `CLASHY_DESK_LIVE=1: every practice round trades, capped at $${process.env.CLASHY_DESK_USD ?? 10} a round and $${process.env.CLASHY_DESK_DAILY_USD ?? 100} of stake a UTC day` }
+    : { status: 'warn', detail: 'CLASHY_DESK_LIVE is not 1: the relay starts with background trades off (the trade card says "Setup required"); set it on the server with Nick\'s go' }));
   await attempt(checks, 'Treasury', async () => {
     const t = env('CLASHY_TREASURY');
     if (!t) return { status: 'blocked', detail: 'Setup required: CLASHY_TREASURY is not set (the address that receives the 3% rake)' };
@@ -263,6 +292,59 @@ async function main() {
   const upstream = arg('upstream', process.env.CLASHY_UPSTREAM_RPC ?? 'https://base-rpc.publicnode.com');
   const name = arg('name', isLocal(rpc) ? 'rehearsal' : 'base');
   const deploymentPath = join(root, `deployments/${name}.json`);
+  const proofPath = resolve(root, arg('proof', name === 'base' ? 'docs/proof/mainnet.json' : `packages/relay/.fork/${name}-proof.json`));
+  const readmePath = arg('readme', name === 'base' ? join(root, 'README.md') : '');
+
+  if (cmd === 'wallets') {
+    const envPath = resolve(root, arg('env', 'deploy/mainnet.env'));
+    const { created, addrs } = makeWallets(envPath);
+    console.log(`${created.length ? `Made ${created.join(', ')} in` : 'All four keys were already in'} ${envPath.slice(root.length + 1)} (chmod 600; keys not shown)`);
+    for (const r of ROLES) console.log(`  ${r.role.padEnd(9)} ${addrs[r.role]}  ${r.why}`);
+    const h = HANDOUT();
+    console.log(`\nFund ONE address, the deployer ${addrs.deployer}, on Base with ${formatEther(parseEther('0.001') + h.relayer + h.keeper + h.desk)} ETH and ${formatUnits(h.deskUsdc, 6)} USDC.`);
+    console.log('golive.ts check prints the exact amount at today\'s gas; golive.ts deploy hands the other three their share.');
+    console.log('Back up deploy/mainnet.env somewhere only Nick can read (a password manager): it is the only copy of these keys.');
+    return;
+  }
+  if (cmd === 'basescan') {
+    // publishes the source of every contract on Basescan (read-only for the chain; needs a free Etherscan v2 API key)
+    if (!existsSync(deploymentPath)) { console.error(`No ${deploymentPath}: deploy first`); process.exit(1); }
+    const key = process.env.BASESCAN_API_KEY;
+    const d = JSON.parse(readFileSync(deploymentPath, 'utf8')) as Record<string, unknown>;
+    const forge = process.env.CLASHY_FORGE ?? join(process.env.HOME ?? '', '.foundry/bin/base-forge');
+    for (const c of verifyCalls(d)) {
+      const args = ['verify-contract', '--chain', 'base', '--watch', '--constructor-args', c.args, c.address, c.path];
+      if (!key) { console.log(`(dry) ${forge} ${args.join(' ')} --etherscan-api-key $BASESCAN_API_KEY`); continue; }
+      console.log(`verifying ${c.name} ${c.address}`);
+      const r = spawnSync(forge, [...args, '--etherscan-api-key', key], { cwd: join(root, 'packages/contracts'), stdio: 'inherit' });
+      if (r.status !== 0) { console.error(`${c.name}: forge verify-contract exited ${r.status}`); process.exitCode = 1; }
+    }
+    if (!key) console.log('\nSetup required: BASESCAN_API_KEY (free at etherscan.io, works for Base through the v2 API); the commands above are what it runs');
+    return;
+  }
+  if (cmd === 'sweep') {
+    const to = (process.env.CLASHY_TREASURY ?? '') as Address;
+    if (!/^0x[0-9a-fA-F]{40}$/.test(to)) { console.error('Setup required: CLASHY_TREASURY (where the sweep sends everything)'); process.exit(2); }
+    const send = process.env.CLASHY_SWEEP === '1';
+    const pub = createPublicClient({ transport: http(rpc), pollingInterval: 250 }) as PublicClient;
+    const chain = chainFor(await pub.getChainId(), rpc);
+    const want = arg('roles', 'desk,keeper,relayer,deployer').split(',') as Role[];
+    const a = accounts();
+    console.log(`${send ? 'Sweeping' : 'Dry run (set CLASHY_SWEEP=1 to send)'}: ${want.join(', ')} -> ${to}`);
+    const sent: Sent[] = [];
+    for (const role of want) {
+      const who = a[role];
+      if (!who) { console.log(`  ${role}: no key set, skipped`); continue; }
+      sent.push(...await sweep(pub, chain, rpc, who, role, to, { send, reserve: role === 'deployer' ? OWNER_RESERVE() : 0n, openPositions: role === 'desk' ? await openPositions(pub, who.address) : 0 }));
+    }
+    if (send && sent.length && existsSync(proofPath)) {
+      const p = JSON.parse(readFileSync(proofPath, 'utf8')) as { sweep?: unknown[] };
+      p.sweep = [...(p.sweep ?? []), ...sent.map((t) => ({ ...t, at: new Date().toISOString(), explorer: isLocal(rpc) ? null : `https://basescan.org/tx/${t.hash}` }))];
+      writeFileSync(proofPath, JSON.stringify(p, null, 2) + '\n');
+      console.log(`added ${sent.length} sweep transactions to ${proofPath.slice(root.length + 1)}`);
+    }
+    return;
+  }
 
   if (cmd === 'check' || cmd === 'deploy') {
     const checks = await preflight(rpc, upstream, { deploy: cmd === 'deploy' });
@@ -280,6 +362,17 @@ async function main() {
     print(`Verify ${name} (${deploymentPath.slice(root.length + 1)})`, checks);
     if (checks.some((c) => c.status === 'fail')) process.exit(1);
     if (cmd === 'deploy') {
+      const pub = createPublicClient({ transport: http(rpc), pollingInterval: 250 }) as PublicClient;
+      const chain = chainFor(await pub.getChainId(), rpc);
+      console.log('\nHanding out from the funding wallet (deployer):');
+      const handout = await handOut(pub, chain, rpc);
+      const d = JSON.parse(readFileSync(deploymentPath, 'utf8')) as Record<string, unknown>;
+      console.log("\nReturning the deployer's leftover ETH to the treasury (it keeps the owner reserve):");
+      const a = accounts();
+      const swept = await sweep(pub, chain, rpc, a.deployer!, 'deployer', d.treasury as Address, { send: true, reserve: OWNER_RESERVE() });
+      writeProof(proofPath, d, { rpc, handout, sweep: swept, verify: checks });
+      console.log(`wrote ${proofPath.startsWith(root) ? proofPath.slice(root.length + 1) : proofPath}`);
+      if (readmePath) { fillReadme(readmePath, d, rpc); console.log(`filled the deployment table in ${readmePath.startsWith(root) ? readmePath.slice(root.length + 1) : readmePath}`); }
       console.log(`
 Next, on the server (docs/MAINNET.md, step 5):
   CLASHY_DEPLOYMENT=deployments/${name}.json CLASHY_RPC=<Base RPC> CLASHY_RELAYER_KEY=… CLASHY_KEEPER_KEY=… node packages/relay/src/index.ts
@@ -293,7 +386,7 @@ Next, on the server (docs/MAINNET.md, step 5):
     print(`Smoke test of the running relay at ${relay}`, checks);
     process.exit(checks.some((c) => c.status === 'fail') ? 1 : checks.some((c) => c.status === 'blocked') ? 2 : 0);
   }
-  console.error('usage: golive.ts check | deploy | verify | smoke [--rpc URL] [--name base|rehearsal] [--relay URL]');
+  console.error('usage: golive.ts check | wallets | deploy | verify | basescan | smoke | sweep [--rpc URL] [--name base|rehearsal] [--relay URL] [--roles desk,keeper,relayer,deployer]');
   process.exit(1);
 }
 

@@ -18,6 +18,7 @@ const deploys: [string, unknown[]][] = [
   ['ClashyClans', [any, ADDR.usdc, ADDR.pythPro, any, any]],
   ['ClashySocial', [any, any, any]],
   ['ClashyStash', [any, ADDR.usdc, ADDR.swapRouter02, any, from]],
+  ['ClashySquadPot', [any, ADDR.usdc, any, any]],
 ];
 // Base also charges an L1 data fee per transaction, priced by its GasPriceOracle predeploy
 const oracle = '0x420000000000000000000000000000000000000F' as const;
