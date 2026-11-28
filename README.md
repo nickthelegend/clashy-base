@@ -28,7 +28,7 @@ transaction. Entry for **Base Stocks Maxxing · Meme & Community Economies** (du
   rehearsed on a fork that answers as Base mainnet (`node packages/relay/src/rehearse.ts`): with the funding Nick is
   asked for, it deploys, runs the relay in mainnet mode and settles a real coin clash.
   [docs/MAINNET.md](docs/MAINNET.md) has every step.
-- **Tests:** 28/28 contract tests on the fork, 4/4 relay tests against the running stack (end to end plus the US
+- **Tests:** 34/34 contract tests on the fork (the squad pot included), 4/4 relay tests against the running stack (end to end plus the US
   geofence), 36/36 background-trade tests (one round per engine, read back from chain), and 4/4 social server tests.
   [TESTING.md](TESTING.md) has the real counts and commands.
 - **US players are blocked** from anything with real money (the event's rule). The relay refuses every money move
@@ -65,6 +65,7 @@ closes with the round, and the result screen shows every transaction ([screensho
 | `ClashyArena` | **Knockout duel** and **Coin clash**. Pyth Entropy rolls one coin for both, or each player seals their own. Picks are sealed, then revealed. The first player knocked out (-100% at their leverage) loses; otherwise the better P&L at the bell wins. The pot minus 3% goes to the winner | USDC escrow, every step a tx |
 | `ClashyRoyale` | 2–16 players and one Entropy-rolled coin. Each round everyone calls up or down; a wrong or missing call costs a life. The players left on the most lives split the pot | USDC escrow |
 | `ClashyClans` | **Squads**: a USDC chest with shares, members' trade proposals and share-weighted votes, chest trades scored at signed prices, and **squad wars** (the clan skirmish) that stake part of two chests | USDC escrow |
+| `ClashySquadPot` | **Squad pot**: each squad's daily clash goal. Members add 1 USDC per clash they played in the last 24 h. Hit the goal and the pot splits by entries; miss it and a fifth burns (sent to the dead address) and the rest rolls into the next pot | USDC escrow |
 | `ClashyProfiles` | Unique handle, avatar, Elo, rank points, streaks, plus the player's own daily limit and breaks, enforced on every stake | |
 | `ClashySocial` | The public calls board and squad chat, as events | |
 | `ClashyStash` | A savings jar: manual saves, round-ups and a share of wins. It buys and sells **Coinbase's tokenized stocks** (NVDAc, AAPLc, AMZNc, GOOGLc, METAc, MSFTc) through Uniswap v3 | real B20 stock tokens |

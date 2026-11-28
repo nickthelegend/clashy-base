@@ -34,6 +34,8 @@ Prices are signed Pyth Pro updates checked on chain by Pyth's verifier, with a t
 bell), so nobody, us included, can pick a price. The Stash side feature saves round-ups and a share of wins into
 Coinbase's tokenized stocks through Uniswap.
 
+Each squad has a daily clash goal and a pot: hit it and the pot splits, miss it and a fifth burns.
+
 Every practice game also takes a real trade on Base while you play: a long or short becomes a Veranta perp, a stock call
 buys the Coinbase B20 stock on Uniswap v3, and both close with the round. The result card shows every transaction.
 

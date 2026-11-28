@@ -10,7 +10,7 @@ as Base mainnet (chain id 8453). `node packages/relay/src/rehearse.ts` repeats t
 
 | # | What | Why | Cost |
 |---|---|---|---|
-| 1 | **A deployer wallet** with 0.001 ETH on Base | Deploys and owns the seven contracts | Measured: 17.8M gas ≈ **0.00011 ETH** (~$0.19) |
+| 1 | **A deployer wallet** with 0.001 ETH on Base | Deploys and owns the eight contracts | Measured before the squad pot was added: 17.8M gas ≈ **0.00011 ETH** (~$0.19); the pot adds one more deploy, still well under 0.001 ETH |
 | 2 | **A relayer wallet** with 0.01 ETH | Pays gas for every player move, plus Pyth Entropy's fee for each coin roll | ≈ $0.04 a duel, so ~250 duels |
 | 3 | **A keeper wallet** with 0.002 ETH | Starts, knocks out and settles games | ≈ $0.004 a duel |
 | 4 | **A treasury address** | Receives the 3% rake. Nick's own wallet, or better, a Safe | — |
@@ -52,7 +52,7 @@ set -a; . deploy/mainnet.env; set +a
 cd packages/contracts && ~/.foundry/bin/base-forge build && ~/.foundry/bin/base-forge test && cd ../..
 ```
 
-Expect 28/28 tests. If the contracts changed, also run `python3 packages/contracts/script/abi.py`; the preflight catches
+Expect 34/34 tests. If the contracts changed, also run `python3 packages/contracts/script/abi.py`; the preflight catches
 a mismatch either way.
 
 ## 3. Rehearse (no money, about 5 minutes)
@@ -106,8 +106,8 @@ CLASHY_MAINNET=1 node packages/relay/src/golive.ts deploy
 ```
 
 This runs the preflight again and stops before sending anything if a check fails. Then `deploy.ts --name base`
-deploys and wires the seven contracts:
-- Forwarder, Profiles, Arena, Royale, Clans, Social, Stash;
+deploys and wires the eight contracts:
+- Forwarder, Profiles, Arena, Royale, Clans, Social, Stash, SquadPot;
 - the eight coins and the six Coinbase stocks;
 - Pyth's default Entropy provider;
 - a 0.00001 ETH float per game for Pyth's verification fee (0 today).

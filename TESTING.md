@@ -11,16 +11,16 @@ Counts below are from real runs on Nov 24–25 2026.
 
 | Suite | Command | Result |
 |---|---|---|
-| Contracts on a Base fork (`packages/contracts`) | `~/.foundry/bin/base-forge test` | **28 / 28 pass** |
-| End to end and US geofence through the running relay (`packages/relay/test/*.test.ts`) | `node --test packages/relay/test/e2e.test.ts packages/relay/test/geo.test.ts` | **4 / 4 pass** |
+| Contracts on a Base fork (`packages/contracts`) | `~/.foundry/bin/base-forge test` | **34 / 34 pass** (Nov 28) |
+| End to end and US geofence through the running relay (`packages/relay/test/*.test.ts`) | `node --test packages/relay/test/e2e.test.ts packages/relay/test/geo.test.ts` | **4 / 4 pass**. Nov 28: the e2e's knockout now ends with both players adding the clash to a squad pot through the relay (USDC permit, no ETH) |
 | Social server (`server/test`) | `cd server && node --test --test-concurrency=1 test/api.test.ts` | **4 / 4 pass** |
 | Background trades: one round per engine through the trade desk, every trade read back from chain (`packages/relay/test/desk.test.ts`) | fork running, then `cd packages/relay && npm run test:desk` | **36 / 36 pass** (Nov 28, 5 min 43 s) |
 | Mainnet rehearsal on a fork answering as chain 8453 | `node packages/relay/src/rehearse.ts` | **passed** (Nov 25) |
 | Read-only preflight against Base mainnet | `node packages/relay/src/golive.ts check` | 8 pass, 1 warn, 5 blocked (the Pyth key, three wallets and the treasury) |
 
-## Contract tests (28)
+## Contract tests (34)
 
-`test/Fork.t.sol`, `test/Games.t.sol`. They fork Base at block 61,376,179 and replay **524 signed Pyth Pro updates
+`test/Fork.t.sol`, `test/Games.t.sol`, `test/SquadPot.t.sol`. They fork Base at block 61,376,179 and replay **524 signed Pyth Pro updates
 that other apps posted on Base mainnet** in blocks 61,376,180–61,377,979 (6 minutes). Each update in
 `test/fixtures/pyth-pro-base.json` keeps its transaction hash. `script/pyth-pro-tape.py` and `script/make-fixture.py`
 rebuild the fixture from any block range. A made-up update can't pass: the verifier checks Pyth's signature.
@@ -31,6 +31,7 @@ rebuild the fixture from any block range. A made-up update can't pass: the verif
 | Coin clash | each player's own coin priced from its own feed |
 | Royale | a full game on real prices (lives, survivors, pot split, settle once) |
 | Squads | chest shares, a share-weighted vote, a trade at a signed price, a war won on return, solvency |
+| Squad pot (Nov 28, 6) | Played on real clashes settled at signed prices. A goal hit splits the pot by entries. A miss burns a fifth to the dead address and rolls the rest over; the next day's pot takes in the rollover and pays it out on a hit. Two misses in a row burn each time. The goal is fixed for a day at its first entry. Claims happen once. Refused: a non-member, someone who didn't play the clash, a clash added twice, an unsettled clash, a clash older than 24 h, settling today, settling twice, an empty day, the goal set by a non-captain or out of range, and a claim on a missed day |
 | Stash | save, buy real NVDAc in the live Uniswap pool, sell half, shares out to the wallet, take USDC out; an unlisted stock is refused |
 | Social and profiles | posts, replies, one like per wallet, members-only squad chat, unique handles |
 | Gasless | a wallet with 0 ETH opens a duel through the forwarder with a USDC permit |

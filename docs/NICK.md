@@ -63,6 +63,16 @@ What you asked for: "we gotta take trades and make sure it takes trades in the b
   `packages/relay/src/desk.ts`). On mainnet Veranta's operator fills by itself.
 - **Mainnet:** the desk refuses until it has its own funded wallet (`CLASHY_DESK_KEY`) and your go.
 
+## Squad pot (built Nov 28)
+
+The squad pot is the meme-track mechanic, one line: "Hit your squad's daily clash goal and the pot splits; miss it and a
+fifth burns." It is the `ClashySquadPot` contract, built on the squads and the Arena; the squad screen shows it.
+
+- **Tests:** 6 fork tests on real clashes (34/34 in all), and the relay e2e adds a clash to the pot gaslessly.
+- **The burn:** USDC has no public burn, so "burn" means sending it to the dead address, out of circulation for good.
+- **Mainnet:** the deploy cost measured before it was added doesn't include this contract; `golive.ts check` shows
+  the new cost at today's gas.
+
 ## Decisions for you
 
 - **Mainnet background trades**, whose wallet trades:
