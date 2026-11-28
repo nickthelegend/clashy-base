@@ -106,6 +106,7 @@ async function main() {
   const clans = await deploy('ClashyClans', [forwarder, ADDR.usdc, ADDR.pythPro, profiles, arena]);
   const social = await deploy('ClashySocial', [forwarder, profiles, clans]);
   const stash = await deploy('ClashyStash', [forwarder, ADDR.usdc, ADDR.swapRouter02, profiles, deployer.address]);
+  const squadPot = await deploy('ClashySquadPot', [forwarder, ADDR.usdc, clans, arena]);
   for (const g of [arena, royale, clans, stash]) await send(profiles, 'ClashyProfiles', 'setGame', [g, true]);
   for (const s of STOCKS) await send(stash, 'ClashyStash', 'list', [s.token, s.fee]);
   for (const [i, c] of COINS.entries()) await send(arena, 'ClashyArena', 'setCoin', [i, c.feedId, `0x${Buffer.from(c.symbol.padEnd(8, '\0')).toString('hex')}`]);
@@ -118,7 +119,7 @@ async function main() {
   const d = {
     name, chainId, rpc: mainnet && !local ? 'https://mainnet.base.org' : rpc, deploymentBlock: Number(block), forkOf: mainnet && !local ? null : 8453, rehearsal: mainnet && local,
     usdc: ADDR.usdc, pythPro: ADDR.pythPro, entropy: ADDR.entropy, entropyProvider: provider, entropyProviderBase: providerBase.toString(),
-    forwarder, profiles, arena, royale, clans, social, stash, treasury, stocks: STOCKS,
+    forwarder, profiles, arena, royale, clans, social, stash, squadPot, treasury, stocks: STOCKS,
     relayer: privateKeyToAccount(keys.relayer).address, keeper: privateKeyToAccount(keys.keeper).address,
     coins: COINS,
   };

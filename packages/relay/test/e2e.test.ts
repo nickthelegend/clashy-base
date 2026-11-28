@@ -10,12 +10,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPublicClient, encodeAbiParameters, encodeFunctionData, http, keccak256, parseEventLogs, parseSignature, toHex, type Abi, type Address, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount, type PrivateKeyAccount } from 'viem/accounts';
-import { arenaAbi, clansAbi, forwarderAbi, profilesAbi, royaleAbi } from '../src/abi.gen.ts';
+import { arenaAbi, clansAbi, forwarderAbi, profilesAbi, royaleAbi, squadpotAbi } from '../src/abi.gen.ts';
 
 const RELAY = process.env.CLASHY_RELAY ?? 'http://127.0.0.1:8797';
 const RPC = process.env.CLASHY_RPC ?? 'http://127.0.0.1:8762';
 const pub = createPublicClient({ transport: http(RPC), pollingInterval: 250 });
-type Info = { chainId: number; usdc: Address; forwarder: Address; arena: Address; royale: Address; clans: Address; profiles: Address; rollFee: string };
+type Info = { chainId: number; usdc: Address; forwarder: Address; arena: Address; royale: Address; clans: Address; profiles: Address; squadPot: Address; rollFee: string };
 const erc20 = [
   { type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] },
   { type: 'function', name: 'nonces', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] },
@@ -100,6 +100,26 @@ test('a real knockout duel on the Base fork, gasless, settled by the keeper on s
   else if (done.winner === 2) assert.equal(a0 - a1, stake);
   else assert.equal(a1, a0);
   console.log(`duel ${id}: ${['BTC', 'ETH', 'VVV'][coin]} ${Number(done.entryPrice[0]) / 1e6} -> ${Number(done.exitPrice[0]) / 1e6}, winner ${done.winner}`);
+
+  // the squad pot: both players squad up and add this clash to today's pot, gasless (USDC permit for exactly 1 USDC)
+  const mk = await act(info, alice, info.clans, clansAbi as Abi, 'createClan', [`pot${Date.now().toString(36)}`, 1]);
+  const squad = (parseEventLogs({ abi: clansAbi, logs: (await pub.waitForTransactionReceipt({ hash: mk.hash })).logs, eventName: 'ClanCreated' })[0]!.args as { clan: number }).clan;
+  await pub.waitForTransactionReceipt({ hash: (await act(info, bob, info.clans, clansAbi as Abi, 'joinClan', [squad])).hash });
+  await pub.waitForTransactionReceipt({ hash: (await act(info, alice, info.squadPot, squadpotAbi as Abi, 'setGoal', [squad, 2])).hash });
+  const pot0 = await pub.readContract({ address: info.usdc, abi: erc20, functionName: 'balanceOf', args: [info.squadPot] });
+  for (const w of [alice, bob]) {
+    const r = await pub.waitForTransactionReceipt({ hash: (await act(info, w, info.squadPot, squadpotAbi as Abi, 'enter', [squad, id], { usdc: 1_000_000n })).hash });
+    assert.equal(r.status, 'success', 'pot entry through the relay');
+  }
+  const today = await pub.readContract({ address: info.squadPot, abi: squadpotAbi, functionName: 'today' });
+  const day = await pub.readContract({ address: info.squadPot, abi: squadpotAbi, functionName: 'day', args: [squad, today] });
+  assert.equal(day.entries, 2);
+  assert.equal(day.goal, 2);
+  assert.equal(day.pot, 2_000_000n);
+  assert.equal(await pub.readContract({ address: info.usdc, abi: erc20, functionName: 'balanceOf', args: [info.squadPot] }) - pot0, 2_000_000n, 'the pot holds both entries');
+  // the same clash can't be added twice
+  await assert.rejects(act(info, alice, info.squadPot, squadpotAbi as Abi, 'enter', [squad, id], { usdc: 1_000_000n }));
+  for (const w of [alice, bob]) assert.equal(await pub.getBalance({ address: w.address }), 0n, 'still no ETH');
 });
 
 test('a Royale round trip and a squad chest deposit, gasless', { timeout: 240_000 }, async () => {

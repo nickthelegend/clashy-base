@@ -51,7 +51,7 @@ async function attempt(checks: Check[], name: string, f: () => Promise<Omit<Chec
 function abiDrift(): string[] {
   const sig = (abi: readonly { type: string; name?: string; inputs?: readonly { type: string }[] }[]) =>
     abi.filter((x) => x.type === 'function' || x.type === 'event').map((x) => `${x.type} ${x.name}(${(x.inputs ?? []).map((i) => i.type).join(',')})`).sort().join('\n');
-  const pairs: [string, readonly unknown[]][] = [['ClashyArena', gen.arenaAbi], ['ClashyRoyale', gen.royaleAbi], ['ClashyClans', gen.clansAbi], ['ClashyProfiles', gen.profilesAbi], ['ClashySocial', gen.socialAbi], ['ClashyStash', gen.stashAbi]];
+  const pairs: [string, readonly unknown[]][] = [['ClashyArena', gen.arenaAbi], ['ClashyRoyale', gen.royaleAbi], ['ClashyClans', gen.clansAbi], ['ClashyProfiles', gen.profilesAbi], ['ClashySocial', gen.socialAbi], ['ClashyStash', gen.stashAbi], ['ClashySquadPot', gen.squadpotAbi]];
   const drift: string[] = [];
   for (const [n, abi] of pairs) {
     const p = join(root, `packages/contracts/out/${n}.sol/${n}.json`);
@@ -195,7 +195,7 @@ export async function verify(rpc: string, deploymentPath: string): Promise<Check
   const eq = (a: unknown, b: unknown) => String(a).toLowerCase() === String(b).toLowerCase();
 
   await attempt(checks, 'Code at every address', async () => {
-    const names = ['forwarder', 'profiles', 'arena', 'royale', 'clans', 'social', 'stash'];
+    const names = ['forwarder', 'profiles', 'arena', 'royale', 'clans', 'social', 'stash', 'squadPot'];
     const empty = [];
     for (const n of names) if (!(await pub.getCode({ address: d[n]! }))?.length) empty.push(n);
     return { status: empty.length ? 'fail' : 'pass', detail: empty.length ? `no code: ${empty.join(', ')}` : names.map((n) => `${n} ${d[n]}`).join(', ') };
@@ -229,10 +229,12 @@ export async function verify(rpc: string, deploymentPath: string): Promise<Check
       if (!eq(await read(d[c]!, abi, 'profiles'), d.profiles)) bad.push(`${c}.profiles`);
     }
     if (!eq(await read(d.social!, gen.socialAbi, 'clans'), d.clans)) bad.push('social.clans');
-    for (const c of ['profiles', 'arena', 'royale', 'clans', 'social', 'stash']) {
-      if (!(await read<boolean>(d[c]!, (gen as Record<string, readonly unknown[]>)[`${c}Abi`]!, 'isTrustedForwarder', [d.forwarder]))) bad.push(`${c} doesn't trust the forwarder`);
+    if (!eq(await read(d.squadPot!, gen.squadpotAbi, 'clans'), d.clans)) bad.push('squadPot.clans');
+    if (!eq(await read(d.squadPot!, gen.squadpotAbi, 'arena'), d.arena)) bad.push('squadPot.arena');
+    for (const c of ['profiles', 'arena', 'royale', 'clans', 'social', 'stash', 'squadPot']) {
+      if (!(await read<boolean>(d[c]!, (gen as Record<string, readonly unknown[]>)[`${c.toLowerCase()}Abi`]!, 'isTrustedForwarder', [d.forwarder]))) bad.push(`${c} doesn't trust the forwarder`);
     }
-    return { status: bad.length ? 'fail' : 'pass', detail: bad.length ? bad.join(', ') : 'Arena, Royale, Squads and Stash are games on Profiles; every contract trusts the forwarder' };
+    return { status: bad.length ? 'fail' : 'pass', detail: bad.length ? bad.join(', ') : 'Arena, Royale, Squads and Stash are games on Profiles; the squad pot reads Squads and the Arena; every contract trusts the forwarder' };
   });
   await attempt(checks, 'Stash stocks', async () => {
     const fees = await Promise.all(STOCKS.map((s) => read<number>(d.stash!, gen.stashAbi, 'feeOf', [s.token])));

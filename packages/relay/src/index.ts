@@ -19,7 +19,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createPublicClient, createWalletClient, decodeFunctionData, http, parseUnits, type Address, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { arenaAbi, royaleAbi, clansAbi, profilesAbi, socialAbi, stashAbi, forwarderAbi } from './abi.gen.ts';
+import { arenaAbi, royaleAbi, clansAbi, profilesAbi, socialAbi, stashAbi, squadpotAbi, forwarderAbi } from './abi.gen.ts';
 import { ADDR, chainFor } from './config.ts';
 import { forkKeys, hashChain } from './deploy.ts';
 import { startKeeper, type Deployment } from './keeper.ts';
@@ -38,7 +38,7 @@ const DEPLOYMENT = process.env.CLASHY_DEPLOYMENT ?? join(root, 'deployments/fork
 const PUBLIC_RPC_ENV = process.env.CLASHY_PUBLIC_RPC;
 const log = (s: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`);
 
-const d = JSON.parse(readFileSync(DEPLOYMENT, 'utf8')) as Deployment & { relayer: Address; keeper: Address; stash: Address };
+const d = JSON.parse(readFileSync(DEPLOYMENT, 'utf8')) as Deployment & { relayer: Address; keeper: Address; stash: Address; squadPot?: Address };
 const IS_FORK = d.chainId !== 8453;
 const PUBLIC_RPC = PUBLIC_RPC_ENV ?? (IS_FORK ? RPC : 'https://mainnet.base.org');
 const chain = chainFor(d.chainId, RPC);
@@ -61,6 +61,7 @@ const TARGETS: Record<string, { abi: readonly unknown[]; fns: string[] }> = {
   [d.profiles.toLowerCase()]: { abi: profilesAbi, fns: ['createProfile', 'setAvatar', 'setDailyLimit', 'setSaving', 'takeBreak'] },
   [d.stash.toLowerCase()]: { abi: stashAbi, fns: ['setGoal', 'save', 'withdraw', 'invest', 'sell', 'withdrawShares'] },
   [d.social.toLowerCase()]: { abi: socialAbi, fns: ['post', 'like', 'message'] },
+  ...(d.squadPot ? { [d.squadPot.toLowerCase()]: { abi: squadpotAbi, fns: ['setGoal', 'enter', 'settle', 'claim'] } } : {}),
 };
 const PAYS_ROLL = new Set(['joinDuel', 'requestTourCoin']);
 const usdcAbi = [
