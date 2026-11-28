@@ -1,0 +1,21 @@
+
+Preflight (check) against Base mainnet
+  PASS    Chain                        Base mainnet (8453) at block 63534975
+  PASS    USDC                         USD Coin v2, 6 decimals (the permit domain the app signs is "USD Coin" v2)
+  PASS    Pyth Pro verifier            0xACeA761c27A909d4D3895128EBe6370FDE2dF481, verification fee 0 ETH
+  PASS    Pyth Entropy                 default provider 0x52DeaA1c84233F7bb8C8A45baeDE41091c616506, fee per roll 0.000015 ETH
+  PASS    Pyth Pro prices on Base      8/8 coins seen in the last 60 blocks, newest 10 s old
+  WARN    Pyth Pro API key             Setup required before players: CLASHY_PYTH_PRO_KEY (free Pyth Terminal account, app.pyth.com). Without it a game starts and settles on prices other Base apps post (measured Nov 25: ~4 a second, but gaps of up to ~1 min), and a 15 s window that falls in a gap refunds the game
+  PASS    Coinbase stocks on Uniswap   10 USDC buys 0.06736399 NVDAc, 0.02780372 AAPLc, 0.0391692 AMZNc, 0.03608183 GOOGLc, 0.01597215 METAc, 0.02002828 MSFTc
+  PASS    Build                        packages/contracts/out matches the ABIs the relay and app use
+  PASS    Deploy cost                  19340654 gas at 0.006 gwei + 0.000000186370959447 ETH L1 data = 0.000116230294959447 ETH (with 3x headroom 0.000348690884878341)
+  BLOCKED Key: deployer                Setup required: CLASHY_DEPLOYER_KEY is not set (node packages/relay/src/golive.ts wallets)
+  BLOCKED Key: relayer                 Setup required: CLASHY_RELAYER_KEY is not set (node packages/relay/src/golive.ts wallets)
+  BLOCKED Key: keeper                  Setup required: CLASHY_KEEPER_KEY is not set (node packages/relay/src/golive.ts wallets)
+  BLOCKED Key: desk                    Setup required: CLASHY_DESK_KEY is not set (node packages/relay/src/golive.ts wallets)
+  BLOCKED Keys are distinct            needs all 4 keys
+  BLOCKED Funding wallet               needs CLASHY_DEPLOYER_KEY
+  PASS    Veranta (background trades)  router 0x4491…1d4e and trading storage 0x8a31…422d on chain; the tx-builder lists 221 pairs, BTC and ETH open now
+  WARN    Background trades switch     CLASHY_DESK_LIVE is not 1: the relay starts with background trades off (the trade card says "Setup required"); set it on the server with Nick's go
+  BLOCKED Treasury                     Setup required: CLASHY_TREASURY is not set (the address that receives the 3% rake)
+  9 pass, 2 warn, 7 blocked, 0 fail

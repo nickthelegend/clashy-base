@@ -1,0 +1,621 @@
+{
+  "ranAt": "2026-11-28T20:34:28.271Z",
+  "steps": [
+    {
+      "step": "wallets",
+      "ok": true,
+      "detail": "four fresh wallets; only the deployer funded: 0.0144 ETH and 50 USDC"
+    },
+    {
+      "step": "golive.ts deploy",
+      "ok": true,
+      "detail": "preflight passed, 29 deploy transactions, verify passed, 4 hand-out transfers, the deployer's leftover swept to the treasury, README table filled (on a copy)",
+      "txs": [
+        "0x3282a9e607f86ffd5e8a5306b2641f031aa0c4d2e3ca4d9ac71b53e3aa29e7da",
+        "0x8fba4c6574a7ba81405380e1a400f544fec60af3cd6a97269a8f7a8679447df4",
+        "0x0bcfb2c30068dd3f70c6619be0e423329442173a5a387d67fd10ec7b91c64067",
+        "0xec8eac9ca68ef2dd6d3760a512d3b9b4fad36ea5b04caabab3ee536f3c8959a3",
+        "0x956d0b7e98d8ffbe6fd1cc46f76ac539a9157f358faa9780c98de7785ce27173",
+        "0x6d4f8c3bc568dbc5bce1f3124ee08ce3737a6b3b21d8bf558a49cd20f02617ce",
+        "0xe0aeae1259a2538b9fb6a5908a57faf32730cde2a08090651cacbf1e8a6dde41",
+        "0x883af1029074348d6a850484db0d0984dd0ba418d6acc178f487c144563ce34b",
+        "0x2d4ae468e4b4e760c45120938be683ad54ce2aaa1feae0b7cac678bab14f0bc3",
+        "0x5144d93988794d8621a09b9db0f5aaadd968b0d8ab98dabdbdc83794ca3a3d1c",
+        "0xb395e4b82fe31520e87836ed4c6e5a25005ba9aeccb3d3b082c9acd84c26db7c",
+        "0x3ad53b94b5d57b6b1c57819082a663691605861cb64481c0a9983932141ff809",
+        "0x2acbc90bcb9730cce70b9c53ecf6e780ed9c0bc3f05b4a8252831990accf47ea",
+        "0xffc75d084e06549113d8c6e66f89eb3e766928708bc1470443ed9f3224fe585e",
+        "0xc25be591595295ea65ea5c9185925db92cd06e3957d107d4126de5c9b63f7ce4",
+        "0x6132727e346c9833520b4773d0a3b84c28ac09da3a797652caaf0d3a99486996",
+        "0xf11ca905dbffd9c44510e472957d701d9e982b1872c5b737a314e6f39b20b4eb",
+        "0xfd35c5f4edfb6d7297be58aafb94c462cacb41cb31001a6b00ad5ff80bcd060c",
+        "0x5390dd8323d6168b6ac9e623f359bf0064ba45af0bf3b300810c2818a01948de",
+        "0x9d68d2acee9bdb3e1b15534624fa9b95df0ad4564e5a4234ddd624d761b1ef53",
+        "0x3102a063a3977296927f699ac2f79eef040c71bbff013e4d47cc9f0ca072ab83",
+        "0x6b36751879c354854f8708138132aea50a008253ff1866fec9bdeb71dd43fc6b",
+        "0xd991e93e88542017ac0ef48f5a49343607905847833fd549f5ebae237f62eda6",
+        "0xfbdd63c550965226e3e8e3990621857be2c9754a93c6c77ca25162302e9a58e5",
+        "0x3c1fe6ca3450047adf93054b31e4044adab1a7c7e99d551796605bba7cc6a7b9",
+        "0xa0a019034ff90affcb63af645248a7169e75a489bebc9e8336582a9bc8120a0a",
+        "0xcae46ca328969cddf61f43ef90b368a13fa83c0b668acd37b4133bc9e0972f30",
+        "0x8f7daff21963fb69d74c1f3312f1b5043c53d2cfdc7abbc978c5360e5decae15",
+        "0x699e2d00045593784abbe1837394a74807d0da4170f9559a2f4155a4d4dcded3",
+        "0xe490f866e5e5ca271b4455d6de46354f3fee8dafc85c457ab1f307eb159e7678",
+        "0x259244ab7e2c6293db8b5045ebedfe22eabc8bf7b1e9ce595bfb9f917cf106ed",
+        "0xc5b6ef9e1391d1804962dccc0f955418582b186cb526e04536c520111291ab88",
+        "0xa2a637320a7d466981c259d773c844afa205b23c2c15103fd4b1195590940c5c",
+        "0xab4efe0c03e3254f668b88dcd59f02eea63da4136ffaefd9aace943ae14448ab"
+      ]
+    },
+    {
+      "step": "relay in mainnet mode + golive.ts smoke",
+      "ok": true,
+      "detail": "passed except the Pyth Pro key (BLOCKED: Nick makes the free account)"
+    },
+    {
+      "step": "a coin clash, gasless, settled by the keeper",
+      "ok": true,
+      "detail": "clash #0 settled; rake to the treasury",
+      "txs": [
+        "0xdbde174a7bf7e09bb32af8c978aa6a9243c89378961a17eac83ea15205489e37"
+      ]
+    },
+    {
+      "step": "squad pot",
+      "ok": true,
+      "detail": "squad #1: goal 2, both players entered clash #0, today's pot 2 USDC",
+      "txs": [
+        "0x46989516a7255997d7f4e5f5d5de002eb5e68104e5d9429b627d27a06709de2c",
+        "0x958cf6c6c4870c00ff839e39dbf2c86ce0c1bd63cb000b62ef12e0b31aa76f57"
+      ]
+    },
+    {
+      "step": "quick match roll",
+      "ok": true,
+      "detail": "requested from Pyth's default Entropy provider 0x52DeaA1c84233F7bb8C8A45baeDE41091c616506 (its keeper doesn't watch a fork, so it isn't answered here)",
+      "txs": [
+        "0x306c09f6fb74e10e6e4862e7bcffc9898f378f1c7fd020fde039c3eecb1fcc82"
+      ]
+    },
+    {
+      "step": "background trades",
+      "ok": true,
+      "detail": "short ETH -> ETH/USD, $5 in, $4.920731 back; long NVDA -> NVDAc (Uniswap v3, 0.3% pool), $5 in, $4.970044 back; asked $50, the $10 round cap held",
+      "txs": [
+        "0xc819ce7444508643988d57db0dd483b2bb9bb36738bf38df152e04696b459925",
+        "0x2f2293c76c1d9fbc7edfa1513215a671ba181d603e49fe108131443633278f90",
+        "0x3812d55b3fd9575f634d3a1937277f516e44606f380b660c86c1ea8159e46941",
+        "0x6d026c3fb865a1cba5d78818c00b63b14c875ee9852d838fdada4233b58a7a1c",
+        "0x7323d0e7c56ee8887042b12503ea40c0ff18c6592dd331ac82fff9f4ced3d354",
+        "0x8d8a82ceda9f3257cdb80f756b160de4de25b8070e564bb1c4eaf1dc6f8f6f99"
+      ]
+    },
+    {
+      "step": "golive.ts sweep",
+      "ok": true,
+      "detail": "treasury got back 0.013965193707928631 ETH and 49.890775 USDC USDC; nothing left but gas dust",
+      "txs": [
+        "0xab4efe0c03e3254f668b88dcd59f02eea63da4136ffaefd9aace943ae14448ab",
+        "0x53b5e94b3cafbacf28846abcdead4313dc4c37422587383f46b5e3315306995a",
+        "0x4b4821a04e2f3dcbc79ddf1a208c182e633a189cc2e9d7672ffef42706b703ea",
+        "0xfd1697e34fe20f87a3bae005030e62bea83068e108bb855e002b162f4097ea3e",
+        "0x7270fddcc369e5a464f8af1137d60bf7ec08b250bd55a3d0b33b719280673468"
+      ]
+    }
+  ],
+  "fork": {
+    "of": "Base mainnet",
+    "upstream": "https://base-rpc.publicnode.com",
+    "chainId": 8453,
+    "block": "63538465",
+    "baseFeeGwei": 0.005,
+    "tipGwei": 0.001
+  },
+  "wallets": {
+    "deployer": "0x1642e478675809bA537baC88B94D516BF6C901e3",
+    "relayer": "0x05542041E88E5ddD0296f12ff729Ea8de7038477",
+    "keeper": "0xe8157f67b22C3209d549302871FCfEd4F226126e",
+    "desk": "0x57B9ae75829e46168317815b1458aEe2891C9BeE",
+    "treasury": "0xd30Db60AE343C9F8005f581Fc023D81329a49474"
+  },
+  "launch": {
+    "network": "Base mainnet dry run (local fork answering as 8453)",
+    "chainId": 8453,
+    "writtenAt": "2026-11-28T20:35:26.810Z",
+    "deploymentBlock": 63538517,
+    "contracts": {
+      "forwarder": {
+        "contract": "ERC2771Forwarder",
+        "address": "0x688ae455f42799e65080897d8163dc6d7e7e1eb6",
+        "what": "gasless moves: every contract trusts it",
+        "explorer": null
+      },
+      "profiles": {
+        "contract": "ClashyProfiles",
+        "address": "0xc9164b7d89295faf2d7e9a9a6b49d7bd98a289bd",
+        "what": "names, XP, the games registry",
+        "explorer": null
+      },
+      "arena": {
+        "contract": "ClashyArena",
+        "address": "0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f",
+        "what": "duels: stakes in, rake out, settled on signed Pyth Pro prices",
+        "explorer": null
+      },
+      "royale": {
+        "contract": "ClashyRoyale",
+        "address": "0x3415a645eaf6adcab602c46be0dfad6fd59c0f57",
+        "what": "Royale: many players, one pot",
+        "explorer": null
+      },
+      "clans": {
+        "contract": "ClashyClans",
+        "address": "0x9c13a1cbfe1262995e46a7f9f328ca1404cf1f79",
+        "what": "squads and squad wars",
+        "explorer": null
+      },
+      "social": {
+        "contract": "ClashySocial",
+        "address": "0xb1ad26515659088b02c38b4c92716e0233e071be",
+        "what": "posts, calls and chat",
+        "explorer": null
+      },
+      "stash": {
+        "contract": "ClashyStash",
+        "address": "0x40a077d4116ab91d7c122ecbf364868e9d8ae496",
+        "what": "save the change into Coinbase stocks",
+        "explorer": null
+      },
+      "squadPot": {
+        "contract": "ClashySquadPot",
+        "address": "0x90e2ae891cb443f6e4c4fe6ca4bb824abf80df57",
+        "what": "the squad pot: hit the daily goal, split; miss, a fifth burns",
+        "explorer": null
+      }
+    },
+    "roles": {
+      "deployer": "0x1642e478675809bA537baC88B94D516BF6C901e3",
+      "relayer": "0x05542041E88E5ddD0296f12ff729Ea8de7038477",
+      "keeper": "0xe8157f67b22C3209d549302871FCfEd4F226126e",
+      "treasury": "0xd30Db60AE343C9F8005f581Fc023D81329a49474"
+    },
+    "external": {
+      "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "pythPro": "0xACeA761c27A909d4D3895128EBe6370FDE2dF481",
+      "entropy": "0x6E7D74FA7d5c90FEF9F0512987605a6d546181Bb",
+      "entropyProvider": "0x52DeaA1c84233F7bb8C8A45baeDE41091c616506",
+      "uniswapSwapRouter02": "0x2626664c2603336E57B271c5C0b26F421741e481",
+      "verantaRouter": "0x44914408af82bC9983bbb330e3578E1105e11d4e",
+      "verantaTradingStorage": "0x8a311D7048c35985aa31C131B9A13e03a5f7422d",
+      "stocks": [
+        {
+          "symbol": "NVDA",
+          "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+          "fee": 3000
+        },
+        {
+          "symbol": "AAPL",
+          "token": "0xb200000000000000000000C2e324d24d7eEcd1fb",
+          "fee": 3000
+        },
+        {
+          "symbol": "AMZN",
+          "token": "0xb200000000000000000000d9192b6B456483C2E8",
+          "fee": 10000
+        },
+        {
+          "symbol": "GOOGL",
+          "token": "0xb2000000000000000000002D0BA3164cc74f58B7",
+          "fee": 10000
+        },
+        {
+          "symbol": "META",
+          "token": "0xb2000000000000000000008bC8786B856E61707C",
+          "fee": 3000
+        },
+        {
+          "symbol": "MSFT",
+          "token": "0xB200000000000000000000Ab99cFa739E253872B",
+          "fee": 10000
+        }
+      ]
+    },
+    "deployTxs": [
+      {
+        "what": "deploy ERC2771Forwarder",
+        "hash": "0x3282a9e607f86ffd5e8a5306b2641f031aa0c4d2e3ca4d9ac71b53e3aa29e7da",
+        "gasUsed": "847467",
+        "to": "0x688ae455f42799e65080897d8163dc6d7e7e1eb6",
+        "explorer": null
+      },
+      {
+        "what": "deploy ClashyProfiles",
+        "hash": "0x8fba4c6574a7ba81405380e1a400f544fec60af3cd6a97269a8f7a8679447df4",
+        "gasUsed": "1666275",
+        "to": "0xc9164b7d89295faf2d7e9a9a6b49d7bd98a289bd",
+        "explorer": null
+      },
+      {
+        "what": "deploy ClashyArena",
+        "hash": "0x0bcfb2c30068dd3f70c6619be0e423329442173a5a387d67fd10ec7b91c64067",
+        "gasUsed": "4117162",
+        "to": "0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f",
+        "explorer": null
+      },
+      {
+        "what": "deploy ClashyRoyale",
+        "hash": "0xec8eac9ca68ef2dd6d3760a512d3b9b4fad36ea5b04caabab3ee536f3c8959a3",
+        "gasUsed": "3398948",
+        "to": "0x3415a645eaf6adcab602c46be0dfad6fd59c0f57",
+        "explorer": null
+      },
+      {
+        "what": "deploy ClashyClans",
+        "hash": "0x956d0b7e98d8ffbe6fd1cc46f76ac539a9157f358faa9780c98de7785ce27173",
+        "gasUsed": "4488027",
+        "to": "0x9c13a1cbfe1262995e46a7f9f328ca1404cf1f79",
+        "explorer": null
+      },
+      {
+        "what": "deploy ClashySocial",
+        "hash": "0x6d4f8c3bc568dbc5bce1f3124ee08ce3737a6b3b21d8bf558a49cd20f02617ce",
+        "gasUsed": "629157",
+        "to": "0xb1ad26515659088b02c38b4c92716e0233e071be",
+        "explorer": null
+      },
+      {
+        "what": "deploy ClashyStash",
+        "hash": "0xe0aeae1259a2538b9fb6a5908a57faf32730cde2a08090651cacbf1e8a6dde41",
+        "gasUsed": "1363627",
+        "to": "0x40a077d4116ab91d7c122ecbf364868e9d8ae496",
+        "explorer": null
+      },
+      {
+        "what": "deploy ClashySquadPot",
+        "hash": "0x883af1029074348d6a850484db0d0984dd0ba418d6acc178f487c144563ce34b",
+        "gasUsed": "1422096",
+        "to": "0x90e2ae891cb443f6e4c4fe6ca4bb824abf80df57",
+        "explorer": null
+      },
+      {
+        "what": "ClashyProfiles.setGame(0xc565b1a8…, true)",
+        "hash": "0x2d4ae468e4b4e760c45120938be683ad54ce2aaa1feae0b7cac678bab14f0bc3",
+        "gasUsed": "48127",
+        "to": "0xc9164b7d89295faf2d7e9a9a6b49d7bd98a289bd",
+        "explorer": null
+      },
+      {
+        "what": "ClashyProfiles.setGame(0x3415a645…, true)",
+        "hash": "0x5144d93988794d8621a09b9db0f5aaadd968b0d8ab98dabdbdc83794ca3a3d1c",
+        "gasUsed": "48127",
+        "to": "0xc9164b7d89295faf2d7e9a9a6b49d7bd98a289bd",
+        "explorer": null
+      },
+      {
+        "what": "ClashyProfiles.setGame(0x9c13a1cb…, true)",
+        "hash": "0xb395e4b82fe31520e87836ed4c6e5a25005ba9aeccb3d3b082c9acd84c26db7c",
+        "gasUsed": "48127",
+        "to": "0xc9164b7d89295faf2d7e9a9a6b49d7bd98a289bd",
+        "explorer": null
+      },
+      {
+        "what": "ClashyProfiles.setGame(0x40a077d4…, true)",
+        "hash": "0x3ad53b94b5d57b6b1c57819082a663691605861cb64481c0a9983932141ff809",
+        "gasUsed": "48127",
+        "to": "0xc9164b7d89295faf2d7e9a9a6b49d7bd98a289bd",
+        "explorer": null
+      },
+      {
+        "what": "ClashyStash.list(0xb2000000…, 3000)",
+        "hash": "0x2acbc90bcb9730cce70b9c53ecf6e780ed9c0bc3f05b4a8252831990accf47ea",
+        "gasUsed": "117328",
+        "to": "0x40a077d4116ab91d7c122ecbf364868e9d8ae496",
+        "explorer": null
+      },
+      {
+        "what": "ClashyStash.list(0xb2000000…, 3000)",
+        "hash": "0xffc75d084e06549113d8c6e66f89eb3e766928708bc1470443ed9f3224fe585e",
+        "gasUsed": "100228",
+        "to": "0x40a077d4116ab91d7c122ecbf364868e9d8ae496",
+        "explorer": null
+      },
+      {
+        "what": "ClashyStash.list(0xb2000000…, 10000)",
+        "hash": "0xc25be591595295ea65ea5c9185925db92cd06e3957d107d4126de5c9b63f7ce4",
+        "gasUsed": "100228",
+        "to": "0x40a077d4116ab91d7c122ecbf364868e9d8ae496",
+        "explorer": null
+      },
+      {
+        "what": "ClashyStash.list(0xb2000000…, 10000)",
+        "hash": "0x6132727e346c9833520b4773d0a3b84c28ac09da3a797652caaf0d3a99486996",
+        "gasUsed": "100228",
+        "to": "0x40a077d4116ab91d7c122ecbf364868e9d8ae496",
+        "explorer": null
+      },
+      {
+        "what": "ClashyStash.list(0xb2000000…, 3000)",
+        "hash": "0xf11ca905dbffd9c44510e472957d701d9e982b1872c5b737a314e6f39b20b4eb",
+        "gasUsed": "100228",
+        "to": "0x40a077d4116ab91d7c122ecbf364868e9d8ae496",
+        "explorer": null
+      },
+      {
+        "what": "ClashyStash.list(0xB2000000…, 10000)",
+        "hash": "0xfd35c5f4edfb6d7297be58aafb94c462cacb41cb31001a6b00ad5ff80bcd060c",
+        "gasUsed": "100228",
+        "to": "0x40a077d4116ab91d7c122ecbf364868e9d8ae496",
+        "explorer": null
+      },
+      {
+        "what": "ClashyArena.setCoin(0, 1, 0x4254430000000000)",
+        "hash": "0x5390dd8323d6168b6ac9e623f359bf0064ba45af0bf3b300810c2818a01948de",
+        "gasUsed": "71138",
+        "to": "0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f",
+        "explorer": null
+      },
+      {
+        "what": "ClashyArena.setCoin(1, 2, 0x4554480000000000)",
+        "hash": "0x9d68d2acee9bdb3e1b15534624fa9b95df0ad4564e5a4234ddd624d761b1ef53",
+        "gasUsed": "54050",
+        "to": "0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f",
+        "explorer": null
+      },
+      {
+        "what": "ClashyArena.setCoin(2, 271, 0x5656560000000000)",
+        "hash": "0x3102a063a3977296927f699ac2f79eef040c71bbff013e4d47cc9f0ca072ab83",
+        "gasUsed": "54062",
+        "to": "0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f",
+        "explorer": null
+      },
+      {
+        "what": "ClashyArena.setCoin(3, 3188, 0x4e56444100000000)",
+        "hash": "0x6b36751879c354854f8708138132aea50a008253ff1866fec9bdeb71dd43fc6b",
+        "gasUsed": "54074",
+        "to": "0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f",
+        "explorer": null
+      },
+      {
+        "what": "ClashyArena.setCoin(4, 3191, 0x4141504c00000000)",
+        "hash": "0xd991e93e88542017ac0ef48f5a49343607905847833fd549f5ebae237f62eda6",
+        "gasUsed": "54074",
+        "to": "0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f",
+        "explorer": null
+      },
+      {
+        "what": "ClashyArena.setCoin(5, 3192, 0x414d5a4e00000000)",
+        "hash": "0xfbdd63c550965226e3e8e3990621857be2c9754a93c6c77ca25162302e9a58e5",
+        "gasUsed": "54074",
+        "to": "0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f",
+        "explorer": null
+      },
+      {
+        "what": "ClashyArena.setCoin(6, 3194, 0x474f4f474c000000)",
+        "hash": "0x3c1fe6ca3450047adf93054b31e4044adab1a7c7e99d551796605bba7cc6a7b9",
+        "gasUsed": "54086",
+        "to": "0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f",
+        "explorer": null
+      },
+      {
+        "what": "ClashyArena.setCoin(7, 3262, 0x4d45544100000000)",
+        "hash": "0xa0a019034ff90affcb63af645248a7169e75a489bebc9e8336582a9bc8120a0a",
+        "gasUsed": "54074",
+        "to": "0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f",
+        "explorer": null
+      },
+      {
+        "what": "Pyth fee float",
+        "hash": "0xcae46ca328969cddf61f43ef90b368a13fa83c0b668acd37b4133bc9e0972f30",
+        "gasUsed": "21062",
+        "to": "0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f",
+        "explorer": null
+      },
+      {
+        "what": "Pyth fee float",
+        "hash": "0x8f7daff21963fb69d74c1f3312f1b5043c53d2cfdc7abbc978c5360e5decae15",
+        "gasUsed": "21062",
+        "to": "0x3415a645eaf6adcab602c46be0dfad6fd59c0f57",
+        "explorer": null
+      },
+      {
+        "what": "Pyth fee float",
+        "hash": "0x699e2d00045593784abbe1837394a74807d0da4170f9559a2f4155a4d4dcded3",
+        "gasUsed": "21062",
+        "to": "0x9c13a1cbfe1262995e46a7f9f328ca1404cf1f79",
+        "explorer": null
+      }
+    ],
+    "handout": [
+      {
+        "what": "ETH to the relayer",
+        "from": "0x1642e478675809bA537baC88B94D516BF6C901e3",
+        "to": "0x05542041E88E5ddD0296f12ff729Ea8de7038477",
+        "amount": "0.01 ETH",
+        "hash": "0xe490f866e5e5ca271b4455d6de46354f3fee8dafc85c457ab1f307eb159e7678",
+        "gasUsed": "21000",
+        "explorer": null
+      },
+      {
+        "what": "ETH to the keeper",
+        "from": "0x1642e478675809bA537baC88B94D516BF6C901e3",
+        "to": "0xe8157f67b22C3209d549302871FCfEd4F226126e",
+        "amount": "0.002 ETH",
+        "hash": "0x259244ab7e2c6293db8b5045ebedfe22eabc8bf7b1e9ce595bfb9f917cf106ed",
+        "gasUsed": "21000",
+        "explorer": null
+      },
+      {
+        "what": "ETH to the desk",
+        "from": "0x1642e478675809bA537baC88B94D516BF6C901e3",
+        "to": "0x57B9ae75829e46168317815b1458aEe2891C9BeE",
+        "amount": "0.002 ETH",
+        "hash": "0xc5b6ef9e1391d1804962dccc0f955418582b186cb526e04536c520111291ab88",
+        "gasUsed": "21000",
+        "explorer": null
+      },
+      {
+        "what": "USDC to the desk",
+        "from": "0x1642e478675809bA537baC88B94D516BF6C901e3",
+        "to": "0x57B9ae75829e46168317815b1458aEe2891C9BeE",
+        "amount": "50 USDC",
+        "hash": "0xa2a637320a7d466981c259d773c844afa205b23c2c15103fd4b1195590940c5c",
+        "gasUsed": "57371",
+        "explorer": null
+      }
+    ],
+    "sweep": [
+      {
+        "what": "ETH back from the deployer",
+        "from": "0x1642e478675809bA537baC88B94D516BF6C901e3",
+        "to": "0xd30Db60AE343C9F8005f581Fc023D81329a49474",
+        "amount": "0.000142658045660827 ETH",
+        "hash": "0xab4efe0c03e3254f668b88dcd59f02eea63da4136ffaefd9aace943ae14448ab",
+        "gasUsed": "21000",
+        "explorer": null
+      },
+      {
+        "what": "USDC back from the desk",
+        "from": "0x57B9ae75829e46168317815b1458aEe2891C9BeE",
+        "to": "0xd30Db60AE343C9F8005f581Fc023D81329a49474",
+        "amount": "49.890775 USDC",
+        "hash": "0x53b5e94b3cafbacf28846abcdead4313dc4c37422587383f46b5e3315306995a",
+        "gasUsed": "40259",
+        "at": "2026-11-28T20:38:52.822Z",
+        "explorer": null
+      },
+      {
+        "what": "ETH back from the desk",
+        "from": "0x57B9ae75829e46168317815b1458aEe2891C9BeE",
+        "to": "0xd30Db60AE343C9F8005f581Fc023D81329a49474",
+        "amount": "0.001993500102458791 ETH",
+        "hash": "0x4b4821a04e2f3dcbc79ddf1a208c182e633a189cc2e9d7672ffef42706b703ea",
+        "gasUsed": "21000",
+        "at": "2026-11-28T20:38:52.823Z",
+        "explorer": null
+      },
+      {
+        "what": "ETH back from the keeper",
+        "from": "0xe8157f67b22C3209d549302871FCfEd4F226126e",
+        "to": "0xd30Db60AE343C9F8005f581Fc023D81329a49474",
+        "amount": "0.00199457316697019 ETH",
+        "hash": "0xfd1697e34fe20f87a3bae005030e62bea83068e108bb855e002b162f4097ea3e",
+        "gasUsed": "21000",
+        "at": "2026-11-28T20:38:52.823Z",
+        "explorer": null
+      },
+      {
+        "what": "ETH back from the relayer",
+        "from": "0x05542041E88E5ddD0296f12ff729Ea8de7038477",
+        "to": "0xd30Db60AE343C9F8005f581Fc023D81329a49474",
+        "amount": "0.00997712043849965 ETH",
+        "hash": "0x7270fddcc369e5a464f8af1137d60bf7ec08b250bd55a3d0b33b719280673468",
+        "gasUsed": "21000",
+        "at": "2026-11-28T20:38:52.823Z",
+        "explorer": null
+      }
+    ],
+    "verify": [
+      {
+        "name": "Code at every address",
+        "status": "pass",
+        "detail": "forwarder 0x688ae455f42799e65080897d8163dc6d7e7e1eb6, profiles 0xc9164b7d89295faf2d7e9a9a6b49d7bd98a289bd, arena 0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f, royale 0x3415a645eaf6adcab602c46be0dfad6fd59c0f57, clans 0x9c13a1cbfe1262995e46a7f9f328ca1404cf1f79, social 0xb1ad26515659088b02c38b4c92716e0233e071be, stash 0x40a077d4116ab91d7c122ecbf364868e9d8ae496, squadPot 0x90e2ae891cb443f6e4c4fe6ca4bb824abf80df57"
+      },
+      {
+        "name": "Arena settings",
+        "status": "pass",
+        "detail": "rake 3%, price window 15 s, treasury 0xd30Db60AE343C9F8005f581Fc023D81329a49474, Entropy provider 0x52DeaA1c84233F7bb8C8A45baeDE41091c616506, owner 0x1642e478675809bA537baC88B94D516BF6C901e3"
+      },
+      {
+        "name": "Arena coins",
+        "status": "pass",
+        "detail": "BTC:1, ETH:2, VVV:271, NVDA:3188, AAPL:3191, AMZN:3192, GOOGL:3194, META:3262"
+      },
+      {
+        "name": "Games wired",
+        "status": "pass",
+        "detail": "Arena, Royale, Squads and Stash are games on Profiles; the squad pot reads Squads and the Arena; every contract trusts the forwarder"
+      },
+      {
+        "name": "Stash stocks",
+        "status": "pass",
+        "detail": "NVDAc, AAPLc, AMZNc, GOOGLc, METAc, MSFTc listed with their Uniswap fee tiers"
+      },
+      {
+        "name": "Pyth fee float",
+        "status": "pass",
+        "detail": "arena 0.00001 / royale 0.00001 / clans 0.00001 ETH"
+      }
+    ]
+  },
+  "readmeTable": "<!-- mainnet-contracts -->\nDeployed on a local dry-run fork at block 63538517 (2026-11-28). Every transaction: [docs/proof/mainnet.json](docs/proof/mainnet.json).\n\n| Contract | Address | What it does |\n|---|---|---|\n| ERC2771Forwarder | `0x688ae455f42799e65080897d8163dc6d7e7e1eb6` | gasless moves: every contract trusts it |\n| ClashyProfiles | `0xc9164b7d89295faf2d7e9a9a6b49d7bd98a289bd` | names, XP, the games registry |\n| ClashyArena | `0xc565b1a8d8cf2ff23abe7b7914c3297ab28aad5f` | duels: stakes in, rake out, settled on signed Pyth Pro prices |\n| ClashyRoyale | `0x3415a645eaf6adcab602c46be0dfad6fd59c0f57` | Royale: many players, one pot |\n| ClashyClans | `0x9c13a1cbfe1262995e46a7f9f328ca1404cf1f79` | squads and squad wars |\n| ClashySocial | `0xb1ad26515659088b02c38b4c92716e0233e071be` | posts, calls and chat |\n| ClashyStash | `0x40a077d4116ab91d7c122ecbf364868e9d8ae496` | save the change into Coinbase stocks |\n| ClashySquadPot | `0x90e2ae891cb443f6e4c4fe6ca4bb824abf80df57` | the squad pot: hit the daily goal, split; miss, a fifth burns |\n| Treasury (3% rake) | `0xd30Db60AE343C9F8005f581Fc023D81329a49474` | Nick's wallet |\n<!-- /mainnet-contracts -->",
+  "deskRun": {
+    "id": "dryrun-1795898265747",
+    "game": "dryrun",
+    "at": 1795898267839,
+    "legs": [
+      {
+        "sym": "ETH",
+        "side": "short",
+        "venue": "veranta",
+        "usd": 5,
+        "collateral": 4.95275,
+        "market": "ETH/USD",
+        "lev": 21,
+        "pairIndex": 0,
+        "tradeIndex": 0,
+        "entry": 1643.4670254612,
+        "openTx": "0xc819ce7444508643988d57db0dd483b2bb9bb36738bf38df152e04696b459925",
+        "fillTx": "0x2f2293c76c1d9fbc7edfa1513215a671ba181d603e49fe108131443633278f90",
+        "closeTx": "0x3812d55b3fd9575f634d3a1937277f516e44606f380b660c86c1ea8159e46941",
+        "closeFillTx": "0x6d026c3fb865a1cba5d78818c00b63b14c875ee9852d838fdada4233b58a7a1c",
+        "exit": 1643.6443372200001,
+        "payout": 4.920731,
+        "pnl": -0.07926900000000003
+      },
+      {
+        "sym": "NVDA",
+        "side": "long",
+        "venue": "uniswap",
+        "usd": 5,
+        "market": "NVDAc (Uniswap v3, 0.3% pool)",
+        "token": "0xb20000000000000000000078ee7ce2fE4908108C",
+        "fee": 3000,
+        "units": "3368214",
+        "entry": 148.44662482846994,
+        "openTx": "0x7323d0e7c56ee8887042b12503ea40c0ff18c6592dd331ac82fff9f4ced3d354",
+        "closeTx": "0x8d8a82ceda9f3257cdb80f756b160de4de25b8070e564bb1c4eaf1dc6f8f6f99",
+        "exit": 147.5572514097976,
+        "payout": 4.970044,
+        "pnl": -0.029956000000000316
+      }
+    ],
+    "closedAt": 1795898324746
+  },
+  "spend": {
+    "gasPriceWei": "6000000",
+    "note": "each wallet's gas priced at Base mainnet's base fee + tip at the end of the run, plus the L1 data fee the fork charged",
+    "byWallet": {
+      "deployer": {
+        "txs": 34,
+        "gas": "19397924",
+        "eth": "0.000116387544"
+      },
+      "relayer": {
+        "txs": 22,
+        "gas": "2857552",
+        "eth": "0.000017145312"
+      },
+      "keeper": {
+        "txs": 3,
+        "gas": "405830",
+        "eth": "0.00000243498"
+      },
+      "desk": {
+        "txs": 9,
+        "gas": "1478887",
+        "eth": "0.000008873322"
+      }
+    }
+  },
+  "result": "PASSED"
+}
