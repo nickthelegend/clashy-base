@@ -18,6 +18,7 @@ public, and no remote was added.
 | Live app | BLOCKED: needs a server and DNS, plus a mainnet deploy (funded deployer) |
 | Contracts on Base | BLOCKED: funded wallets (0.013 ETH in all), a Pyth Pro key, and Nick's go. Then one command: `CLASHY_MAINNET=1 node packages/relay/src/golive.ts deploy`, rehearsed end to end on a chain-8453 fork (docs/MAINNET.md) |
 | US users | Blocked: the relay refuses US money moves (HTTP 451, CF-IPCountry), the app explains, the Terms say so |
+| Built during the season (the form must say) | The whole Base chain layer (Nov 23–26), and the background trades in every game: the relay's trade desk on Veranta and Uniswap v3, one hook in the game kit, a 36-test fork e2e (Nov 27–28). Deadline confirmed: Dec 12 2026, 23:59 UTC (docs/NICK.md) |
 | Token | None. Launching one is optional for the Base prize; every token-launchpad partner prize needs one, and Nick decides |
 
 ## Description draft (≤ 1,500 characters)
@@ -33,7 +34,10 @@ Prices are signed Pyth Pro updates checked on chain by Pyth's verifier, with a t
 bell), so nobody, us included, can pick a price. The Stash side feature saves round-ups and a share of wins into
 Coinbase's tokenized stocks through Uniswap.
 
-Built on Base: USDC, Pyth Pro, Pyth Entropy, Coinbase tokenized stocks, Uniswap v3, ERC-2771.
+Every practice game also takes a real trade on Base while you play: a long or short becomes a Veranta perp, a stock call
+buys the Coinbase B20 stock on Uniswap v3, and both close with the round. The result card shows every transaction.
+
+Built on Base: USDC, Pyth Pro, Pyth Entropy, Veranta, Coinbase tokenized stocks, Uniswap v3, ERC-2771.
 
 ## X post draft (Nick edits and posts)
 

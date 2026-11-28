@@ -14,6 +14,7 @@ Counts below are from real runs on Nov 24–25 2026.
 | Contracts on a Base fork (`packages/contracts`) | `~/.foundry/bin/base-forge test` | **28 / 28 pass** |
 | End to end and US geofence through the running relay (`packages/relay/test/*.test.ts`) | `node --test packages/relay/test/e2e.test.ts packages/relay/test/geo.test.ts` | **4 / 4 pass** |
 | Social server (`server/test`) | `cd server && node --test --test-concurrency=1 test/api.test.ts` | **4 / 4 pass** |
+| Background trades: one round per engine through the trade desk, every trade read back from chain (`packages/relay/test/desk.test.ts`) | fork running, then `cd packages/relay && npm run test:desk` | **36 / 36 pass** (Nov 28, 5 min 43 s) |
 | Mainnet rehearsal on a fork answering as chain 8453 | `node packages/relay/src/rehearse.ts` | **passed** (Nov 25) |
 | Read-only preflight against Base mainnet | `node packages/relay/src/golive.ts check` | 8 pass, 1 warn, 5 blocked (the Pyth key, three wallets and the treasury) |
 
@@ -60,6 +61,34 @@ Relayed moves landed in 12–30 ms, or 0.5–1 s when a USDC permit goes first.
 Re-run Nov 25 after the relay changes (Pyth Pro API source, `/info` marks): 4/4. One earlier run failed on a single
 fork `eth_call` error while the test polled `duel(0)`; the relay log shows that duel settled normally. The test's wait
 loop now retries a failed read and reports the last error if it times out.
+
+## Background trades (Nov 27–28 2026)
+
+Every practice game with a direction takes a real trade on Base while it's played. `packages/relay/test/desk.test.ts`
+plays one round per engine through the relay's desk (`packages/relay/src/desk.ts`) on the fork. Each round's legs come
+from that engine's own mapping in `app/src/games/kit/trade.ts`.
+
+| Group | Tests | What is checked on chain |
+|---|---|---|
+| Engines with a direction | 22 | Every leg is opened. A Veranta leg is read back from TradingStorage `openTrades`: owner, side, leverage, and a position over the pair minimum. A stock leg's B20 balance is read from the desk wallet. After the round, every leg is closed: the Veranta position is gone and USDC was paid back. Every transaction succeeded |
+| Engines with no direction | 10 | Each one says why in `NO_TRADE`: range, bingo, sync, compare, capguess, mines, rewind, whochart, candle, tapgrid |
+| All engines traded | 1 | The count of traded engines matches the engines with a direction |
+| Routing | 1 | A stock long buys the B20 token (AAPLc) on Uniswap v3. A market Veranta doesn't list is refused with the reason, and the whole stake goes to the leg that can trade |
+| Bad requests | 1 | A bad run id, no legs, a bad side and an oversized stake are each refused, and a run trades only once |
+| Off the fork | 1 | Without a desk wallet the desk answers "Setup required" |
+
+What's real and what isn't:
+- **Perps** are Veranta's (formerly Avantis) real contracts on the fork. Each order is the transaction Veranta's own
+  tx-builder API returns.
+- **The fill** happens on the fork only. A fork has no Veranta operator, so the desk sends the operator's
+  `executeMarketOrder` itself, from the operator's address (impersonated on the fork), with a real signed Pyth Pro update
+  posted on Base seconds earlier. Veranta's contracts check that update as they would on mainnet.
+- **The first run (Nov 27)** failed 7 rounds with "No signed BTC price on Base in the last 10 s". The updates posted on
+  Base pause at times, so the desk now waits up to 20 s for a fresh one. The rerun passed 36/36.
+- **The app (Nov 28):** a Micro Scalp round on BTC (DOWN, $10) opened and closed a real 11× BTC/USD short on Veranta on
+  the fork. The trade card showed the order, fill, close and close-fill transactions: `docs/screens/trade-card-375.jpg`
+  and `trade-card-1440.jpg`, with 0 px horizontal overflow. The first round of a fresh relay took about 50 s to open,
+  because it funds the desk wallet and waits for a fresh signed price.
 
 ## Mainnet rehearsal (Nov 25 2026)
 
@@ -108,6 +137,12 @@ on the board, a squad with deposits and a chat message, an open clash and a Roya
 `grokbot/shots/clashy-base/INDEX.md` (375 px) and `grokbot/shots/clashy-base/desktop/` (1440 px).
 
 ## Not covered yet
+
+- Background trades on Base mainnet: the desk refuses off the fork until it has a funded wallet (`CLASHY_DESK_KEY`)
+  and Nick's go. Veranta's own operator fill on mainnet hasn't been seen end to end.
+- A short on a stock goes to Veranta's stock perp, which only has signed prices on Base during US market hours. The
+  e2e leads with crypto for that reason, and a closed market is refused with the reason.
+- Limitless (prediction markets) is not used: its questions run for hours or days, so none settles with a round.
 
 - The app's screens were run on the fork in the production web build, with real moves: sign-up, three duels (one
   refunded after it missed its price window, two settled or live), a Stash buy of real NVDAc, a squad with a deposit, a

@@ -29,12 +29,34 @@ transaction. Entry for **Base Stocks Maxxing · Meme & Community Economies** (du
   asked for, it deploys, runs the relay in mainnet mode and settles a real coin clash.
   [docs/MAINNET.md](docs/MAINNET.md) has every step.
 - **Tests:** 28/28 contract tests on the fork, 4/4 relay tests against the running stack (end to end plus the US
-  geofence), and 4/4 social server tests.
+  geofence), 36/36 background-trade tests (one round per engine, read back from chain), and 4/4 social server tests.
   [TESTING.md](TESTING.md) has the real counts and commands.
 - **US players are blocked** from anything with real money (the event's rule). The relay refuses every money move
   from the US and its territories (HTTP 451), going by the proxy's country header (Cloudflare's CF-IPCountry). On
   mainnet it fails closed when no country is present. `/geo` tells the app, which shows why. The game copy and the
   responsible-play floor are unchanged from Clashy: 18+, daily stake limit, breaks.
+
+## Every game takes a real trade (Nov 27)
+
+Play any practice game and Clashy's desk takes the same call on Base in the background, sized by your stake. The trade
+closes with the round, and the result screen shows every transaction ([screenshot](docs/screens/trade-card-375.jpg)).
+
+| The game's call | The trade on Base |
+|---|---|
+| A long or short on a market Veranta lists (crypto, stocks, FX, metals) | A **Veranta** (formerly Avantis) perp, from the transaction Veranta's tx-builder API returns. Collateral = the stake; leverage just enough to clear the pair's minimum position |
+| A long on a Coinbase tokenized stock (NVDA, AAPL, AMZN, GOOGL, META, MSFT) | The **B20 stock itself**, bought with USDC on **Uniswap v3** and sold back at the bell |
+| A short on a stock | Veranta's perp for that stock (US market hours) |
+| No working venue (a meme token Veranta doesn't list, a closed market, no fresh signed price) | No fake fill: the leg says **Setup required** and why |
+| A call with no direction (10 of the 32 engines: range, bingo, sync, the instant quizzes, past charts, candle shapes, tapgrid) | No trade, and the card says why |
+
+- **How it's wired:** one place in the game kit, `begin(endsAt, legs)` (`app/src/games/kit/trade.ts`), so every engine
+  gets it. The desk is `packages/relay/src/desk.ts`.
+- **Tests:** a fork e2e plays one round per engine and reads each trade back from chain: **36/36**
+  ([TESTING.md](TESTING.md#background-trades-nov-2728-2026)).
+- **On the fork:** Veranta's operator doesn't fill orders on a fork, so the desk sends the operator's own fill with a real
+  signed Pyth price posted on Base seconds earlier.
+- **Mainnet:** BLOCKED on a funded desk wallet and Nick's go.
+- **Not used: Limitless.** Its questions run for hours or days, so none settles with a round.
 
 ## What runs where
 
@@ -47,7 +69,7 @@ transaction. Entry for **Base Stocks Maxxing · Meme & Community Economies** (du
 | `ClashySocial` | The public calls board and squad chat, as events | |
 | `ClashyStash` | A savings jar: manual saves, round-ups and a share of wins. It buys and sells **Coinbase's tokenized stocks** (NVDAc, AAPLc, AMZNc, GOOGLc, METAc, MSFTc) through Uniswap v3 | real B20 stock tokens |
 | `ERC2771Forwarder` | Players sign typed data; the relay sends it and pays the gas. USDC moves in by permit | |
-| `packages/relay` | Gasless sends, the fork faucet, the keeper (starts, knocks out and settles games), and the **Pyth-on-Base tape** | off chain |
+| `packages/relay` | Gasless sends, the fork faucet, the keeper (starts, knocks out and settles games), the **Pyth-on-Base tape**, and the **trade desk** (background trades for practice games) | off chain; the desk trades on Veranta and Uniswap |
 | `server/` | DMs, follows and notifications (off chain on purpose: private and high-volume) | off chain |
 
 **Prices are signed and checked on chain.** Other Base apps (Veranta's keepers) post signed Pyth Pro updates in Base
@@ -125,6 +147,7 @@ Each price carries its source. A market with no real book on Base says so, and C
 | Pyth Pro API key (free Pyth Terminal account) | The relay fetches its own signed prices every second. Without one, games wait on prices other Base apps post; those usually come several a second but pause at times (the rehearsal waited 123 s), and a 15 s window that falls in a gap refunds the game. Also opens coins beyond those posted on Base (TSLA, Base memes) |
 | Privy app id and origins | Email/Google sign-in. Until then: a browser wallet on Base (Coinbase Wallet, MetaMask), or the device test wallet on the fork |
 | A server and DNS | Hosting the relay, keeper and social server |
+| A desk wallet with USDC and gas (`CLASHY_DESK_KEY`) | Background trades on Base mainnet; until then the desk trades on the fork only |
 | Nick's go | Mainnet, real-money play (geofenced), any token |
 
 ## Credits
