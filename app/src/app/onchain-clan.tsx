@@ -3,6 +3,7 @@
 // oracle price (paper P&L on the chest's notional); that P&L is the squad's score in squad wars.
 // Wars: a captain stakes part of the chest against a rival squad; the rival captain accepts with the same
 // stake; when the window ends the squad with the better return takes the pot (minus rake) into its chest.
+// The squad pot (ClashySquadPot): a daily clash goal; hit it and the pot splits, miss it and a fifth burns.
 // Opened from the Squads tab with ?clan=<squad id>. Creating and joining squads lives in /squads/discover.
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -28,6 +29,7 @@ import { ART, BackBtn, Btn, ErrorLine, LiveDot, Money, Row, SearchBar, SkeletonR
 import { useDeskColumn } from '@/ui/layout';
 import { Sheet } from '@/ui/sheet';
 import { CARD, GOLD, HAIR, crestSrc } from '@/ui/squads/parts';
+import { SquadPot } from '@/ui/squads/squad-pot';
 import { C, F, FONT, S, fmtUsd } from '@/ui/tokens';
 
 /** key: the squad id as a string; war: the squad's war id + 1 (0 = none). */
@@ -37,7 +39,7 @@ type PropView = { key: string; id: number; proposer: Address; coin: number; side
 type WarView = { key: string; id: number; a: string; b: string; nonce: number; stake: number; startTs: number; endTs: number; baseA: number; baseB: number; chestA: number; chestB: number; returnBps: number[]; status: number; winner: number };
 type PosView = { key: string; pos: number; id: number; coin: number; side: number; lev: number; notional: number; entry: number; exit: number; pnl: number; open: boolean; closedAt: number };
 /** Where an action's error is shown: next to the thing that was tapped. */
-type Spot = 'chest' | 'trades' | 'war' | 'leave';
+type Spot = 'chest' | 'trades' | 'war' | 'leave' | 'pot';
 
 /** USDC base units to dollars. */
 const usd = (u: number) => u / USDC;
@@ -431,6 +433,13 @@ export default function OnchainClan() {
                 })}
               </View>
             ) : null}
+
+            {/* the squad pot: today's clash goal */}
+            <TourTarget id="clan-pot">
+              <SquadPot clan={mine.id} captain={captain} me={wallet} busy={busy}
+                run={(key, label, fn, args, usdc) => { setSpot('pot'); void guard(key, () => send(label, 'squadPot', fn, args, usdc ? { usdc } : undefined))(); }} />
+            </TourTarget>
+            {errHere('pot')}
 
             {/* members */}
             <SectionHead title="Members" sub={`${mine.members} in the squad · ${mine.wins}W ${mine.losses}L in wars`} />

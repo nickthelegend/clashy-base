@@ -12,7 +12,7 @@ import {
   type Abi, type Address, type Hex, type PublicClient, type TypedDataDefinition,
 } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { arenaAbi, clansAbi, forwarderAbi, profilesAbi, royaleAbi, socialAbi, stashAbi } from './abi.gen';
+import { arenaAbi, clansAbi, forwarderAbi, profilesAbi, royaleAbi, socialAbi, squadpotAbi, stashAbi } from './abi.gen';
 
 export type { Address, Hex } from 'viem';
 
@@ -51,7 +51,7 @@ export const STOCK_MASK = 0b1111_1000;
 // ------------------------------------------------------------------ deployment (from the relay)
 export type Deployment = {
   chainId: number; fork: boolean; faucet: boolean; deploymentBlock: number; rpc: string;
-  usdc: Address; pythPro: Address; entropy: Address; forwarder: Address; profiles: Address; arena: Address; royale: Address; clans: Address; social: Address; stash: Address;
+  usdc: Address; pythPro: Address; entropy: Address; forwarder: Address; profiles: Address; arena: Address; royale: Address; clans: Address; social: Address; stash: Address; squadPot: Address;
   treasury: Address; relayer: Address; rollFee: string; coins: { symbol: string; feedId: number; kind: string }[];
 };
 let infoP: Promise<Deployment> | null = null;
@@ -86,7 +86,7 @@ export function chainClient(): Promise<PublicClient> {
   return chainP;
 }
 
-export const ABI = { arena: arenaAbi, royale: royaleAbi, clans: clansAbi, profiles: profilesAbi, social: socialAbi, stash: stashAbi } as const;
+export const ABI = { arena: arenaAbi, royale: royaleAbi, clans: clansAbi, profiles: profilesAbi, social: socialAbi, stash: stashAbi, squadPot: squadpotAbi } as const;
 export type ContractKey = keyof typeof ABI;
 
 /** One view call on a Clashy contract. */
