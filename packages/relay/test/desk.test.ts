@@ -8,7 +8,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createPublicClient, http, parseAbi, type Hex } from 'viem';
+import { createPublicClient, encodeAbiParameters, http, keccak256, pad, parseAbi, toHex, type Hex } from 'viem';
+import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { chainFor, ADDR, STOCKS } from '../src/config.ts';
 import { runTape, newest } from '../src/tape.ts';
 import { createDesk, VRT, vrtAbi, type OpenLeg } from '../src/desk.ts';
@@ -117,7 +118,46 @@ test('off the fork the desk refuses until it has a funded wallet and the go', as
   const saved = process.env.CLASHY_DESK_KEY;
   delete process.env.CLASHY_DESK_KEY;
   const main = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: false, keyPath: join(dir, 'none.json'), logPath: join(dir, 'none.jsonl'), log: () => {} });
-  await assert.rejects(main.open({ run: 'e2e-main-1', legs: [{ sym: 'ETH', side: 'long' }], usd: 10 }), /Setup required/);
+  await assert.rejects(main.open({ run: 'e2e-main-1', legs: [{ sym: 'ETH', side: 'long' }], usd: 10 }), /Setup required: background trades on Base mainnet need the desk wallet/);
   if (saved) process.env.CLASHY_DESK_KEY = saved;
   assert.equal(ADDR.usdc, '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913');
 });
+
+test('the mainnet path (live switch, real balances, the $10 round cap and the daily cap), run on the fork', { timeout: 180_000 }, async () => {
+  // a desk that isn't the fork desk: CLASHY_DESK_KEY, no faucet, its USDC put there up front (as golive.ts deploy hands it out)
+  const key = generatePrivateKey();
+  const me = privateKeyToAccount(key).address;
+  const saved = { k: process.env.CLASHY_DESK_KEY, live: process.env.CLASHY_DESK_LIVE, day: process.env.CLASHY_DESK_DAILY_USD };
+  process.env.CLASHY_DESK_KEY = key;
+  delete process.env.CLASHY_DESK_LIVE;
+  process.env.CLASHY_DESK_DAILY_USD = '15';
+  try {
+    const off = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: false, keyPath: join(dir, 'm.json'), logPath: join(dir, 'm.jsonl'), log: () => {} });
+    await assert.rejects(off.open({ run: 'e2e-main-off', legs: [{ sym: 'ETH', side: 'long' }], usd: 10 }), /CLASHY_DESK_LIVE=1/);
+    process.env.CLASHY_DESK_LIVE = '1';
+    const m = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: false, keyPath: join(dir, 'm.json'), logPath: join(dir, 'm.jsonl'), log: () => {} });
+    // no ETH, no USDC: refused with what to top up
+    await assert.rejects(m.open({ run: 'e2e-main-empty', legs: [{ sym: 'ETH', side: 'long' }], usd: 10 }), /ETH: it needs gas/);
+    await pub.request({ method: 'anvil_setBalance' as never, params: [me, '0x2386F26FC10000'] as never }); // 0.01 ETH
+    const slot = keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [me, 9n]));
+    await pub.request({ method: 'anvil_setStorageAt' as never, params: [ADDR.usdc, slot, pad(toHex(30_000_000n))] as never }); // 30 USDC
+    // asks $40: the round puts in $10
+    const run = await m.open({ run: `e2e-main-${Date.now()}`, game: 'cap', legs: [{ sym: 'ETH', side: 'short' }], usd: 40 });
+    const [l] = run.legs as OpenLeg[];
+    assert.ok(l && !('setup' in l), `traded: ${JSON.stringify(run.legs)}`);
+    assert.equal(l.usd, 10, 'the mainnet round cap');
+    await checkOpenFor(l, me);
+    await m.close({ run: run.id });
+    assert.equal(m.limits()!.spentToday, 10);
+    // $10 more would pass the $15 daily cap
+    await assert.rejects(m.open({ run: `e2e-main-cap-${Date.now()}`, legs: [{ sym: 'ETH', side: 'long' }], usd: 10 }), /budget is used up/);
+  } finally {
+    for (const [k, v] of [['CLASHY_DESK_KEY', saved.k], ['CLASHY_DESK_LIVE', saved.live], ['CLASHY_DESK_DAILY_USD', saved.day]] as const) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+});
+
+async function checkOpenFor(l: OpenLeg, me: `0x${string}`) {
+  await ok(l.openTx);
+  const t = await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(l.pairIndex!), BigInt(l.tradeIndex!)] });
+  assert.equal(t[0].toLowerCase(), me.toLowerCase(), 'the position is open for the mainnet desk wallet');
+}

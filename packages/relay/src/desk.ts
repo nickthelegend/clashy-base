@@ -17,8 +17,14 @@
 // exactly as they do on mainnet. Nothing is filled in: a leg with no venue, a closed market or no fresh signed price
 // is refused with the reason, and the app shows it as "Setup required".
 //
-// The desk trades from its own wallet (fork: a generated key in .fork/desk-key.json, given test USDC by setting its
-// balance; mainnet is refused until it has a funded wallet and Nick's go).
+// The desk trades from its own wallet:
+//   - fork (chain 31337): a generated key in .fork/desk-key.json, given test USDC by setting its balance;
+//   - Base mainnet (chain 8453): CLASHY_DESK_KEY, funded by `golive.ts deploy` from the one funding wallet, and switched
+//     on only by CLASHY_DESK_LIVE=1 (Nick's go). Veranta's own operator fills the orders; the desk waits for the fill.
+//     Every round is capped at CLASHY_DESK_USD (default $10) and every UTC day at CLASHY_DESK_DAILY_USD (default $100 of
+//     stake opened), so practice play can never drain the desk;
+//   - the mainnet dry run (chain 8453 on a local fork, rehearse.ts) takes the mainnet path, except that nobody fills
+//     Veranta orders on a fork, so there the desk sends the operator's fill itself, as on the fork.
 import { existsSync, mkdirSync, readFileSync, writeFileSync, appendFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { createWalletClient, encodeAbiParameters, encodeFunctionData, formatUnits, http, keccak256, maxUint256, pad, parseAbi, parseEventLogs, toHex, type Address, type Chain, type Hex, type PublicClient } from 'viem';
@@ -83,8 +89,15 @@ async function vget<T>(path: string): Promise<T> {
   return j.data;
 }
 
+const isLocal = (rpc: string) => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(rpc);
+/** Mainnet limits (env, USD): the most one round puts in, and the most the desk opens in a UTC day. */
+export const deskLimits = () => ({ round: Number(process.env.CLASHY_DESK_USD ?? 10), day: Number(process.env.CLASHY_DESK_DAILY_USD ?? 100) });
+
 export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; isFork: boolean; keyPath: string; logPath: string; log: (s: string) => void }) {
   const { pub, chain, rpc, isFork, log } = o;
+  /** Who sends Veranta's fill: the desk itself where no operator runs (the fork, and the dry run's local mainnet fork). */
+  const playOperator = isFork || isLocal(rpc);
+  const live = isFork || process.env.CLASHY_DESK_LIVE === '1';
   let account: ReturnType<typeof privateKeyToAccount> | null = null;
   if (isFork) {
     if (!existsSync(o.keyPath)) { mkdirSync(dirname(o.keyPath), { recursive: true }); writeFileSync(o.keyPath, JSON.stringify({ desk: generatePrivateKey() }), { mode: 0o600 }); }
@@ -107,15 +120,25 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
   };
 
   const ready = (): string | null => {
-    if (!wallet) return isFork ? 'Setup required: the desk wallet did not load' : 'Setup required: background trades on Base mainnet need a funded desk wallet (CLASHY_DESK_KEY) and Nick\'s go';
-    if (!isFork) return 'Setup required: background trades run on the Base fork only until mainnet is approved';
+    if (!wallet) return isFork ? 'Setup required: the desk wallet did not load' : 'Setup required: background trades on Base mainnet need the desk wallet (CLASHY_DESK_KEY)';
+    if (!live) return "Setup required: background trades on Base mainnet are off until CLASHY_DESK_LIVE=1 (Nick's go)";
     return null;
   };
 
-  /** Fork only: gas and test USDC for the desk, and the two approvals. */
+  /** Stake opened per UTC day (mainnet cap), rebuilt from the run log. */
+  const dayKey = (t: number) => new Date(t).toISOString().slice(0, 10);
+  const spentToday = () => { const k = dayKey(Date.now()); let n = 0; for (const r of runs.values()) if (dayKey(r.at) === k) for (const l of r.legs) if (!('setup' in l)) n += l.usd; return n; };
+
+  /** Fork: gas and test USDC for the desk. Every chain: the two approvals, sent once. Mainnet: checks it can pay. */
   let funded: Promise<void> | null = null;
   const fund = () => (funded ??= (async () => {
     const me = account!.address;
+    if (!isFork) {
+      await canPay(1);
+      await approvals(me);
+      log(`desk ${me.slice(0, 8)} approved Veranta and Uniswap on Base`);
+      return;
+    }
     await pub.request({ method: 'anvil_setBalance' as never, params: [me, '0x8AC7230489E80000'] as never }); // 10 ETH, fork only
     const bal = await pub.readContract({ address: ADDR.usdc, abi: erc20, functionName: 'balanceOf', args: [me] });
     if (bal < 1_000_000_000n) {
@@ -123,12 +146,22 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
       const slot = keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [me, 9n]));
       await pub.request({ method: 'anvil_setStorageAt' as never, params: [ADDR.usdc, slot, pad(toHex(10_000_000_000n))] as never });
     }
+    await approvals(me);
+    log(`desk ${me.slice(0, 8)} funded on the fork`);
+  })().catch((e) => { funded = null; throw e; }));
+  /** Mainnet, before every round: gas plus Veranta's execution fee, and the round's USDC. */
+  const canPay = async (usd: number) => {
+    const me = account!.address;
+    const [eth, usdc] = await Promise.all([pub.getBalance({ address: me }), pub.readContract({ address: ADDR.usdc, abi: erc20, functionName: 'balanceOf', args: [me] })]);
+    if (eth < 20_000_000_000_000n) throw new DeskRefused(`The desk wallet ${me} has ${formatUnits(eth, 18)} ETH: it needs gas and Veranta's execution fee (top it up)`);
+    if (usdc < BigInt(Math.ceil(usd * 1e6))) throw new DeskRefused(`The desk wallet ${me} has ${formatUnits(usdc, 6)} USDC, under this round's $${usd}: top it up`);
+  };
+  const approvals = async (me: Address) => {
     for (const spender of [VRT.storage, ADDR.swapRouter02]) {
       const a = await pub.readContract({ address: ADDR.usdc, abi: erc20, functionName: 'allowance', args: [me, spender] });
       if (a < 10n ** 30n) await wait(await wallet!.writeContract({ address: ADDR.usdc, abi: erc20, functionName: 'approve', args: [spender, maxUint256] }));
     }
-    log(`desk ${me.slice(0, 8)} funded on the fork`);
-  })().catch((e) => { funded = null; throw e; }));
+  };
 
   const wait = async (hash: Hex) => {
     const r = await pub.waitForTransactionReceipt({ hash, timeout: 60_000 });
@@ -154,7 +187,26 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     }
   };
 
-  /** Sends Veranta's fill for a pending order (the operator's own call; impersonated on the fork). */
+  /**
+   * Mainnet: Veranta's operator fills the order by itself. Waits up to 45 s for `done()` (the position opened or
+   * closed), then finds the operator's executeMarketOrder transaction for this order id in the blocks since `from`.
+   */
+  const awaitOperator = async (orderId: bigint, from: bigint, done: () => Promise<boolean>): Promise<Hex | undefined> => {
+    for (let t = 0; !(await done()); t += 1000) {
+      if (t >= 45_000) throw new DeskRefused(`Veranta's operator has not filled order ${orderId} after 45 s`);
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    const id = orderId.toString(16).padStart(64, '0');
+    const head = await pub.getBlockNumber();
+    for (let b = from; b <= head; b++) {
+      const blk = await pub.getBlock({ blockNumber: b, includeTransactions: true });
+      const tx = blk.transactions.find((x) => x.to?.toLowerCase() === VRT.router.toLowerCase() && x.input.startsWith('0x') && x.input.slice(10, 74) === id);
+      if (tx) return tx.hash;
+    }
+    return undefined; // filled (the position shows it), but the fill transaction wasn't found in the scanned blocks
+  };
+
+  /** Sends Veranta's fill for a pending order (the operator's own call; impersonated, local forks only). */
   const fillOrder = async (orderId: bigint, update: Hex): Promise<Hex> => {
     const data = encodeFunctionData({ abi: vrtAbi, functionName: 'executeMarketOrder', args: [orderId, [update], FILL_KIND, FILL_X] });
     await pub.request({ method: 'anvil_impersonateAccount' as never, params: [VRT.operator] as never });
@@ -201,8 +253,10 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const tx = await vget<{ to: Address; data: Hex; value: string }>(`/v2/trade/open?pairIndex=${pair.index}&trader=${me}&side=${leg.side}&orderType=market&collateralUsdc=${usd}&leverage=${lev}&openPrice=${price}&slippagePercent=1&skipValidation=true`);
     if (tx.to.toLowerCase() !== VRT.router.toLowerCase()) throw new DeskRefused(`Veranta's API sent a transaction to ${tx.to}, not its router`);
     const openTx = await wallet!.sendTransaction({ to: tx.to, data: tx.data, value: BigInt(tx.value) });
-    const orderId = orderIdOf((await wait(openTx)).logs as never);
-    const fillTx = await fillOrder(orderId, update);
+    const rc = await wait(openTx);
+    const orderId = orderIdOf(rc.logs as never);
+    const isOpen = async () => (await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(pair.index), BigInt(tradeIndex)] }))[0].toLowerCase() === me.toLowerCase();
+    const fillTx = playOperator ? await fillOrder(orderId, update) : await awaitOperator(orderId, rc.blockNumber, isOpen);
     const t = await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(pair.index), BigInt(tradeIndex)] });
     if (t[0].toLowerCase() !== me.toLowerCase()) throw new DeskRefused(`Veranta filled order ${orderId} but no ${pair.symbol} position is open at index ${tradeIndex}`);
     return { sym: leg.sym, side: leg.side, venue: 'veranta', usd, collateral: Number(formatUnits(t[3], 6)), market: pair.symbol, lev: Number(t[7]) / 1e10, pairIndex: pair.index, tradeIndex, entry: Number(t[5]) / 1e10, openTx, fillTx };
@@ -216,10 +270,15 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const { update, price } = await freshUpdate(pair.lazerFeed!.feedId, l.sym);
     const tx = await vget<{ to: Address; data: Hex; value: string }>(`/v2/trade/close?pairIndex=${l.pairIndex}&trader=${me}&tradeIndex=${l.tradeIndex}&collateralToCloseUsdc=${formatUnits(t[3], 6)}&expectedPrice=${price}&skipValidation=true`);
     if (tx.to.toLowerCase() !== VRT.router.toLowerCase()) throw new DeskRefused(`Veranta's API sent a transaction to ${tx.to}, not its router`);
+    const before = await pub.readContract({ address: ADDR.usdc, abi: erc20, functionName: 'balanceOf', args: [me] });
     const closeTx = await wallet!.sendTransaction({ to: tx.to, data: tx.data, value: BigInt(tx.value) });
-    const orderId = orderIdOf((await wait(closeTx)).logs as never);
-    const closeFillTx = await fillOrder(orderId, update);
-    const got = usdcIn((await pub.getTransactionReceipt({ hash: closeFillTx })).logs as never);
+    const rc = await wait(closeTx);
+    const orderId = orderIdOf(rc.logs as never);
+    const isClosed = async () => (await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(l.pairIndex!), BigInt(l.tradeIndex!)] }))[0].toLowerCase() !== me.toLowerCase();
+    const closeFillTx = playOperator ? await fillOrder(orderId, update) : await awaitOperator(orderId, rc.blockNumber, isClosed);
+    // the payout: USDC Veranta paid the desk in its fill (or, when the fill tx wasn't found, the desk's balance change)
+    const got = closeFillTx ? usdcIn((await pub.getTransactionReceipt({ hash: closeFillTx })).logs as never)
+      : (await pub.readContract({ address: ADDR.usdc, abi: erc20, functionName: 'balanceOf', args: [me] })) - before;
     const payout = Number(formatUnits(got, 6));
     return { closeTx, closeFillTx, exit: price, payout, pnl: payout - l.usd };
   };
@@ -263,10 +322,17 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const legs = (b.legs ?? []).slice(0, 8);
     if (!legs.length) throw new DeskRefused('legs: at least one { sym, side }');
     for (const l of legs) if (typeof l?.sym !== 'string' || !/^[A-Za-z0-9.]{1,16}$/.test(l.sym) || (l.side !== 'long' && l.side !== 'short')) throw new DeskRefused('each leg is { sym, side: long | short }');
-    const usd = Number(b.usd);
-    if (!Number.isFinite(usd) || usd < 1 || usd > 1000) throw new DeskRefused('usd must be between 1 and 1000');
+    const asked = Number(b.usd);
+    if (!Number.isFinite(asked) || asked < 1 || asked > 1000) throw new DeskRefused('usd must be between 1 and 1000');
+    // practice stakes are play money; on mainnet the desk's real stake per round is capped
+    const usd = isFork ? asked : Math.min(asked, deskLimits().round);
     return serial(async () => {
+      if (!isFork) {
+        const left = deskLimits().day - spentToday();
+        if (left < usd) throw new DeskRefused(`Today's background-trade budget is used up ($${deskLimits().day} a day); trades resume at 00:00 UTC`);
+      }
       await fund();
+      if (!isFork) await canPay(usd);
       const run: DeskRun = { id, game: String(b.game ?? '').slice(0, 40), at: Date.now(), legs: [] };
       const routed = await Promise.all(legs.map((leg) => route(leg).catch((e: Error) => ({ why: e.message }))));
       const live = routed.filter((r) => !('why' in r)).length;
@@ -305,5 +371,5 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
   }
 
   const get = (id: string) => runs.get(id) ?? null;
-  return { open, close, get, ready, address: () => account?.address ?? null };
+  return { open, close, get, ready, address: () => account?.address ?? null, limits: () => (isFork ? null : { ...deskLimits(), spentToday: spentToday() }) };
 }

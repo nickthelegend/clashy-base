@@ -50,7 +50,7 @@ const keyOf = (fork: Hex | undefined, env: string) => {
   return privateKeyToAccount(k);
 };
 const relayer = createWalletClient({ account: keyOf(keys?.relayer, 'CLASHY_RELAYER_KEY'), chain, transport: http(RPC) });
-const desk = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: IS_FORK, keyPath: join(root, 'packages/relay/.fork/desk-key.json'), logPath: join(root, 'packages/relay/.fork/desk.jsonl'), log: (s) => log(s) });
+const desk = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: IS_FORK, keyPath: join(root, 'packages/relay/.fork/desk-key.json'), logPath: join(root, IS_FORK ? 'packages/relay/.fork/desk.jsonl' : `packages/relay/.data/desk-${String((d as { name?: string }).name ?? 'base')}.jsonl`), log: (s) => log(s) });
 const keeper = createWalletClient({ account: keyOf(keys?.keeper, 'CLASHY_KEEPER_KEY'), chain, transport: http(RPC) });
 
 // ------------------------------------------------------------------ what the relay will send
@@ -230,7 +230,7 @@ createServer(async (req, res) => {
       const t = tapeMarks();
       // the coins' last price times, so a client (or the smoke test) can see whether prices are flowing
       const marks = Object.fromEntries(d.coins.map((c) => [String(c.feedId), { ts: t.marks[String(c.feedId)]?.ts ?? 0 }]));
-      return send(res, 200, { ...d, rpc: PUBLIC_RPC, fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), tape: { at: t.at, block: t.block, error: t.error, pro: t.pro, marks } });
+      return send(res, 200, { ...d, rpc: PUBLIC_RPC, fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), desk: { address: desk.address(), ready: desk.ready() ?? 'ready', limits: desk.limits() }, tape: { at: t.at, block: t.block, error: t.error, pro: t.pro, marks } });
     }
     if (req.method === 'GET' && url.pathname === '/geo') {
       const c = countryOf(req);

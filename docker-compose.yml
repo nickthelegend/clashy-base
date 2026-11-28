@@ -20,9 +20,15 @@ services:
       CLASHY_KEEPER_KEY: ${CLASHY_KEEPER_KEY:-}
       CLASHY_PYTH_PRO_KEY: ${CLASHY_PYTH_PRO_KEY:-}
       CLASHY_PUBLIC_RPC: ${CLASHY_PUBLIC_RPC:-}
+      # background trades on mainnet: the desk wallet, the go, and its caps (docs/MAINNET.md)
+      CLASHY_DESK_KEY: ${CLASHY_DESK_KEY:-}
+      CLASHY_DESK_LIVE: ${CLASHY_DESK_LIVE:-0}
+      CLASHY_DESK_USD: ${CLASHY_DESK_USD:-10}
+      CLASHY_DESK_DAILY_USD: ${CLASHY_DESK_DAILY_USD:-100}
     volumes:
       - ./deployments:/app/deployments:ro
       - ./packages/relay/.fork:/app/packages/relay/.fork
+      - relay-data:/app/packages/relay/.data
     ports: ["127.0.0.1:8797:8797"]
     extra_hosts: ["host.docker.internal:host-gateway"]
     restart: unless-stopped
@@ -66,5 +72,6 @@ services:
     mem_limit: 96m
 
 volumes:
+  relay-data:
   social-data:
   caddy-data:
