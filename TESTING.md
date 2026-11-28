@@ -14,9 +14,9 @@ Counts below are from real runs on Nov 24–25 2026.
 | Contracts on a Base fork (`packages/contracts`) | `~/.foundry/bin/base-forge test` | **34 / 34 pass** (Nov 28) |
 | End to end and US geofence through the running relay (`packages/relay/test/*.test.ts`) | `node --test packages/relay/test/e2e.test.ts packages/relay/test/geo.test.ts` | **4 / 4 pass**. Nov 28: the e2e's knockout now ends with both players adding the clash to a squad pot through the relay (USDC permit, no ETH) |
 | Social server (`server/test`) | `cd server && node --test --test-concurrency=1 test/api.test.ts` | **4 / 4 pass** |
-| Background trades: one round per engine through the trade desk, every trade read back from chain (`packages/relay/test/desk.test.ts`) | fork running, then `cd packages/relay && npm run test:desk` | **36 / 36 pass** (Nov 28, 5 min 43 s) |
-| Mainnet rehearsal on a fork answering as chain 8453 | `node packages/relay/src/rehearse.ts` | **passed** (Nov 25) |
-| Read-only preflight against Base mainnet | `node packages/relay/src/golive.ts check` | 8 pass, 1 warn, 5 blocked (the Pyth key, three wallets and the treasury) |
+| Background trades: one round per engine through the trade desk, every trade read back from chain (`packages/relay/test/desk.test.ts`) | fork running, then `cd packages/relay && npm run test:desk` | **36 / 36 pass** (Nov 28, 5 min 43 s). Nov 29: a 37th test, the mainnet path, plus the routing, bad-request and off-fork tests rerun after the change: **4 / 4 pass** (`--test-name-pattern`) |
+| The launch, dry-run on a fork answering as chain 8453 | `node packages/relay/src/rehearse.ts` | **passed** (Nov 29, Base block 63538465): every step in `docs/proof/mainnet-dryrun.json` |
+| Read-only preflight against Base mainnet | `node packages/relay/src/golive.ts check` | Nov 29: 9 pass, 2 warn (the Pyth key, background trades off), 7 blocked (four keys, distinct keys, the funding wallet, the treasury), 0 fail (`docs/proof/mainnet-preflight.txt`) |
 
 ## Contract tests (34)
 
@@ -77,6 +77,7 @@ from that engine's own mapping in `app/src/games/kit/trade.ts`.
 | Routing | 1 | A stock long buys the B20 token (AAPLc) on Uniswap v3. A market Veranta doesn't list is refused with the reason, and the whole stake goes to the leg that can trade |
 | Bad requests | 1 | A bad run id, no legs, a bad side and an oversized stake are each refused, and a run trades only once |
 | Off the fork | 1 | Without a desk wallet the desk answers "Setup required" |
+| The mainnet path (Nov 29) | 1 | A desk built for mainnet (no faucet, `CLASHY_DESK_KEY`), run on the fork. Without `CLASHY_DESK_LIVE=1` it refuses. With no ETH it refuses and says to top up. With 30 USDC and gas it opens an ETH short asked at $40 and puts in $10 (the round cap), read back from chain, and closes it. With the daily cap at $15, the next $10 round is refused ("budget is used up") |
 
 What's real and what isn't:
 - **Perps** are Veranta's (formerly Avantis) real contracts on the fork. Each order is the transaction Veranta's own
@@ -90,6 +91,49 @@ What's real and what isn't:
   the fork. The trade card showed the order, fill, close and close-fill transactions: `docs/screens/trade-card-375.jpg`
   and `trade-card-1440.jpg`, with 0 px horizontal overflow. The first round of a fresh relay took about 50 s to open,
   because it funds the desk wallet and waits for a fresh signed price.
+
+## The launch, dry-run (Nov 29 2026)
+
+`node packages/relay/src/rehearse.ts` on a base-anvil fork of Base mainnet at block 63538465, chain id 8453, with gas
+quoted at Base's live 0.005 gwei base fee and 0.001 gwei tip. **REHEARSAL PASSED.** Every step, address and transaction
+is in [docs/proof/mainnet-dryrun.json](docs/proof/mainnet-dryrun.json).
+
+1. **Wallets:** four fresh wallets, and only the deployer funded: 0.0144 ETH, plus 50 USDC from a real holder on the
+   fork.
+2. **`golive.ts deploy`, the launch command:**
+   - the preflight passes everything but the Pyth Pro key (WARN);
+   - 29 deploy transactions go out, and 6/6 read-back checks pass;
+   - the hand-out sends 0.01 ETH to the relayer, 0.002 ETH to the keeper, and 0.002 ETH and 50 USDC to the desk;
+   - the deployer's leftover 0.000143 ETH is swept to the treasury;
+   - the README table is filled with all eight contracts (on a copy).
+3. **The relay in mainnet mode, then `golive.ts smoke`:** 3 pass and 1 BLOCKED (the Pyth Pro key).
+4. **A coin clash:**
+   - a US move was refused with 451;
+   - the run waited 64 s for posted prices;
+   - the keeper started it at BTC 59,240.49 / ETH 1,643.42 and settled it; the BTC long won 4.70 USDC;
+   - the 0.30 USDC rake reached the treasury.
+5. **Squad pot:** both players squad up, the captain sets the goal to 2, and both add the clash gaslessly. Today's pot
+   is 2 USDC.
+6. **Quick match:** the roll went to Pyth's default Entropy provider, fee 0.000015 ETH.
+7. **Background trades in mainnet mode (`CLASHY_DESK_LIVE=1`, the hand-out's USDC):** one round asked $50, and the
+   $10 cap split it into $5 a leg.
+   - **The ETH short:** a 21× Veranta perp that paid back 4.92 USDC.
+   - **The NVDA long:** NVDAc bought on Uniswap's 0.3% pool and sold back for 4.97 USDC.
+   - **Checks:** every transaction succeeded, and `/info` counted $10 used today.
+   - **The fill:** on this fork the desk sends Veranta's operator fill itself.
+8. **`golive.ts sweep`:** the desk, keeper and relayer sent 49.89 USDC and 0.01397 ETH back to the treasury. Each is
+   left with under 0.00002 ETH.
+9. **Spend at mainnet's gas:**
+   - deployer: 34 transactions, 19.4M gas, 0.000116 ETH;
+   - relayer: 22 transactions, 0.000017 ETH;
+   - keeper: 3 transactions, 0.0000024 ETH;
+   - desk: 9 transactions, 0.0000089 ETH.
+
+`golive.ts basescan --name rehearsal` prints the eight `forge verify-contract` calls with constructor arguments
+rebuilt from the deployment. They aren't sent: there's no Basescan key, and a fork has no Basescan.
+
+The `NETWORK` switch was checked by hand (Nov 29). `scripts/build-web.sh` with no network, or with `NETWORK=mainnet`
+missing the domain or the Privy app id, refuses with "Setup required". With the test wallet on, it refuses.
 
 ## Mainnet rehearsal (Nov 25 2026)
 
@@ -139,8 +183,9 @@ on the board, a squad with deposits and a chat message, an open clash and a Roya
 
 ## Not covered yet
 
-- Background trades on Base mainnet: the desk refuses off the fork until it has a funded wallet (`CLASHY_DESK_KEY`)
-  and Nick's go. Veranta's own operator fill on mainnet hasn't been seen end to end.
+- Background trades on Base mainnet: the mainnet path is dry-run on a chain-8453 fork, but there the desk sends
+  Veranta's operator fill itself. On mainnet it waits up to 45 s for Veranta's own operator, which hasn't been seen
+  end to end yet.
 - A short on a stock goes to Veranta's stock perp, which only has signed prices on Base during US market hours. The
   e2e leads with crypto for that reason, and a closed market is refused with the reason.
 - Limitless (prediction markets) is not used: its questions run for hours or days, so none settles with a round.
@@ -150,8 +195,9 @@ on the board, a squad with deposits and a chat message, an open clash and a Roya
   passed vote and a live chest trade, plus a coin clash (NVIDIA vs ETH) won and shared to the calls board. See `grokbot/shots/clashy-base/INDEX.md`. There's no automated UI test.
 - The Expo dev build logs a React "Do not call Hooks inside useEffect" warning at startup. It doesn't show in the
   production build, and its cause isn't found yet.
-- Base mainnet: not deployed (BLOCKED on funded wallets and Nick's go; see docs/MAINNET.md).
+- Base mainnet: not deployed (BLOCKED on one funded address and Nick's go; see docs/NICK.md).
 - The Pyth Pro API price source (`runProTape`) follows Pyth's documented REST API but has never run: there's no key
   yet. With a key, the relay logs whether updates flow, and `golive.ts smoke` fails if they don't.
 - A Quick-match or Royale roll answered by Pyth's own Entropy keeper. On the fork, our registered provider answers them.
-- The mainnet web build (`scripts/build-web-mainnet.sh`) hasn't been run: it needs the Privy app id.
+- The mainnet web build (`NETWORK=mainnet bash scripts/build-web.sh`) hasn't been run to the end: it needs the
+  domain and the Privy app id. Its refusals were checked.

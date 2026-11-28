@@ -1,0 +1,83 @@
+# Clashy on Base: judged against the event's own rubric (Nov 29 2026)
+
+Event: Base Stocks Maxxing, track **Meme and Community Economies** ($61,000 in prizes), due **Dec 12 2026, 23:59 UTC**
+(base.org/stocksmaxxing, read Nov 29).
+
+## The rubric
+
+Base's own announcement (X thread, Nov 5 2026: x.com/base/status/2118282384437022894):
+
+| Criterion | Weight | Base's words |
+|---|---|---|
+| Traction | 50% | "real usage, verified onchain" |
+| Product | 25% | "utility, creativity, execution" |
+| Build in public | 25% | "dated progress posts and community growth" |
+
+The Official Rules (§7) weight criteria equally unless the Quest Page sets other weights. The Quest Page doesn't list
+them, so the 50/25/25 split is Base's announcement, not rule text. §13: manipulating traction metrics disqualifies.
+
+## Score today (nothing on mainnet yet)
+
+| Criterion | Score | Why |
+|---|---|---|
+| Traction (50%) | **0/10** | No mainnet deploy, so no on-chain usage to verify. Everything so far ran on forks. |
+| Product (25%) | **7.5/10** | See the list below. |
+| Build in public (25%) | **2/10** | No dated progress posts about the Base build from this repo. Posting is Nick's call. |
+| **Weighted** | **~2.4/10** | Half the score is traction, and traction starts at the deploy. |
+
+What the product score rests on, all reproducible from this repo:
+- A complete PvP game: 150 practice games on 32 engines, 1v1 clashes, Royale, squads, chat and calls.
+- Every move is a Base transaction, gasless through ERC-2771 with USDC permits.
+- Prices are signed Pyth Pro updates checked on chain, each step inside its time window.
+- The meme mechanic in one line: hit the squad's daily clash goal and the pot splits; miss it and a fifth burns
+  (`ClashySquadPot`).
+- Every practice game with a direction takes a real trade on Base: a Veranta perp, or the Coinbase B20 stock on
+  Uniswap v3. 36/36 fork rounds, each read back from chain.
+- Tests on forks of Base mainnet:
+  - 34/34 contract tests;
+  - the relay end-to-end;
+  - the mainnet-path desk test;
+  - the whole launch as a dry run (`docs/proof/mainnet-dryrun.json`).
+- One launch command, proven on a fork answering as chain 8453 (`golive.ts deploy`). It deploys, verifies, hands
+  each wallet its share, writes the proof file, fills the README table and sweeps the deployer.
+
+What keeps the product score from 9:
+- No outside review of the contracts.
+- Two paths no fork can prove:
+  - Veranta's own operator filling the desk's orders;
+  - Pyth Entropy's keeper answering Royale and Quick-match rolls.
+  Both are first seen on mainnet.
+- The demo film isn't rendered. The draft is `research/films/clashy-base/FILM-DRAFT-TRADES.md` in the grokbot
+  workspace.
+- Phones need the Privy Expo build. Until then, mainnet play is web only.
+
+## Score after the launch (Nick funds one address and runs one command)
+
+| Criterion | Realistic | What moves it |
+|---|---|---|
+| Traction | 4–6/10 | Real, non-US players in duels, Royale and squad pots, counted by `/relay/stats` from contract events (distinct wallets only). Never our own wallets looping (§13). Background trades run on Clashy's desk wallet, so they show real Veranta and Uniswap volume. They are not player traction, and the copy must not count them as players. |
+| Product | 8/10 | The same, plus Basescan-verified source and the first mainnet fills seen. |
+| Build in public | 5–7/10 | A dated post every day or two tagging @buildonbase, each with a real clip or a Basescan link. |
+| **Weighted** | **~5–6/10** | Few Meme-track entries are a real PvP game with on-chain settlement and a burn mechanic you can explain in one line. |
+
+## Fixed in this pass (Nov 29)
+
+- **One funding address.** `golive.ts wallets` makes the four keys in `deploy/mainnet.env` and prints only the
+  addresses. The deploy hands the relayer, keeper and desk their share from the deployer.
+- **Background trades on mainnet.**
+  - They wait for Veranta's own operator fill, and find its transaction.
+  - They are capped at $10 a round and $100 of stake a UTC day.
+  - They stay off until `CLASHY_DESK_LIVE=1`.
+- **The deploy's paper trail.**
+  - Every deploy transaction goes into `docs/proof/mainnet.json`.
+  - The README table fills itself with Basescan links.
+  - `golive.ts basescan` publishes the source.
+- **A sweep.** `golive.ts sweep` returns every role's USDC, stocks and ETH to the treasury, and refuses while the
+  desk has an open position.
+- **A `NETWORK=mainnet` web build** (`scripts/build-web.sh`).
+- **The dry run.** It now covers the squad pot, a desk round on each venue, the round cap, the hand-out and the sweep.
+
+## Still open (only Nick can close these)
+
+Fund the deployer; get a Pyth Pro key, a Privy app id, a VM, a domain and Cloudflare; give the go for mainnet and
+for `CLASHY_DESK_LIVE=1`; record and post the film; fill in the form. All are in [NICK.md](NICK.md), in order.

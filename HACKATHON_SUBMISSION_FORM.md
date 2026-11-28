@@ -12,13 +12,15 @@ public, and no remote was added.
 | Project name | Clashy |
 | One line | Trade against people, not the house: 1v1 clashes, Royale and squad wars on live crypto and stock prices, with USDC stakes on Base |
 | X post | Nick posts a public X post with the demo video, tagging @buildonbase. The Quest Page asks for a Loom demo |
-| Form | The Quest page's FAQ says: complete the submission form by **11:59 PM UTC on December 12, 2026** (read Nov 25). The only form linked is the "Apply Now" Google Form; it asks for the X post link and the track |
+| Form | The Quest page's FAQ says: complete the submission form by **11:59 PM UTC on December 12, 2026** (re-read Nov 29). The only form linked is still the "Apply Now" Google Form (docs.google.com/forms/d/1zotYvkeAtDjR2MKk3qNxyNIAfJ_IPQtzTtjNhOAF8js); the rules say the form takes the X post link and the track |
 | Network | The rules allow testnet deployments and say they're judged no worse. Traction (50% of the Meme track) is "real usage, verified onchain", so mainnet is the plan; the fork is a fallback for the demo only |
 | Repo | Nick makes it public when he chooses |
-| Live app | BLOCKED: needs a server and DNS, plus a mainnet deploy (funded deployer) |
-| Contracts on Base | BLOCKED: funded wallets (0.013 ETH in all), a Pyth Pro key, and Nick's go. Then one command: `CLASHY_MAINNET=1 node packages/relay/src/golive.ts deploy`, rehearsed end to end on a chain-8453 fork (docs/MAINNET.md) |
+| Live app | BLOCKED: needs a server, a domain and Cloudflare, plus the mainnet deploy (docs/NICK.md, step 6) |
+| Contracts on Base | BLOCKED: one funded address (0.015 ETH + 50 USDC, about $75), a Pyth Pro key, and Nick's go. Then one command, `CLASHY_MAINNET=1 node packages/relay/src/golive.ts deploy`, which fills the README table and `docs/proof/mainnet.json`. Dry-run on a fork of Base mainnet: `docs/proof/mainnet-dryrun.json` |
+| Proof for judges | README deployment table with Basescan links (after the deploy); `docs/proof/`; TESTING.md; docs/JUDGE.md |
+| Video | Slot in the README (Demo). The draft script is in the grokbot workspace; Nick records and posts it |
 | US users | Blocked: the relay refuses US money moves (HTTP 451, CF-IPCountry), the app explains, the Terms say so |
-| Built during the season (the form must say) | The whole Base chain layer (Nov 23–26), and the background trades in every game: the relay's trade desk on Veranta and Uniswap v3, one hook in the game kit, a 36-test fork e2e (Nov 27–28). Deadline confirmed: Dec 12 2026, 23:59 UTC (docs/NICK.md) |
+| Built during the season (the form must say) | The whole Base chain layer (Nov 23–26), and the background trades in every game: the relay's trade desk on Veranta and Uniswap v3, one hook in the game kit, a 36-test fork e2e (Nov 27–28); the squad pot contract and screen (Nov 28); the one-command mainnet launch, the background trades' mainnet path and the dry run (Nov 29). Deadline confirmed: Dec 12 2026, 23:59 UTC (docs/NICK.md) |
 | Token | None. Launching one is optional for the Base prize; every token-launchpad partner prize needs one, and Nick decides |
 
 ## Description draft (≤ 1,500 characters)

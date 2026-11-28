@@ -1,6 +1,66 @@
 # For Nick: Base Stocks Maxxing, Clashy
 
-Checked on the event page and the Official Rules, Nov 27 2026 (base.org/stocksmaxxing, base.org/stocksmaxxing/rules).
+Checked on the event page and the Official Rules, Nov 27 2026 (base.org/stocksmaxxing, base.org/stocksmaxxing/rules);
+deadline and form re-read Nov 29.
+
+## Your steps, in order (only you can do these)
+
+Everything else is done and dry-run on a fork of Base mainnet (`docs/proof/mainnet-dryrun.json`). Run the commands from
+the repo root.
+
+1. **Make the wallets** (about 1 minute). This prints four addresses, never a key:
+   ```bash
+   cp deploy/mainnet.env.example deploy/mainnet.env && chmod 600 deploy/mainnet.env
+   node packages/relay/src/golive.ts wallets
+   ```
+   Then copy `deploy/mainnet.env` into your password manager: it is the only copy of the keys.
+2. **Fill in the rest of `deploy/mainnet.env`** in an editor:
+   - `CLASHY_TREASURY`: your own wallet or a Safe;
+   - `CLASHY_PYTH_PRO_KEY`: free at app.pyth.com;
+   - `CLASHY_DOMAIN`, `CLASHY_APP_ORIGIN` and `EXPO_PUBLIC_PRIVY_APP_ID`;
+   - `CLASHY_SOCIAL_SECRET`: `openssl rand -hex 32`.
+3. **Fund ONE address**, the deployer that step 1 printed, on Base with **0.015 ETH and 50 USDC** (about $75 on
+   Nov 29). Check that it's enough at today's gas; every line should say PASS (two WARNs are fine: the background-trades
+   switch, and stock prices outside US hours):
+   ```bash
+   set -a; . deploy/mainnet.env; set +a; node packages/relay/src/golive.ts check
+   ```
+4. **Deploy** (your go). One command: it deploys, verifies, funds the relayer, keeper and desk, writes
+   `docs/proof/mainnet.json`, fills the README table and sweeps the deployer's leftover to the treasury:
+   ```bash
+   set -a; . deploy/mainnet.env; set +a; CLASHY_MAINNET=1 node packages/relay/src/golive.ts deploy
+   ```
+5. **Optional: publish the source on Basescan.** Needs a free Etherscan v2 key in `BASESCAN_API_KEY`:
+   ```bash
+   set -a; . deploy/mainnet.env; set +a; node packages/relay/src/golive.ts basescan
+   ```
+6. **Server.** On a small VM behind Cloudflare (proxied), with only Cloudflare's IPs allowed on 80/443:
+   ```bash
+   docker compose --profile prod up -d
+   ```
+   Then build the web app:
+   ```bash
+   set -a; . deploy/mainnet.env; set +a; NETWORK=mainnet bash scripts/build-web.sh
+   ```
+   And run the smoke test:
+   ```bash
+   node packages/relay/src/golive.ts smoke --relay https://<domain>/relay
+   ```
+   Details: docs/MAINNET.md, steps 6 to 8.
+7. **Background trades** (your go): set `CLASHY_DESK_LIVE=1` on the server and restart the relay. They are capped at
+   $10 a round and $100 a day.
+8. **Real-money play** (your go): rebuild the web app with `CLASHY_REAL_MONEY=1`, then play the first $1 clash with a
+   friend from outside the US.
+9. **Submit by Dec 12, 23:59 UTC:**
+   - post the demo video on X tagging **@buildonbase**;
+   - fill in the form with the X post link and the track (draft: `HACKATHON_SUBMISSION_FORM.md`).
+10. **Push the repo, and make it public** if you want judges to read it. That's yours, as always.
+
+To get everything back later (it prints what it would send without `CLASHY_SWEEP=1`):
+
+```bash
+set -a; . deploy/mainnet.env; set +a; CLASHY_SWEEP=1 node packages/relay/src/golive.ts sweep --roles desk,keeper,relayer,deployer
+```
 
 ## The deadline
 
@@ -61,7 +121,13 @@ What you asked for: "we gotta take trades and make sure it takes trades in the b
 - **On the fork:** Veranta's operator doesn't fill orders on a fork, so the desk sends the operator's own fill call
   itself. That call carries a real signed Pyth price posted on Base seconds earlier (details in
   `packages/relay/src/desk.ts`). On mainnet Veranta's operator fills by itself.
-- **Mainnet:** the desk refuses until it has its own funded wallet (`CLASHY_DESK_KEY`) and your go.
+- **Mainnet (Nov 29):**
+  - The desk has its own wallet, `CLASHY_DESK_KEY`, funded by the deploy with 0.002 ETH and 50 USDC.
+  - It stays off until `CLASHY_DESK_LIVE=1`.
+  - It waits for Veranta's own operator to fill each order.
+  - It is capped at $10 a round and $100 of stake a UTC day.
+  - It refuses, with the reason, when it can't pay.
+  - The dry run proves this path on a chain-8453 fork, except the operator's fill (the desk sends it there).
 
 ## Squad pot (built Nov 28)
 
@@ -70,8 +136,8 @@ fifth burns." It is the `ClashySquadPot` contract, built on the squads and the A
 
 - **Tests:** 6 fork tests on real clashes (34/34 in all), and the relay e2e adds a clash to the pot gaslessly.
 - **The burn:** USDC has no public burn, so "burn" means sending it to the dead address, out of circulation for good.
-- **Mainnet:** the deploy cost measured before it was added doesn't include this contract; `golive.ts check` shows
-  the new cost at today's gas.
+- **Mainnet:** it's in the deploy. With it, the eight contracts measure 19.3M gas, about 0.000116 ETH at Base's gas on
+  Nov 29 (`golive.ts check`).
 
 ## Decisions for you
 

@@ -16,18 +16,35 @@ transaction. Entry for **Base Stocks Maxxing · Meme & Community Economies** (du
 >
 > No Solana code is left in this repo.
 
-## Status (Nov 25 2026)
+## Demo
+
+Video: _slot for the demo film (Nick records and posts it on X, tagging @buildonbase)_.
+
+## Proof
+
+| What | Where |
+|---|---|
+| Contracts on Base mainnet, with Basescan links | [Deployments](#deployments), filled in by the launch command |
+| Every launch transaction (deploy, hand-out, sweep) | `docs/proof/mainnet.json`, written by the launch command |
+| The launch, dry-run on a fork of Base mainnet answering as chain 8453 | [docs/proof/mainnet-dryrun.json](docs/proof/mainnet-dryrun.json) |
+| The read-only preflight against Base mainnet (Nov 29) | [docs/proof/mainnet-preflight.txt](docs/proof/mainnet-preflight.txt) |
+| Test counts and commands | [TESTING.md](TESTING.md) |
+| Self-judging on the event's rubric | [docs/JUDGE.md](docs/JUDGE.md) |
+
+## Status (Nov 29 2026)
 
 - **Everything runs on a local fork of Base mainnet.** It uses real USDC, the real Pyth Pro verifier, real signed prices
   read from Base mainnet, the real Pyth Entropy contract, and real Uniswap pools for Coinbase's tokenized stocks.
-- **Not on Base mainnet yet.** It is **BLOCKED** on a funded deployer. The deploy costs about 0.00011 ETH
-  (measured against Base mainnet with `node packages/relay/src/cost.ts`), so 0.001 ETH is plenty. Nothing goes on
-  mainnet without Nick's go. See [What's blocked](#whats-blocked).
+- **Not on Base mainnet yet.** It is **BLOCKED** on one funded address: 0.015 ETH and 50 USDC (about $75 on Nov 29).
+  The eight contracts measure 19.3M gas, about 0.000116 ETH at Base's gas. Nothing goes on mainnet without Nick's go.
+  See [What's blocked](#whats-blocked).
 - **Going live is one command once Nick funds it:** `CLASHY_MAINNET=1 node packages/relay/src/golive.ts deploy`. It
-  runs a read-only preflight against Base mainnet, deploys, then reads every setting back. The whole runbook has been
-  rehearsed on a fork that answers as Base mainnet (`node packages/relay/src/rehearse.ts`): with the funding Nick is
-  asked for, it deploys, runs the relay in mainnet mode and settles a real coin clash.
-  [docs/MAINNET.md](docs/MAINNET.md) has every step.
+  runs a read-only preflight against Base mainnet, deploys, reads every setting back, hands the relayer, keeper and
+  desk their share, writes `docs/proof/mainnet.json`, fills the table under [Deployments](#deployments) and returns
+  the deployer's leftover to the treasury. The whole runbook has been dry-run on a fork that answers as Base mainnet
+  (`node packages/relay/src/rehearse.ts`): the launch, the relay in mainnet mode, a settled coin clash, the squad pot,
+  a background-trade round on each venue, and the sweep. [docs/MAINNET.md](docs/MAINNET.md) has every step;
+  [docs/NICK.md](docs/NICK.md) is the short list of Nick's steps.
 - **Tests:** 34/34 contract tests on the fork (the squad pot included), 4/4 relay tests against the running stack (end to end plus the US
   geofence), 36/36 background-trade tests (one round per engine, read back from chain), and 4/4 social server tests.
   [TESTING.md](TESTING.md) has the real counts and commands.
@@ -98,7 +115,13 @@ Verified addresses and the full reasoning: `research/base-stocksmaxxing/clashy-b
 |---|---|---|
 | Base mainnet fork (local, chain id 31337) | Runs on demand | `node packages/relay/src/deploy.ts` writes `deployments/fork.json` (forwarder, profiles, arena, royale, clans, social, stash) |
 | Mainnet rehearsal (local fork answering as 8453) | Runs on demand | `node packages/relay/src/rehearse.ts`: the real deploy path with throwaway wallets; `deployments/rehearsal.json` is gitignored |
-| Base mainnet (8453) | **BLOCKED**: funded wallets and Nick's go ([docs/MAINNET.md](docs/MAINNET.md)) | — |
+| Base mainnet (8453) | **Not deployed**: waits on one funded wallet and Nick's go ([docs/MAINNET.md](docs/MAINNET.md)) | `golive.ts deploy` fills the table below |
+
+<!-- mainnet-contracts -->
+Filled in by `CLASHY_MAINNET=1 node packages/relay/src/golive.ts deploy` (addresses, Basescan links, and every
+transaction in `docs/proof/mainnet.json`). The dry run of that exact command on a fork of Base mainnet is in
+[docs/proof/mainnet-dryrun.json](docs/proof/mainnet-dryrun.json).
+<!-- /mainnet-contracts -->
 
 ## Run it
 
@@ -112,7 +135,8 @@ node scripts/serve-web.mjs                             # or serve the production
 node packages/relay/test/rival.ts                      # a second real wallet that joins your open duel
 node packages/relay/test/seed.ts                       # fork only: 3 wallets post calls, start a squad, open a clash and a Royale
 node packages/relay/src/golive.ts check                # read-only preflight against Base mainnet (no keys needed)
-node packages/relay/src/rehearse.ts                    # the whole mainnet runbook on a chain-8453 fork, throwaway wallets
+node packages/relay/src/rehearse.ts                    # the whole mainnet launch on a chain-8453 fork, throwaway wallets
+NETWORK=mainnet bash scripts/build-web.sh              # the hosted web build for Base mainnet (NETWORK=fork for the fork)
 ```
 
 Tests: `cd packages/contracts && ~/.foundry/bin/base-forge test` (Foundry's Base build: Coinbase's B20 stock
@@ -144,12 +168,11 @@ Each price carries its source. A market with no real book on Base says so, and C
 
 | Need | For |
 |---|---|
-| A deployer with 0.001 ETH, a relayer with 0.01 ETH, a keeper with 0.002 ETH, and a treasury address | Mainnet deploy (~0.00011 ETH measured), and gas plus Entropy fees for about 250 duels (~$0.04 each, measured) |
+| One funded address (the deployer, made by `golive.ts wallets`): 0.015 ETH and 50 USDC, plus a treasury address | The deploy (~0.000116 ETH measured), and the hand-out: the relayer's gas and Entropy fees for about 250 duels (~$0.04 each, measured), the keeper's gas, and the desk's gas and USDC float |
 | Pyth Pro API key (free Pyth Terminal account) | The relay fetches its own signed prices every second. Without one, games wait on prices other Base apps post; those usually come several a second but pause at times (the rehearsal waited 123 s), and a 15 s window that falls in a gap refunds the game. Also opens coins beyond those posted on Base (TSLA, Base memes) |
 | Privy app id and origins | Email/Google sign-in. Until then: a browser wallet on Base (Coinbase Wallet, MetaMask), or the device test wallet on the fork |
 | A server and DNS | Hosting the relay, keeper and social server |
-| A desk wallet with USDC and gas (`CLASHY_DESK_KEY`) | Background trades on Base mainnet; until then the desk trades on the fork only |
-| Nick's go | Mainnet, real-money play (geofenced), any token |
+| Nick's go | Mainnet (`CLASHY_MAINNET=1`), background trades on mainnet (`CLASHY_DESK_LIVE=1`), real-money play (geofenced), any token |
 
 ## Credits
 
