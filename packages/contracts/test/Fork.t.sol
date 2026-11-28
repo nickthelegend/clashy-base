@@ -203,9 +203,7 @@ abstract contract ForkBase is Test {
     function fee() internal view returns (uint256) {
         return arena.rollFee();
     }
-}
 
-contract DuelForkTest is ForkBase {
     uint256 constant STAKE = 10e6;
 
     /// Opens and joins a Knockout duel, reveals the roll, seals and reveals both picks at `armTs`.
@@ -240,7 +238,9 @@ contract DuelForkTest is ForkBase {
         vm.prank(who);
         arena.revealPick(id, c, side, lev, keccak256(salt));
     }
+}
 
+contract DuelForkTest is ForkBase {
     function test_knockoutDuel_bellSettlesOnRealPrices() public {
         uint256 s = at(t0() + 5);
         uint32 len = 40;
