@@ -5,7 +5,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PrivyProvider, usePrivy, useWallets, useFundWallet } from '@privy-io/react-auth';
 import { createWalletClient, custom, getAddress, type Address, type EIP1193Provider } from 'viem';
-import { IS_MAINNET, REAL_MONEY, type WalletSigner } from './client';
+import { IS_MAINNET, REAL_MONEY, getInfo, type WalletSigner } from './client';
+import { sendCallsVia } from './base-account';
 import { DeviceWallet, WalletCtx, useWallet, type WalletState } from './walletCore';
 
 export { useWallet };
@@ -28,13 +29,18 @@ function PrivyBridge({ children }: { children: ReactNode }) {
   const { wallets, ready: walletsReady } = useWallets();
   const { fundWallet } = useFundWallet();
   const [signer, setSigner] = useState<WalletSigner | null>(null);
-  // the embedded wallet Privy made for this user (never a browser extension's wallet)
-  const wallet = wallets.find((w) => w.walletClientType === 'privy');
+  // the embedded wallet Privy made for this user, or the Base Account they signed in with (never another extension)
+  const wallet = wallets.find((w) => w.walletClientType === 'privy') ?? wallets.find((w) => w.walletClientType === 'base_account');
   useEffect(() => {
     let alive = true;
     if (!wallet || !user) { setSigner(null); return; }
     wallet.getEthereumProvider().then((p) => {
-      if (alive) setSigner(providerSigner(p as EIP1193Provider, getAddress(wallet.address), 'privy', user.email?.address ?? user.google?.email ?? 'Privy wallet', () => getAccessToken()));
+      if (!alive) return;
+      const address = getAddress(wallet.address);
+      if (wallet.walletClientType === 'base_account') {
+        const s = providerSigner(p as EIP1193Provider, address, 'base_account', 'Base Account', () => getAccessToken());
+        setSigner({ ...s, sendCalls: async (calls) => sendCallsVia(p as EIP1193Provider, address, (await getInfo()).chainId, calls) });
+      } else setSigner(providerSigner(p as EIP1193Provider, address, 'privy', user.email?.address ?? user.google?.email ?? 'Privy wallet', () => getAccessToken()));
     }).catch(() => alive && setSigner(null));
     return () => { alive = false; };
   }, [wallet?.address, user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -87,12 +93,14 @@ export function ClashyWallet({ children }: { children: ReactNode }) {
     <PrivyProvider
       appId={APP_ID}
       config={{
-        loginMethods: ['email', 'google'],
+        // Sign in with Base: a Base Account (Coinbase's smart wallet) through Privy's wallet list
+        loginMethods: ['email', 'google', 'wallet'],
         embeddedWallets: { ethereum: { createOnLogin: 'all-users' }, showWalletUIs: false },
         appearance: {
           theme: 'dark',
           accentColor: '#AB9FF2',
           walletChainType: 'ethereum-only',
+          walletList: ['base_account'],
           landingHeader: 'Sign in to Clashy',
           loginMessage: REAL_MONEY ? '18+ only. By signing in you agree to the Terms. No ETH, no seed phrase: fees are on us.' : '18+ only. By signing in you agree to the Terms. Free to play on practice money.',
         },

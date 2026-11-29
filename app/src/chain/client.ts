@@ -106,6 +106,8 @@ const erc20 = [
   { type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] },
   { type: 'function', name: 'allowance', stateMutability: 'view', inputs: [{ type: 'address' }, { type: 'address' }], outputs: [{ type: 'uint256' }] },
   { type: 'function', name: 'nonces', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] },
+  { type: 'function', name: 'approve', stateMutability: 'nonpayable', inputs: [{ type: 'address' }, { type: 'uint256' }], outputs: [{ type: 'bool' }] },
+  { type: 'function', name: 'transfer', stateMutability: 'nonpayable', inputs: [{ type: 'address' }, { type: 'uint256' }], outputs: [{ type: 'bool' }] },
 ] as const;
 /** USDC held by a wallet, in whole USDC. */
 export async function usdcBalance(owner: Address): Promise<number> {
@@ -117,13 +119,18 @@ export async function usdcBalance(owner: Address): Promise<number> {
 /** What signs for the player: their Privy wallet, an injected wallet, or a device-held test key on the local fork. */
 export type WalletSigner = {
   address: Address;
-  kind: 'privy' | 'device' | 'injected';
+  kind: 'privy' | 'device' | 'injected' | 'base_account';
   /** Shown in the wallet card: the Privy login (email), the wallet's name, or "Device test wallet". */
   label: string;
   signTypedData(td: TypedDataDefinition): Promise<Hex>;
   signMessage(message: string): Promise<Hex>;
   /** The Privy access token the relay may check. */
   authToken?: () => Promise<string | null>;
+  /**
+   * Base Account (a smart wallet): its signatures are ERC-1271, which the ERC-2771 forwarder can't check, so moves go
+   * straight to the contracts as one EIP-5792 batch (wallet_sendCalls). Returns the transaction hash.
+   */
+  sendCalls?: (calls: { to: Address; data: Hex; value?: bigint }[]) => Promise<Hex>;
 };
 
 const WALLET_KEY = 'clashy:base:wallet';
@@ -172,6 +179,13 @@ export async function act<K extends ContractKey>(signer: WalletSigner, k: K, fun
   const [c, d] = await Promise.all([chainClient(), getInfo()]);
   const to = d[k] as Address;
   const data = encodeFunctionData({ abi: ABI[k] as Abi, functionName, args });
+  if (signer.sendCalls) {
+    // Base Account: approve exactly the stake, then the move, in one batch the wallet sends (and a paymaster sponsors)
+    const calls: { to: Address; data: Hex; value?: bigint }[] = [];
+    if (opts.usdc && opts.usdc > 0n) calls.push({ to: d.usdc, data: encodeFunctionData({ abi: erc20, functionName: 'approve', args: [to, opts.usdc] }) });
+    calls.push({ to, data, value: opts.value });
+    return signer.sendCalls(calls);
+  }
   const deadline = Math.floor(Date.now() / 1000) + 600;
   let permit: { value: string; deadline: string; v: number; r: Hex; s: Hex } | undefined;
   if (opts.usdc && opts.usdc > 0n) {
@@ -214,6 +228,7 @@ export async function sendUsdc(signer: WalletSigner, to: Address, amount: number
   const value = BigInt(Math.round(amount * USDC));
   if (value <= 0n) throw new Error('Enter an amount above 0');
   if (same(to, signer.address)) throw new Error('That is your own wallet');
+  if (signer.sendCalls) return signer.sendCalls([{ to: d.usdc, data: encodeFunctionData({ abi: erc20, functionName: 'transfer', args: [getAddress(to), value] }) }]);
   const nonce = keccak256(toHex(`${signer.address}:${to}:${value}:${Date.now()}:${Math.random()}`));
   const validBefore = BigInt(Math.floor(Date.now() / 1000) + 600);
   const sig = await signer.signTypedData({

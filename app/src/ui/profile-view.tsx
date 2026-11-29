@@ -11,6 +11,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } fr
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Defs, Line, LinearGradient as SvgGradient, Path, Stop } from 'react-native-svg';
 import { COIN_SYMBOLS, readPlayer, same, usdcBalance, type Address } from '@/chain/client';
+import { useBasename } from '@/chain/basename';
 import { duelPnl, duelPnlSince, pnlSeries, readPostsBy, type PnlPoint, type Range } from '@/chain/history';
 import { readClans, useLeaderboardOnchain, useMyDuels, type DuelRow } from '@/chain/reads';
 import { ago, readPortfolio, readProfile, readStash, usePoll, usePrices, useProfiles, type Post, type Profile } from '@/chain/social';
@@ -108,7 +109,8 @@ export function ProfileView({ owner, isMe, onBack }: { owner: Address; isMe: boo
   const trophies = BADGES.filter((b) => earned[b.key]).length;
   const rank = rankFor(r?.rp ?? 0);
   const next = RANKS.find((x) => x.n === rank.n + 1);
-  const handle = p ? `@${p.name}` : short(id);
+  const basename = useBasename(owner);
+  const handle = p ? `@${p.name}` : basename ?? short(id);
 
   const share = async () => {
     Haptics.selectionAsync();
@@ -174,7 +176,7 @@ export function ProfileView({ owner, isMe, onBack }: { owner: Address; isMe: boo
           <Txt v="title" lines={1} style={{ ...FONT.display, fontSize: 30, letterSpacing: -0.6, lineHeight: 36 }}>{handle}</Txt>
         )}
         <Txt v="small" lines={1} style={{ marginTop: 2 }}>
-          {[p ? `Player #${p.number + 1}` : null, clan ? clan.name : null, short(id)].filter(Boolean).join(' · ')}
+          {[p ? `Player #${p.number + 1}` : null, clan ? clan.name : null, basename ?? short(id)].filter(Boolean).join(' · ')}
         </Txt>
         {soc.data?.bio ? <Txt v="body" style={{ marginTop: 8, lineHeight: 21 }}>{soc.data.bio}</Txt> : null}
         {soc.data?.link ? <Txt v="small" color={C.brandSoft} lines={1} style={{ marginTop: 4, ...FONT.semi }} >{soc.data.link.replace(/^https:\/\//, '')}</Txt> : null}
