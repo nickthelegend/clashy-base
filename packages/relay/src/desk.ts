@@ -271,6 +271,9 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     return { why: stock ? `${r.why}, and a stock can't be shorted on Uniswap` : r.why! };
   };
 
+  /** The least collateral Veranta takes on a pair: its minimum position at the pair's max leverage, plus 2%. */
+  const minCollateral = (p: Pair) => Math.ceil(((p.pairMinLevPosUSDC * 1.02) / p.leverages.maxLeverage) * 100) / 100;
+
   const openVeranta = async (leg: Leg, pair: Pair, usd: number): Promise<OpenLeg> => {
     const me = account!.address;
     const { update, price } = await freshUpdate(pair.lazerFeed!.feedId, leg.sym);
@@ -366,13 +369,32 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
       const live = routed.filter((r) => !('why' in r)).length;
       // the stake is split across the legs that can trade
       const each = live ? Math.floor((usd / live) * 100) / 100 : 0;
+      // Veranta's smallest position is pairMinLevPosUSDC (about $100) at up to the pair's max leverage, so a leg is
+      // raised to that pair's minimum collateral (VVV at 10x: $10.20; a stock at 5x: $20.40). On mainnet the round cap
+      // still holds: a stock long too small for its perp buys the B20 stock instead; anything else is refused.
+      let budget = isFork ? Infinity : deskLimits().round;
+      const sizes: number[] = [];
+      for (const [i, leg] of legs.entries()) {
+        const s = sided[i]!;
+        let r = routed[i]!;
+        if (!('why' in r) && r.venue === 'veranta') {
+          const need = minCollateral(r.pair);
+          const legUsd = Math.max(each, need);
+          if (legUsd > budget) {
+            const stock = STOCKS.find((x) => x.symbol === leg.sym);
+            const why = `Veranta's ${r.pair.symbol} needs $${need.toFixed(2)} (a $${r.pair.pairMinLevPosUSDC} position at up to ${r.pair.leverages.maxLeverage}x), over this round's $${budget.toFixed(2)}`;
+            r = stock && !('why' in s) && s.side === 'long' ? { venue: 'uniswap', stock, note: `${why}, so the desk bought the Coinbase stock token instead of a perp` } : { why };
+          } else { budget -= legUsd; sizes[i] = legUsd; }
+        } else if (!('why' in r)) budget -= each;
+        routed[i] = r;
+      }
       for (const [i, leg] of legs.entries()) {
         const r = routed[i]!, s = sided[i]!;
         if ('why' in r) { run.legs.push({ sym: leg.sym, side: 'why' in s ? leg.side as Side : s.side, setup: r.why }); continue; }
         const sidedLeg = { sym: leg.sym, side: (s as { side: Side }).side };
         const note = [(s as { note?: string }).note, r.venue === 'uniswap' ? r.note : undefined].filter(Boolean).join('. ') || undefined;
         try {
-          const o = r.venue === 'uniswap' ? await openStock(sidedLeg, r.stock, each) : await openVeranta(sidedLeg, r.pair, each);
+          const o = r.venue === 'uniswap' ? await openStock(sidedLeg, r.stock, each) : await openVeranta(sidedLeg, r.pair, sizes[i] ?? each);
           run.legs.push(note ? { ...o, note } : o);
         } catch (e) { run.legs.push({ ...sidedLeg, setup: (e as Error).message }); }
       }

@@ -219,7 +219,7 @@ function history(range: string | null) {
 // ------------------------------------------------------------------ Base: Basenames and x402
 const basename = basenameCache(pub as never);
 const X402_PRICE = BigInt(Math.round(Number(process.env.CLASHY_X402_PRICE_USDC ?? '0.001') * 1e6));
-const x402PayTo = () => ((process.env.CLASHY_TREASURY ?? (d as { treasury?: Address }).treasury) as Address | undefined);
+const x402PayTo = () => ((process.env.CLASHY_TREASURY || (d as { treasury?: Address }).treasury) as Address | undefined);
 /** The signed tape: what an x402 payment buys. Each update can be posted as-is to a contract that verifies Pyth Pro. */
 function tapeForSale() {
   const feeds: Record<string, { symbol: string; price: number; publishTimeUs: number; update: Hex }> = {};
