@@ -12,6 +12,9 @@
 //   POST /desk/open         { run, game, legs: [{ sym, side }], usd }: a practice round's call becomes a real trade (desk.ts)
 //   POST /desk/close        { run }: closes that round's trades at the bell
 //   GET  /desk/run/:id      the round's trades, each transaction's status read back from chain
+//   GET  /basename/:address the player's Basename (alice.base.eth), checked forward and back on Base (basenames.ts)
+//   GET  /x402/tape         paid with x402 (USDC, EIP-3009): the newest signed Pyth Pro update for every feed on Base (x402.ts)
+// Every transaction the relayer, keeper and desk send carries Clashy's Base Builder Code (ERC-8021, attribution.ts).
 // The keeper (keeper.ts) runs in the same process. Nothing is mocked: a step that can't be done answers with why.
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { readFileSync, appendFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -24,6 +27,9 @@ import { ADDR, chainFor } from './config.ts';
 import { forkKeys, hashChain } from './deploy.ts';
 import { startKeeper, type Deployment } from './keeper.ts';
 import { runTape, runProTape, tapeMarks, newest, FEEDS } from './tape.ts';
+import { attributed, builderStatus } from './attribution.ts';
+import { basenameCache } from './basenames.ts';
+import { PaymentError, decodeHeader, encodeResponse, requirements, settleArgs, verify as verifyPayment } from './x402.ts';
 import { mkt } from './mkt.ts';
 import { stats } from './stats.ts';
 import { createDesk } from './desk.ts';
@@ -49,9 +55,9 @@ const keyOf = (fork: Hex | undefined, env: string) => {
   if (!k) throw new Error(`Setup required: ${env} is not set`);
   return privateKeyToAccount(k);
 };
-const relayer = createWalletClient({ account: keyOf(keys?.relayer, 'CLASHY_RELAYER_KEY'), chain, transport: http(RPC) });
+const relayer = attributed(createWalletClient({ account: keyOf(keys?.relayer, 'CLASHY_RELAYER_KEY'), chain, transport: http(RPC) }));
 const desk = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: IS_FORK, keyPath: join(root, 'packages/relay/.fork/desk-key.json'), logPath: join(root, IS_FORK ? 'packages/relay/.fork/desk.jsonl' : `packages/relay/.data/desk-${String((d as { name?: string }).name ?? 'base')}.jsonl`), log: (s) => log(s) });
-const keeper = createWalletClient({ account: keyOf(keys?.keeper, 'CLASHY_KEEPER_KEY'), chain, transport: http(RPC) });
+const keeper = attributed(createWalletClient({ account: keyOf(keys?.keeper, 'CLASHY_KEEPER_KEY'), chain, transport: http(RPC) }));
 
 // ------------------------------------------------------------------ what the relay will send
 const TARGETS: Record<string, { abi: readonly unknown[]; fns: string[] }> = {
@@ -210,9 +216,50 @@ function history(range: string | null) {
   return { range, every: 60, first: all[0]?.t ?? null, last: all.at(-1)?.t ?? null, count: pts.length, points: pts.filter((_, i) => i % step === 0) };
 }
 
+// ------------------------------------------------------------------ Base: Basenames and x402
+const basename = basenameCache(pub as never);
+const X402_PRICE = BigInt(Math.round(Number(process.env.CLASHY_X402_PRICE_USDC ?? '0.001') * 1e6));
+const x402PayTo = () => ((process.env.CLASHY_TREASURY ?? (d as { treasury?: Address }).treasury) as Address | undefined);
+/** The signed tape: what an x402 payment buys. Each update can be posted as-is to a contract that verifies Pyth Pro. */
+function tapeForSale() {
+  const feeds: Record<string, { symbol: string; price: number; publishTimeUs: number; update: Hex }> = {};
+  for (const id of new Set([...Object.keys(FEEDS).map(Number), ...d.coins.map((c) => c.feedId)])) {
+    const u = newest(id);
+    if (u) feeds[String(id)] = { symbol: FEEDS[id] ?? d.coins.find((c) => c.feedId === id)?.symbol ?? String(id), price: u.prices.get(id)!, publishTimeUs: u.tsMicros, update: u.update };
+  }
+  return { chainId: d.chainId, verifier: 'Pyth Pro on Base', feeds };
+}
+async function x402Tape(req: IncomingMessage, res: ServerResponse) {
+  const payTo = x402PayTo();
+  if (!payTo) return send(res, 503, { error: 'Setup required: CLASHY_TREASURY (where x402 payments go)' });
+  const host = req.headers['x-forwarded-host'] ?? req.headers.host ?? 'localhost';
+  const proto = req.headers['x-forwarded-proto'] ?? 'http';
+  const r = requirements({ chainId: d.chainId, usdc: d.usdc, payTo, resource: `${proto}://${host}${req.url}`, price6: X402_PRICE, description: "Clashy's signed price tape: the newest Pyth Pro update for every feed posted on Base" });
+  const h = req.headers['x-payment'];
+  if (typeof h !== 'string' || !h) return send(res, 402, { x402Version: 1, error: 'X-PAYMENT header is required', accepts: [r] });
+  try {
+    const p = decodeHeader(h);
+    const payer = await verifyPayment(pub as never, d.chainId, r, p);
+    limit(payer.toLowerCase(), 30);
+    const transaction = await serial(async () => {
+      const hash = await relayer.writeContract({ address: d.usdc, abi: usdcAbi, functionName: 'transferWithAuthorization', args: settleArgs(p) as never });
+      const rc = await pub.waitForTransactionReceipt({ hash });
+      if (rc.status !== 'success') throw new PaymentError('the USDC transfer reverted');
+      return hash;
+    });
+    log(`x402 tape paid by ${payer.slice(0, 8)}: ${transaction}`);
+    res.setHeader('x-payment-response', encodeResponse({ success: true, transaction, network: r.network, payer }));
+    res.setHeader('access-control-expose-headers', 'x-payment-response');
+    return send(res, 200, tapeForSale());
+  } catch (e) {
+    if (e instanceof PaymentError) return send(res, 402, { x402Version: 1, error: e.message, accepts: [r] });
+    throw e;
+  }
+}
+
 // ------------------------------------------------------------------ http
 function send(res: ServerResponse, status: number, body: unknown, type = 'application/json') {
-  res.writeHead(status, { 'content-type': type, 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization' });
+  res.writeHead(status, { 'content-type': type, 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization, x-payment' });
   res.end(typeof body === 'string' ? body : JSON.stringify(body, (_, v) => (typeof v === 'bigint' ? v.toString() : v)));
 }
 async function readBody(req: IncomingMessage) {
@@ -230,7 +277,13 @@ createServer(async (req, res) => {
       const t = tapeMarks();
       // the coins' last price times, so a client (or the smoke test) can see whether prices are flowing
       const marks = Object.fromEntries(d.coins.map((c) => [String(c.feedId), { ts: t.marks[String(c.feedId)]?.ts ?? 0 }]));
-      return send(res, 200, { ...d, rpc: PUBLIC_RPC, fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), desk: { address: desk.address(), ready: desk.ready() ?? 'ready', limits: desk.limits() }, tape: { at: t.at, block: t.block, error: t.error, pro: t.pro, marks } });
+      return send(res, 200, { ...d, rpc: PUBLIC_RPC, fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), desk: { address: desk.address(), ready: desk.ready() ?? 'ready', limits: desk.limits() }, base: { builderCode: builderStatus(), x402: { resource: '/x402/tape', priceUsdc: Number(X402_PRICE) / 1e6, payTo: x402PayTo() ?? 'Setup required: CLASHY_TREASURY', facilitator: 'self (the relay verifies and settles EIP-3009)' }, basenames: '/basename/:address' }, tape: { at: t.at, block: t.block, error: t.error, pro: t.pro, marks } });
+    }
+    if (req.method === 'GET' && url.pathname === '/x402/tape') return await x402Tape(req, res);
+    if (req.method === 'GET' && url.pathname.startsWith('/basename/')) {
+      const a = url.pathname.slice('/basename/'.length);
+      if (!/^0x[0-9a-fA-F]{40}$/.test(a)) throw new Refused('address must be 0x and 40 hex digits');
+      return send(res, 200, { address: a, name: await basename(a as Address) });
     }
     if (req.method === 'GET' && url.pathname === '/geo') {
       const c = countryOf(req);

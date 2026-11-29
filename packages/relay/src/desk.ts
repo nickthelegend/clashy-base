@@ -33,6 +33,7 @@ import { createWalletClient, encodeAbiParameters, encodeFunctionData, formatUnit
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { ADDR, STOCKS } from './config.ts';
 import { newest, firstAfter } from './tape.ts';
+import { attributed } from './attribution.ts';
 
 export type Side = 'long' | 'short';
 export type Leg = { sym: string; side: Side | 'follow' };
@@ -109,7 +110,8 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
   } else if (process.env.CLASHY_DESK_KEY) {
     account = privateKeyToAccount(process.env.CLASHY_DESK_KEY as Hex);
   }
-  const wallet = account ? createWalletClient({ account, chain, transport: http(rpc) }) : null;
+  // every desk transaction carries Clashy's Base Builder Code (ERC-8021) when CLASHY_BUILDER_CODE is set
+  const wallet = account ? attributed(createWalletClient({ account, chain, transport: http(rpc) })) : null;
   const runs = new Map<string, DeskRun>();
   if (existsSync(o.logPath)) for (const l of readFileSync(o.logPath, 'utf8').split('\n')) { try { const r = JSON.parse(l) as DeskRun; runs.set(r.id, r); } catch { /* skip */ } }
   const save = (r: DeskRun) => { runs.set(r.id, r); mkdirSync(dirname(o.logPath), { recursive: true }); appendFileSync(o.logPath, JSON.stringify(r) + '\n'); };
