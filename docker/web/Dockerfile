@@ -4,7 +4,7 @@
 FROM node:22-slim AS build
 WORKDIR /app/app
 COPY app/package.json app/pnpm-lock.yaml ./
-RUN corepack enable && pnpm install --frozen-lockfile
+RUN corepack enable && corepack prepare pnpm@10.29.2 --activate && pnpm install --frozen-lockfile
 COPY app ./
 ARG EXPO_PUBLIC_CLASHY_RPC=http://127.0.0.1:8762
 ARG EXPO_PUBLIC_CLASHY_RELAY=http://127.0.0.1:8797

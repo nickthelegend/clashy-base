@@ -14,9 +14,9 @@ ENV FOUNDRY_BASE=true
 WORKDIR /app
 # deploy/seed need viem (the relay's only dependency) and the contracts
 COPY packages/relay/package.json packages/relay/pnpm-lock.yaml packages/relay/
-RUN corepack enable && cd packages/relay && pnpm install --frozen-lockfile --prod
+RUN npm i -g pnpm@10.29.2 && cd packages/relay && pnpm install --frozen-lockfile --prod
 COPY packages/contracts packages/contracts
-RUN cd packages/contracts && forge build --skip test --skip script
+RUN cd packages/contracts && forge build
 COPY packages/relay/src packages/relay/src
 COPY packages/relay/test/seed.ts packages/relay/test/seed.ts
 EXPOSE 8762
