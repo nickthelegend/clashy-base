@@ -1,19 +1,50 @@
-# Clashy's backend on Base in Docker: the relay (gasless sends, keeper, Pyth-on-Base tape), the social server and the
-# web build, plus Caddy with automatic HTTPS (profile prod). The chain is Base itself (mainnet) or the local fork from
-# scripts/fork.sh on the host. See docs/BASE.md.
+# Clashy on Base, every service in Docker (docs/SYSTEM-DESIGN.md). One command brings up the whole local stack on a
+# fork of Base mainnet:
 #
-#   docker compose up -d                  relay + social + web against CLASHY_RPC (default: the host's fork on :8762)
-#   docker compose --profile prod up -d   + Caddy on :80/:443 for CLASHY_DOMAIN
+#   docker compose up -d --build
 #
-# Keys never go into an image: on the fork the relay reads packages/relay/.fork (mounted read-only); on mainnet it reads
-# CLASHY_RELAYER_KEY / CLASHY_KEEPER_KEY / CLASHY_PYTH_PRO_KEY from .env (gitignored). Mainnet steps: docs/MAINNET.md.
+#   chain    Base's anvil forking Base mainnet (chain id 31337, so nothing signed here is valid on Base)     :8762
+#   deploy   one shot: builds the contracts, deploys all eight, writes deployments/fork.json and the fork keys
+#   relay    gasless sends (ERC-2771), the keeper, the Pyth-on-Base tape, the trade desk (a real Veranta perp
+#            behind every game), x402, Basenames                                                             :8797
+#   seed     one shot: demo players, clashes and posts through the relay
+#   social   profiles, follows, chat (SQLite on a volume; Postgres when CLASHY_DATABASE_URL is set)          :8798
+#   web      the Expo web build behind nginx                                                                 :8080
+#
+# Base mainnet: docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d (no chain, deploy or seed;
+# the relay reads deployments/base.json and its keys from .env; Caddy serves HTTPS). Steps: docs/MAINNET.md.
+# Keys never go into an image: the fork keys live in packages/relay/.fork (a bind mount), mainnet keys in .env.
 name: clashy-base
 
 services:
+  chain:
+    build: { context: ., dockerfile: docker/fork/Dockerfile }
+    image: clashy-base-fork
+    environment:
+      BASE_RPC_URL: ${BASE_RPC_URL:-https://mainnet.base.org}
+    ports: ["127.0.0.1:8762:8762"]
+    healthcheck:
+      test: ["CMD", "cast", "block-number", "--rpc-url", "http://127.0.0.1:8762"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+    mem_limit: 2g
+
+  deploy:
+    image: clashy-base-fork
+    depends_on: { chain: { condition: service_healthy } }
+    command: ["node", "packages/relay/src/deploy.ts", "--rpc", "http://chain:8762", "--name", "fork"]
+    volumes:
+      - ./deployments:/app/deployments
+      - ./packages/relay/.fork:/app/packages/relay/.fork
+    restart: "no"
+    mem_limit: 512m
+
   relay:
     build: { context: ., dockerfile: packages/relay/Dockerfile }
     environment:
-      CLASHY_RPC: ${CLASHY_RPC:-http://host.docker.internal:8762}
+      CLASHY_RPC: ${CLASHY_RPC:-http://chain:8762}
       CLASHY_UPSTREAM_RPC: ${CLASHY_UPSTREAM_RPC:-https://base-rpc.publicnode.com}
       CLASHY_DEPLOYMENT: /app/deployments/${CLASHY_DEPLOYMENT_NAME:-fork}.json
       CLASHY_RELAYER_KEY: ${CLASHY_RELAYER_KEY:-}
@@ -25,13 +56,34 @@ services:
       CLASHY_DESK_LIVE: ${CLASHY_DESK_LIVE:-0}
       CLASHY_DESK_USD: ${CLASHY_DESK_USD:-10}
       CLASHY_DESK_DAILY_USD: ${CLASHY_DESK_DAILY_USD:-100}
+      # Base: Builder Code (ERC-8021) on every transaction, the x402 tape's price and where it pays
+      CLASHY_BUILDER_CODE: ${CLASHY_BUILDER_CODE:-}
+      CLASHY_X402_PRICE_USDC: ${CLASHY_X402_PRICE_USDC:-0.001}
+      CLASHY_TREASURY: ${CLASHY_TREASURY:-}
+      # a fork has no Veranta operator: the desk sends the operator's fill itself (impersonated; fork only)
+      CLASHY_FORK_OPERATOR: ${CLASHY_FORK_OPERATOR:-1}
     volumes:
       - ./deployments:/app/deployments:ro
       - ./packages/relay/.fork:/app/packages/relay/.fork
       - relay-data:/app/packages/relay/.data
     ports: ["127.0.0.1:8797:8797"]
-    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on: { deploy: { condition: service_completed_successfully } }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8797/info').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
     restart: unless-stopped
+    mem_limit: 256m
+
+  seed:
+    image: clashy-base-fork
+    depends_on: { relay: { condition: service_healthy } }
+    environment:
+      CLASHY_RELAY: http://relay:8797
+      CLASHY_RPC: http://chain:8762
+    command: ["node", "packages/relay/test/seed.ts"]
+    restart: "no"
     mem_limit: 256m
 
   social:
@@ -50,10 +102,7 @@ services:
     mem_limit: 160m
 
   web:
-    image: nginx:1.27-alpine
-    volumes:
-      - ${CLASHY_WEB_DIST:-./app/dist}:/usr/share/nginx/html:ro
-      - ./docker/web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    build: { context: ., dockerfile: docker/web/Dockerfile }
     ports: ["127.0.0.1:8080:80"]
     restart: unless-stopped
     mem_limit: 64m

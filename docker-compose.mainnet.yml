@@ -1,0 +1,22 @@
+# Base mainnet: no fork, no deploy job, no seed. The relay talks to Base (CLASHY_RPC), reads deployments/base.json (from
+# golive.ts deploy) and its keys from .env; the web is the mainnet build (NETWORK=mainnet bash scripts/build-web.sh);
+# Caddy serves HTTPS for CLASHY_DOMAIN.
+#   docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d
+services:
+  chain: { profiles: [fork] }
+  deploy: { profiles: [fork] }
+  seed: { profiles: [fork] }
+  relay:
+    depends_on: !reset {}
+    environment:
+      CLASHY_RPC: ${CLASHY_RPC:-https://mainnet.base.org}
+      CLASHY_DEPLOYMENT: /app/deployments/base.json
+      CLASHY_FORK_OPERATOR: "0"
+  web:
+    build: !reset null
+    image: nginx:1.27-alpine
+    volumes:
+      - ${CLASHY_WEB_DIST:-./app/dist-mainnet}:/usr/share/nginx/html:ro
+      - ./docker/web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+  caddy:
+    profiles: !reset []

@@ -5,8 +5,8 @@ import { createPublicClient, encodeAbiParameters, encodeFunctionData, http, kecc
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { arenaAbi, clansAbi, forwarderAbi, profilesAbi, royaleAbi, socialAbi } from '../src/abi.gen.ts';
 
-const RELAY = 'http://127.0.0.1:8797';
-const pub = createPublicClient({ transport: http('http://127.0.0.1:8762'), pollingInterval: 250 });
+const RELAY = process.env.CLASHY_RELAY ?? 'http://127.0.0.1:8797';
+const pub = createPublicClient({ transport: http(process.env.CLASHY_RPC ?? 'http://127.0.0.1:8762'), pollingInterval: 250 });
 let me = privateKeyToAccount(generatePrivateKey());
 const info = (await (await fetch(`${RELAY}/info`)).json()) as { chainId: number; usdc: Address; forwarder: Address; arena: Address; profiles: Address; clans: Address; social: Address; royale: Address; rollFee: string };
 const post = async (p: string, b: unknown) => { const r = await fetch(`${RELAY}${p}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }); const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; };
