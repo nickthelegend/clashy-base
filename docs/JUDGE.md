@@ -1,4 +1,4 @@
-# Clashy on Base: judged against the event's own rubric (Nov 29 2026)
+# Clashy on Base: judged against the event's own rubric (Nov 29 2026, round 2)
 
 Event: Base Stocks Maxxing, track **Meme and Community Economies** ($61,000 in prizes), due **Dec 12 2026, 23:59 UTC**
 (base.org/stocksmaxxing, read Nov 29).
@@ -16,14 +16,25 @@ Base's own announcement (X thread, Nov 5 2026: x.com/base/status/211828238443702
 The Official Rules (§7) weight criteria equally unless the Quest Page sets other weights. The Quest Page doesn't list
 them, so the 50/25/25 split is Base's announcement, not rule text. §13: manipulating traction metrics disqualifies.
 
-## Score today (nothing on mainnet yet)
+## Score today (Nov 29, round 2; nothing on mainnet yet)
 
 | Criterion | Score | Why |
 |---|---|---|
-| Traction (50%) | **0/10** | No mainnet deploy, so no on-chain usage to verify. Everything so far ran on forks. |
-| Product (25%) | **7.5/10** | See the list below. |
-| Build in public (25%) | **2/10** | No dated progress posts about the Base build from this repo. Posting is Nick's call. |
-| **Weighted** | **~2.4/10** | Half the score is traction, and traction starts at the deploy. |
+| Traction (50%) | **0/10** | No mainnet deploy, so there is no on-chain usage to verify. Everything so far ran on forks. |
+| Product (25%) | **8/10** | Every game is now a real perp. Base's own pieces are wired. One `docker compose up` runs the stack. See below. |
+| Build in public (25%) | **3/10** | The repo is public as of Nov 29 (github.com/nickthelegend/clashy-base), with dated commits. There are no dated X posts tagging @buildonbase yet; posting is Nick's call. |
+| **Weighted** | **~2.8/10** | Half the score is traction, and traction starts at the deploy. Nothing else can lift it to 9 before launch. |
+
+The film is judged separately, because judges watch it before they open the repo. **4/10 today: it isn't rendered.**
+- The draft (`research/films/clashy-base/FILM-DRAFT-TRADES.md`, beats updated Nov 29) tells the story first: a game,
+  then the trade behind it.
+- It shows real product UI, real chain transactions, and a 1v1 clash with its mirror perp and a Basename.
+- Against Nick's rules it still needs:
+  - to open on the live landing, with the product inside the first 15 s;
+  - no terminal shot;
+  - Chatterbox voice only;
+  - recording in US market hours, so the NVDA beat is a perp.
+- It needs mainnet for real Basescan links. On a fork the explorer links don't resolve.
 
 What the product score rests on, all reproducible from this repo:
 - A complete PvP game: 150 practice games on 32 engines, 1v1 clashes, Royale, squads, chat and calls.
@@ -31,8 +42,8 @@ What the product score rests on, all reproducible from this repo:
 - Prices are signed Pyth Pro updates checked on chain, each step inside its time window.
 - The meme mechanic in one line: hit the squad's daily clash goal and the pot splits; miss it and a fifth burns
   (`ClashySquadPot`).
-- Every practice game with a direction takes a real trade on Base: a Veranta perp, or the Coinbase B20 stock on
-  Uniswap v3. 36/36 fork rounds, each read back from chain.
+- Every game takes a real trade on Base, a Veranta perp first (the Coinbase B20 stock on Uniswap v3 only when the stock
+  perp is closed). Fork e2e: one round per engine plus the clash and Royale mirrors, each read back from chain.
 - Tests on forks of Base mainnet:
   - 34/34 contract tests;
   - the relay end-to-end;
@@ -41,7 +52,25 @@ What the product score rests on, all reproducible from this repo:
 - One launch command, proven on a fork answering as chain 8453 (`golive.ts deploy`). It deploys, verifies, hands
   each wallet its share, writes the proof file, fills the README table and sweeps the deployer.
 
+Added in round 2 (Nov 29):
+- **Every game takes a real perp.**
+  - Perps come first; stocks use Veranta's stock perps while US markets are open.
+  - Calls with no direction follow the market's last minute of signed prices, and the note says which way.
+  - The keeper mirrors 1v1 clashes, Royale tables and squad-war positions with real Veranta perps from Clashy's desk.
+- **Base, done properly.**
+  - Builder Code (ERC-8021) on every transaction the relay sends.
+  - Sign in with Base (Base Account through Privy), with EIP-5792 batches and a CDP Paymaster capability.
+  - Basenames on profiles.
+  - x402 for the signed price tape, settled by the relay.
+  - Key-gated pieces say "Setup required".
+- **Docker.** One `docker compose up` runs the fork, deploy, relay, seed, social and web. There is a mainnet
+  override, and docs/SYSTEM-DESIGN.md covers components, data flow, failure modes and the scaling path.
+- **The repo is public**, after a full-history secrets audit.
+
 What keeps the product score from 9:
+- Stock perps on mainnet need a $21 round (Veranta's $100 minimum position at 5x), over the $10 default cap. So
+  mainnet stock longs buy the B20 token unless Nick raises `CLASHY_DESK_USD`.
+- Base Account and the Paymaster can't run on a local fork. They are built and typechecked, but have never been run.
 - No outside review of the contracts.
 - Two paths no fork can prove:
   - Veranta's own operator filling the desk's orders;

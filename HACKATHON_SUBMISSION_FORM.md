@@ -14,7 +14,9 @@ public, and no remote was added.
 | X post | Nick posts a public X post with the demo video, tagging @buildonbase. The Quest Page asks for a Loom demo |
 | Form | The Quest page's FAQ says: complete the submission form by **11:59 PM UTC on December 12, 2026** (re-read Nov 29). The only form linked is still the "Apply Now" Google Form (docs.google.com/forms/d/1zotYvkeAtDjR2MKk3qNxyNIAfJ_IPQtzTtjNhOAF8js); the rules say the form takes the X post link and the track |
 | Network | The rules allow testnet deployments and say they're judged no worse. Traction (50% of the Meme track) is "real usage, verified onchain", so mainnet is the plan; the fork is a fallback for the demo only |
-| Repo | Nick makes it public when he chooses |
+| Repo | https://github.com/nickthelegend/clashy-base (public since Nov 29, after a full-history secrets audit) |
+| Base pieces | Builder Code (ERC-8021) on every relay transaction; Sign in with Base (Base Account) with EIP-5792 batches and a CDP Paymaster; Basenames on profiles; x402 for the signed price tape; Coinbase B20 stocks, Veranta perps and Pyth Pro on Base. Key-gated ones say Setup required (README, Built on Base) |
+| Run it | `docker compose up -d --build` (the whole stack on a Base mainnet fork; docs/SYSTEM-DESIGN.md) |
 | Live app | BLOCKED: needs a server, a domain and Cloudflare, plus the mainnet deploy (docs/NICK.md, step 6) |
 | Contracts on Base | BLOCKED: one funded address (0.015 ETH + 50 USDC, about $75), a Pyth Pro key, and Nick's go. Then one command, `CLASHY_MAINNET=1 node packages/relay/src/golive.ts deploy`, which fills the README table and `docs/proof/mainnet.json`. Dry-run on a fork of Base mainnet: `docs/proof/mainnet-dryrun.json` |
 | Proof for judges | README deployment table with Basescan links (after the deploy); `docs/proof/`; TESTING.md; docs/JUDGE.md |

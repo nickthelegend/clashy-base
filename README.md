@@ -53,27 +53,43 @@ Video: _slot for the demo film (Nick records and posts it on X, tagging @buildon
   mainnet it fails closed when no country is present. `/geo` tells the app, which shows why. The game copy and the
   responsible-play floor are unchanged from Clashy: 18+, daily stake limit, breaks.
 
-## Every game takes a real trade (Nov 27)
+## Every game takes a real perp (Nov 27; every game since Nov 29)
 
-Play any practice game and Clashy's desk takes the same call on Base in the background, sized by your stake. The trade
-closes with the round, and the result screen shows every transaction ([screenshot](docs/screens/trade-card-375.jpg)).
+Play any game and Clashy's desk takes the same call on Base in the background, a real perp first, so the stake earns
+real PnL. The trade closes with the round, and the result screen shows every transaction
+([screenshot](docs/screens/trade-card-375.jpg)).
 
 | The game's call | The trade on Base |
 |---|---|
-| A long or short on a market Veranta lists (crypto, stocks, FX, metals) | A **Veranta** (formerly Avantis) perp, from the transaction Veranta's tx-builder API returns. Collateral = the stake; leverage just enough to clear the pair's minimum position |
-| A long on a Coinbase tokenized stock (NVDA, AAPL, AMZN, GOOGL, META, MSFT) | The **B20 stock itself**, bought with USDC on **Uniswap v3** and sold back at the bell |
-| A short on a stock | Veranta's perp for that stock (US market hours) |
-| No working venue (a meme token Veranta doesn't list, a closed market, no fresh signed price) | No fake fill: the leg says **Setup required** and why |
-| A call with no direction (10 of the 32 engines: range, bingo, sync, the instant quizzes, past charts, candle shapes, tapgrid) | No trade, and the card says why |
+| A long or short on a market Veranta lists: crypto, and stocks while US markets are open | A **Veranta** (formerly Avantis) perp, from the transaction Veranta's tx-builder API returns. Each leg is sized to at least the pair's minimum (a $100 position at up to its max leverage: $2.04 on ETH at 50x, $10.20 on VVV at 10x, $20.40 on a stock at 5x) |
+| A stock long while Veranta's stock perp is closed, or too big for the mainnet round cap | The **Coinbase B20 stock itself**, bought on **Uniswap v3** and sold back at the bell. The note says why it isn't a perp |
+| A call with no direction (range, bingo, sync, candle shapes, Tap Grid, the quizzes, Who's that chart, both-ways and flat picks) | A `follow` perp: the market's last minute of signed Pyth prices on Base picks the side, and the note says which ("ETH rose 0.041% in the last 61 s, so a long") |
+| Rewind (past candles) | Your higher/lower call, put on the live market |
+| **1v1 clashes, Royale tables, squad-war positions** (on chain) | The keeper mirrors each from Clashy's desk wallet: both duel players' sides, the Royale coin (follow), each squad position. Opened when the game goes live, closed when it settles. Clashy's own money, never the players' stakes |
+| No working venue (a meme token Veranta doesn't list, no fresh signed price) | No fake fill: the leg says **Setup required** and why |
 
-- **How it's wired:** one place in the game kit, `begin(endsAt, legs)` (`app/src/games/kit/trade.ts`), so every engine
-  gets it. The desk is `packages/relay/src/desk.ts`.
-- **Tests:** a fork e2e plays one round per engine and reads each trade back from chain: **36/36**
-  ([TESTING.md](TESTING.md#background-trades-nov-2728-2026)).
-- **On the fork:** Veranta's operator doesn't fill orders on a fork, so the desk sends the operator's own fill with a real
-  signed Pyth price posted on Base seconds earlier.
-- **Mainnet:** BLOCKED on a funded desk wallet and Nick's go.
+- **How it's wired:** the game kit's `begin(endsAt, legs)` (`app/src/games/kit/trade.ts`) for practice games; the
+  keeper (`packages/relay/src/keeper.ts`) for on-chain games; the desk is `packages/relay/src/desk.ts`.
+- **Tests (Nov 29, on the Docker stack):** one round per engine, all 32 engines, each read back from chain; a duel and
+  a Royale mirrored by real Veranta perps ([TESTING.md](TESTING.md)).
+- **On the fork:** Veranta's operator doesn't fill orders on a fork, so the desk sends the operator's own fill with a
+  real signed Pyth price posted on Base seconds earlier. On mainnet it waits for Veranta's operator.
+- **Mainnet:** BLOCKED on a funded desk wallet and Nick's go. Capped at $10 a round and $100 a day; stock perps need
+  `CLASHY_DESK_USD=21` or more (a $100 position at 5x), otherwise stock longs buy the B20 stock.
 - **Not used: Limitless.** Its questions run for hours or days, so none settles with a round.
+
+## Built on Base (Nov 29)
+
+| Base piece | What Clashy does with it | Where | Status |
+|---|---|---|---|
+| **Builder Codes (ERC-8021)** | Every transaction the relayer, keeper and desk send ends with Clashy's code (schema 0, byte for byte as ox's `Attribution.toDataSuffix`); Base Account batches carry it as the `dataSuffix` capability | `packages/relay/src/attribution.ts`, `app/src/chain/base-account.ts` | Works (fork test reads the suffix back). The real code is **BLOCKED** on Nick registering Clashy on Base Dashboard (`CLASHY_BUILDER_CODE`) |
+| **Base Account** | "Sign in with Base" in Privy's wallet list. A Base Account's moves go straight to the contracts as one EIP-5792 `wallet_sendCalls` batch (approve exactly the stake, then the move) | `app/src/chain/wallet.web.tsx`, `base-account.ts` | Built, typechecked; needs the Privy app id and Base mainnet (Base Account doesn't run on a local fork) |
+| **Paymaster (CDP)** | Base Account batches ask a CDP Paymaster (ERC-7677 `paymasterService`) to sponsor gas, so those players hold only USDC too. Privy and browser-wallet players are already gasless through the relay | `base-account.ts` | **Setup required:** `EXPO_PUBLIC_CDP_PAYMASTER_URL` (CDP account) |
+| **Basenames** | Profiles show a player's Basename instead of 0x…, from ENS's L2 reverse registrar (ENSIP-19) and Basenames' L2 resolver, accepted only when it resolves back to the same address | `packages/relay/src/basenames.ts`, `/basename/:address`, `app/src/chain/basename.ts` | Works (jesse.base.eth read back on the fork) |
+| **x402** | `GET /x402/tape` sells the newest signed Pyth Pro update for every feed on Base for 0.001 USDC. Agents pay with an EIP-3009 authorization; the relay verifies and settles it itself (no ETH needed by the payer) | `packages/relay/src/x402.ts` | Works on the fork (settled on chain, replay and short payments refused) |
+| **CDP** | The Paymaster above. CDP's hosted x402 facilitator isn't used: the relay settles itself | – | Paymaster: Setup required |
+| **Coinbase B20 stocks, Uniswap v3, Pyth Pro on Base, Veranta** | Stock legs, signed prices, perps | `desk.ts`, `tape.ts`, the contracts | Works on the fork |
+| **The Meme track's partners** (Stonks, o1, Feel.cash, Hydropump, BaseStonk, Bankr) | Not used: each needs a token launched on its launchpad, and Clashy launches no token | – | Nick's call |
 
 ## What runs where
 
@@ -125,6 +141,16 @@ transaction in `docs/proof/mainnet.json`). The dry run of that exact command on 
 
 ## Run it
 
+Everything in Docker, on a fork of Base mainnet (the chain, the deploy, the relay, demo data, the social server and the
+web build; [docs/SYSTEM-DESIGN.md](docs/SYSTEM-DESIGN.md)):
+
+```bash
+docker compose up -d --build                           # then open http://127.0.0.1:8080
+docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d   # Base mainnet, after golive.ts deploy
+```
+
+Or natively:
+
 ```bash
 bash scripts/fork.sh                                   # Base mainnet fork on :8762
 node packages/relay/src/deploy.ts                      # deploy to the fork (keys in packages/relay/.fork, gitignored)
@@ -172,6 +198,8 @@ Each price carries its source. A market with no real book on Base says so, and C
 | Pyth Pro API key (free Pyth Terminal account) | The relay fetches its own signed prices every second. Without one, games wait on prices other Base apps post; those usually come several a second but pause at times (the rehearsal waited 123 s), and a 15 s window that falls in a gap refunds the game. Also opens coins beyond those posted on Base (TSLA, Base memes) |
 | Privy app id and origins | Email/Google sign-in. Until then: a browser wallet on Base (Coinbase Wallet, MetaMask), or the device test wallet on the fork |
 | A server and DNS | Hosting the relay, keeper and social server |
+| A Builder Code (Base Dashboard) | `CLASHY_BUILDER_CODE` / `EXPO_PUBLIC_CLASHY_BUILDER_CODE`: attribution on every transaction |
+| A CDP Paymaster URL (CDP account) | `EXPO_PUBLIC_CDP_PAYMASTER_URL`: gasless play for Base Account players |
 | Nick's go | Mainnet (`CLASHY_MAINNET=1`), background trades on mainnet (`CLASHY_DESK_LIVE=1`), real-money play (geofenced), any token |
 
 ## Credits

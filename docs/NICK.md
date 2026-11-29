@@ -18,7 +18,10 @@ the repo root.
    - `CLASHY_TREASURY`: your own wallet or a Safe;
    - `CLASHY_PYTH_PRO_KEY`: free at app.pyth.com;
    - `CLASHY_DOMAIN`, `CLASHY_APP_ORIGIN` and `EXPO_PUBLIC_PRIVY_APP_ID`;
-   - `CLASHY_SOCIAL_SECRET`: `openssl rand -hex 32`.
+   - `CLASHY_SOCIAL_SECRET`: `openssl rand -hex 32`;
+   - optional, Base's own pieces: `CLASHY_BUILDER_CODE` and `EXPO_PUBLIC_CLASHY_BUILDER_CODE` (register Clashy on Base
+     Dashboard, Settings, Builder Code), and `EXPO_PUBLIC_CDP_PAYMASTER_URL` (a CDP Paymaster, so Base Account players
+     play gasless). Without them those pieces say "Setup required" and everything else works.
 3. **Fund ONE address**, the deployer that step 1 printed, on Base with **0.015 ETH and 50 USDC** (about $75 on
    Nov 29). Check that it's enough at today's gas; every line should say PASS (two WARNs are fine: the background-trades
    switch, and stock prices outside US hours):

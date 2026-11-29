@@ -7,14 +7,17 @@ clients, stub RPCs or fake prices:
 - **Randomness:** the real Pyth Entropy `0x6E7D…81bb`.
 - **Stocks:** Coinbase's B20 stock tokens, traded in their live Uniswap v3 pools.
 
-Counts below are from real runs on Nov 24–25 2026.
+Counts below are from real runs on Nov 24–29 2026.
 
 | Suite | Command | Result |
 |---|---|---|
 | Contracts on a Base fork (`packages/contracts`) | `~/.foundry/bin/base-forge test` | **34 / 34 pass** (Nov 28) |
 | End to end and US geofence through the running relay (`packages/relay/test/*.test.ts`) | `node --test packages/relay/test/e2e.test.ts packages/relay/test/geo.test.ts` | **4 / 4 pass**. Nov 28: the e2e's knockout now ends with both players adding the clash to a squad pot through the relay (USDC permit, no ETH) |
 | Social server (`server/test`) | `cd server && node --test --test-concurrency=1 test/api.test.ts` | **4 / 4 pass** |
-| Background trades: one round per engine through the trade desk, every trade read back from chain (`packages/relay/test/desk.test.ts`) | fork running, then `cd packages/relay && npm run test:desk` | **36 / 36 pass** (Nov 28, 5 min 43 s). Nov 29: a 37th test, the mainnet path, plus the routing, bad-request and off-fork tests rerun after the change: **4 / 4 pass** (`--test-name-pattern`) |
+| Background trades: one round per engine through the trade desk, every trade read back from chain (`packages/relay/test/desk.test.ts`) | fork running, then `cd packages/relay && npm run test:desk` | **37 / 37 pass** (Nov 29, round 2, against the Docker stack's fork, 9 min 32 s): all 32 engines trade (no engine sends nothing any more), every engine opened at least one Veranta perp, follow legs say which move they took, the stock route, bad requests, off the fork, and the mainnet path |
+| Relay end to end with the keeper's mirror (`packages/relay/test/e2e.test.ts`) | `node --test packages/relay/test/e2e.test.ts` | **2 / 2 pass** (Nov 29, Docker stack). A VVV knockout duel was mirrored by two real VVV/USD perps ($10.20 each, Veranta's minimum at 10x) and closed at the settle. A Royale table was mirrored by a follow perp on ETH/USD. Every open, fill, close and close-fill transaction succeeded on chain |
+| Base's own pieces (`packages/relay/test/base.test.ts`) | relay running with `CLASHY_BUILDER_CODE` set, then `node --test packages/relay/test/base.test.ts` | **2 / 2 pass** (Nov 29, Docker stack). **x402:** an agent with USDC and no ETH paid 0.001 USDC for the signed tape, the treasury received it on chain, and a replay, a short payment and a payment to the wrong address all got 402. **Builder Code:** the settlement transaction ends with the ERC-8021 suffix, decoded back to the code. On the fork the code is a placeholder, `bc_clashyfork`; the real one is BLOCKED on Base Dashboard. **Basenames:** `0x2211…7DA9` reads back as `jesse.base.eth` |
+| Docker: `docker compose up -d --build` | from the repo root | **Up** (Nov 29, Docker 29.1.5): every image built; `chain` healthy; `deploy` and `seed` exited 0; `relay` and `social` healthy; `web` served the app with no console errors. The three suites above ran against these containers |
 | The launch, dry-run on a fork answering as chain 8453 | `node packages/relay/src/rehearse.ts` | **passed** (Nov 29, Base block 63538465): every step in `docs/proof/mainnet-dryrun.json` |
 | Read-only preflight against Base mainnet | `node packages/relay/src/golive.ts check` | Nov 29: 9 pass, 2 warn (the Pyth key, background trades off), 7 blocked (four keys, distinct keys, the funding wallet, the treasury), 0 fail (`docs/proof/mainnet-preflight.txt`) |
 
@@ -182,6 +185,12 @@ on the board, a squad with deposits and a chat message, an open clash and a Roya
 `grokbot/shots/clashy-base/INDEX.md` (375 px) and `grokbot/shots/clashy-base/desktop/` (1440 px).
 
 ## Not covered yet
+
+- **Base Account and the CDP Paymaster** (Nov 29): built and typechecked, never run. Base Account only works on Base
+  mainnet or Sepolia, not on a local fork, and needs the Privy app id and a Paymaster URL.
+- **Stock perps:** Nov 29 was a Sunday, and Veranta's stock markets were closed. So stock legs took the B20 fallback, and
+  the routing test checked the "market is closed" note. A stock perp needs a run in US market hours.
+- **Squad-war mirrors:** the keeper's code mirrors each open squad position, but no e2e plays a war yet.
 
 - Background trades on Base mainnet: the mainnet path is dry-run on a chain-8453 fork, but there the desk sends
   Veranta's operator fill itself. On mainnet it waits up to 45 s for Veranta's own operator, which hasn't been seen
