@@ -11,6 +11,7 @@
 // Equal means equal to a billionth of the price (so float noise never picks a winner): a push. A candle that never
 // moved is a push for wick, close and body. No price within QUIET_MS of the bell: abandoned (stake back).
 // p: { q: 'wick' | 'close' | 'body' | 'range' | 'mix' = 'mix' (mix asks one of wick / close / body, new each round) }
+import { legFollow } from '../kit/trade';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -178,7 +179,7 @@ export default function Candle({ g }: { g: GameApi }) {
     }
     const fl = floorOf(sym, m.p);
     const at = t0 + lenMs;
-    if (!(await g.begin(at))) return;
+    if (!(await g.begin(at, [legFollow(sym)]))) return;
     setCall(c); setEntry({ t: m.t, p: m.p }); setPrev(pk); setFloor(fl); setEndsAt(at);
   };
 

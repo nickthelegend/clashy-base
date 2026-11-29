@@ -5,6 +5,7 @@
 // loses it. Cash out any time after the first right answer. The real number is never on screen before you answer.
 // The stake is taken at the first answer.
 // p: { metric: 'mcap' | 'holders' = 'mcap', step = 1.9 }
+import { legFollow } from '../kit/trade';
 import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
@@ -66,7 +67,7 @@ export default function CapGuess({ g }: { g: GameApi }) {
 
   const answer = async (call: Call) => {
     if (!q || reveal || ended.current || g.busy) return;
-    if (g.phase === 'setup' && !(await g.begin())) return;
+    if (g.phase === 'setup' && !(await g.begin(undefined, [legFollow(q.m.id)]))) return;
     const right = (call === 'higher') === (q.real > q.line);
     setReveal({ call, right });
     const row: Line = [`${log.length + 1}. ${q.m.symbol}`, `${fmtMetric(metric, q.real)} vs ${fmtMetric(metric, q.line)} · ${call} · ${right ? 'right' : 'wrong'}`];

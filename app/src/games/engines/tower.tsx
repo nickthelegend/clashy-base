@@ -6,6 +6,7 @@
 // is no clock: cash out, or pick the next floor's lanes and climb. A miss loses the pot; the top floor pays the climb.
 // No price within 15 s of a floor's end: that floor doesn't count (stake back on floor 1, otherwise the pot is paid).
 // p: { floors: number = 8, floorSecs: number = 10, mode: 'easy' | 'hard' = 'easy' }
+import { legFollow } from '../kit/trade';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -100,7 +101,7 @@ export default function Tower({ g }: { g: GameApi }) {
     const t0 = Date.now();
     starting.current = true;
     try {
-      if (!began.current) { if (!(await g.begin(undefined, picks.includes('up') && !picks.includes('down') ? [legLong(sym)] : picks.includes('down') && !picks.includes('up') ? [legShort(sym)] : []))) return; began.current = true; } else g.fail(undefined);
+      if (!began.current) { if (!(await g.begin(undefined, picks.includes('up') && !picks.includes('down') ? [legLong(sym)] : picks.includes('down') && !picks.includes('up') ? [legShort(sym)] : [legFollow(sym)]))) return; began.current = true; } else g.fail(undefined);
       setFlash(null);
       setCur({ entry: { t: t0, p: m.p }, endsAt: t0 + floorSecs * 1000, b, lanes: [...picks] });
     } finally { starting.current = false; }

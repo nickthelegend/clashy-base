@@ -3,6 +3,7 @@
 // first, UP or DOWN (no break by the bell is a push). bell: CALM or WILD, is the move at the bell inside the band or
 // past it. Clashy Bot takes the other side; the right side wins 2×.
 // p: { mode: 'stay' | 'side' | 'bell' }
+import { legFollow } from '../kit/trade';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { Row } from '@/ui/kit';
@@ -52,7 +53,7 @@ export default function Range({ g }: { g: GameApi }) {
     const w = widthOf(sym);
     const t0 = Date.now();
     const end = t0 + def.secs * 1000;
-    if (!(await g.begin(end))) return;
+    if (!(await g.begin(end, [legFollow(sym)]))) return;
     setSide(s); setEntry({ t: t0, p: m.p }); setHalf(w); setEndsAt(end);
   };
 

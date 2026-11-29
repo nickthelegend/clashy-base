@@ -5,6 +5,7 @@
 // time after a right answer. The same market isn't the answer twice in a row (its chart would be the same one).
 // The stake is taken at the first answer.
 // p: { tf: '1m' | '5m' = '1m', choices = 4, candles = 60, step = 2.5 }
+import { legFollow } from '../kit/trade';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -86,7 +87,7 @@ export default function WhoChart({ g }: { g: GameApi }) {
     if (!q || picked || answered.current || ended.current || starting.current || g.busy || g.phase === 'done') return;
     if (g.phase === 'setup') {
       starting.current = true;
-      const ok = await g.begin();
+      const ok = await g.begin(undefined, [legFollow(sym)]);
       starting.current = false;
       if (!ok) return;
     }

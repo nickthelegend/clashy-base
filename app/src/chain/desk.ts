@@ -4,7 +4,9 @@ import { NET } from './client';
 import type { Leg } from '@/games/kit/trade';
 
 export type DeskLeg = {
-  sym: string; side: 'long' | 'short';
+  sym: string; side: 'long' | 'short' | 'follow';
+  /** how the desk chose this leg: the move it followed, or why a stock long isn't a perp */
+  note?: string;
   /** why this leg couldn't trade ("Setup required" in the app) */
   setup?: string;
   venue?: 'veranta' | 'uniswap'; market?: string; usd?: number; collateral?: number; lev?: number; entry?: number; units?: string;

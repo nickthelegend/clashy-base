@@ -8,6 +8,7 @@
 // No board is ever faked: too few markets with a 24 h change, or a tie where the mines start, says so plainly.
 // The stake is taken at the first flip.
 // p: { tiles: 16 | 9 = 16, mines: 'red' (the worst) | 'green' (the best) = 'red', count (4 of 16, 2 of 9), faceUp = true }
+import { legFollow } from '../kit/trade';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -97,7 +98,7 @@ export default function Mines({ g }: { g: GameApi }) {
       if (Date.now() - board.at > MAX_AGE) { setBoard(null); setNone(null); g.fail("That board was over 10 minutes old, so here's a fresh deal."); return; }
       if (!g.feed.fresh(board.tiles[i]!.sym)) { g.fail('Waiting for live prices.'); return; }
       starting.current = true;
-      const ok = await g.begin();
+      const ok = await g.begin(undefined, [legFollow(board.tiles[i]!.sym)]);
       starting.current = false;
       if (!ok) return;
     }

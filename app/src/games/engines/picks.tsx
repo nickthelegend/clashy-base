@@ -14,6 +14,7 @@
 // is void and dropped; the table for the picks left applies (Flex needs 3 left, otherwise Power); fewer than 2 left is
 // a push. No price for every picked market within QUIET_MS of the bell: abandoned (stake back).
 // p: { n: 2..5 = 5 (lines on the board), min: 2..n = 2 (fewest picks), flex?: false (Power only) }
+import { legFollow } from '../kit/trade';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -152,7 +153,7 @@ export default function Picks({ g }: { g: GameApi }) {
       return { ...b, entry: e, line: b.kind === 'price' ? e : sc, scale: sc };
     });
     const at = Date.now() + def.secs * 1000;
-    if (!(await g.begin(at, mine.filter((b) => b.kind === 'price').map((b) => legFor(b.sym, calls[b.sym] === 'more'))))) return;
+    if (!(await g.begin(at, mine.map((b) => (b.kind === 'price' ? legFor(b.sym, calls[b.sym] === 'more') : legFollow(b.sym)))))) return;
     setSlip(play); setLocked(lk); setEndsAt(at);
   };
 

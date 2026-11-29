@@ -5,6 +5,7 @@
 // up, wrong loses it, a dead heat replays. Cash out any time after the first right answer. The stake is taken at the
 // first tap.
 // p: { metric: 'ch24' | 'mcap' | 'liquidity' | 'holders' = 'ch24', step = 1.9 }
+import { legLong, legShort } from '../kit/trade';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, ZoomIn } from 'react-native-reanimated';
@@ -68,7 +69,7 @@ export default function Compare({ g }: { g: GameApi }) {
     if (!A || !B) { setPair(null); return; }
     if (!meme && (!g.feed.fresh(A.id) || !g.feed.fresh(B.id))) { g.fail('Waiting for live prices on both.'); return; }
     const a = A.value, b = B.value; // the numbers at the moment you tap
-    if (g.phase === 'setup' && !(await g.begin())) return;
+    if (g.phase === 'setup' && !(await g.begin(undefined, [legLong(i === 0 ? A.id : B.id), legShort(i === 0 ? B.id : A.id)]))) return;
     const outcome: Reveal['outcome'] = a === b ? 'tie' : (i === 0 ? a > b : b > a) ? 'right' : 'wrong';
     setReveal({ pick: i, a, b, outcome });
     const [fa, fb] = shownPair(metric, a, b);

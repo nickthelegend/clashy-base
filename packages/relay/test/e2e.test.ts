@@ -41,6 +41,21 @@ async function until<T>(what: string, f: () => Promise<T | null | undefined | fa
   }
 }
 
+type DeskLeg = { sym: string; side: string; venue?: string; market?: string; openTx?: Hex; fillTx?: Hex; closeTx?: Hex; closeFillTx?: Hex; payout?: number; note?: string; setup?: string };
+/** The keeper's mirror of an on-chain game: a real Veranta perp from the desk, opened while it is live, closed when it settles. */
+async function mirrored(run: string, want: number) {
+  const r = await until(`the desk to close its mirror ${run}`, async () => { const x = await json<{ closedAt?: number; legs: DeskLeg[] }>(`/desk/run/${run}`).catch(() => null); return x?.closedAt ? x : null; }, 120_000);
+  assert.equal(r.legs.length, want, 'one desk leg per call');
+  const traded = r.legs.filter((l) => !l.setup);
+  assert.ok(traded.length >= 1, `the mirror traded (${r.legs.map((l) => l.setup ?? l.market).join('; ')})`);
+  for (const l of traded) {
+    assert.equal(l.venue, 'veranta', `${l.market} is a perp`);
+    for (const h of [l.openTx, l.fillTx, l.closeTx, l.closeFillTx]) assert.equal((await pub.getTransactionReceipt({ hash: h! })).status, 'success', `${h} succeeded on chain`);
+    assert.ok(l.payout! > 0, `${l.market} paid back ${l.payout} USDC`);
+  }
+  console.log(`mirror ${run}: ${traded.map((l) => `${l.side} ${l.market} -> ${l.payout?.toFixed(3)}`).join(', ')}`);
+}
+
 /** The app's act(): a forward request (and a USDC permit for exactly `usdc`), sent by the relay. */
 async function act(info: Info, a: PrivateKeyAccount, to: Address, abi: Abi, fn: string, args: unknown[], opts: { value?: bigint; usdc?: bigint } = {}) {
   const data = encodeFunctionData({ abi, functionName: fn, args });
@@ -66,7 +81,7 @@ async function act(info: Info, a: PrivateKeyAccount, to: Address, abi: Abi, fn: 
   return json<{ hash: Hex }>('/relay', { req: { from: a.address, to, value: value.toString(), gas: '1500000', deadline, data, signature }, permit });
 }
 
-test('a real knockout duel on the Base fork, gasless, settled by the keeper on signed Pyth Pro prices', { timeout: 240_000 }, async () => {
+test('a real knockout duel on the Base fork, gasless, settled by the keeper on signed Pyth Pro prices, mirrored by a real Veranta perp', { timeout: 240_000 }, async () => {
   const info = await json<Info>('/info');
   const [alice, bob] = [privateKeyToAccount(generatePrivateKey()), privateKeyToAccount(generatePrivateKey())];
   for (const [i, w] of [alice, bob].entries()) {
@@ -100,6 +115,7 @@ test('a real knockout duel on the Base fork, gasless, settled by the keeper on s
   else if (done.winner === 2) assert.equal(a0 - a1, stake);
   else assert.equal(a1, a0);
   console.log(`duel ${id}: ${['BTC', 'ETH', 'VVV'][coin]} ${Number(done.entryPrice[0]) / 1e6} -> ${Number(done.exitPrice[0]) / 1e6}, winner ${done.winner}`);
+  await mirrored(`duel-${info.chainId}-${id}`, 2);
 
   // the squad pot: both players squad up and add this clash to today's pot, gasless (USDC permit for exactly 1 USDC)
   const mk = await act(info, alice, info.clans, clansAbi as Abi, 'createClan', [`pot${Date.now().toString(36)}`, 1]);
@@ -122,7 +138,7 @@ test('a real knockout duel on the Base fork, gasless, settled by the keeper on s
   for (const w of [alice, bob]) assert.equal(await pub.getBalance({ address: w.address }), 0n, 'still no ETH');
 });
 
-test('a Royale round trip and a squad chest deposit, gasless', { timeout: 240_000 }, async () => {
+test('a Royale round trip (mirrored by a real Veranta perp) and a squad chest deposit, gasless', { timeout: 240_000 }, async () => {
   const info = await json<Info>('/info');
   const ws = [privateKeyToAccount(generatePrivateKey()), privateKeyToAccount(generatePrivateKey())];
   for (const [i, w] of ws.entries()) {
@@ -142,6 +158,7 @@ test('a Royale round trip and a squad chest deposit, gasless', { timeout: 240_00
   const t = await until('the Royale to settle', async () => { const x = await pub.readContract({ address: info.royale, abi: royaleAbi, functionName: 'tour', args: [id] }); return x.status === 5 && x; }, 150_000);
   assert.equal(await pub.readContract({ address: info.usdc, abi: erc20, functionName: 'balanceOf', args: [info.royale] }) >= 0n, true);
   console.log(`royale ${id}: lives ${t.lives.join('/')} after ${t.round} rounds`);
+  await mirrored(`royale-${info.chainId}-${id}`, 1);
   // a squad: create, deposit 10 USDC with a permit, read the shares back
   const sc = await act(info, ws[0]!, info.clans, clansAbi as Abi, 'createClan', [`e2e_${Date.now().toString(36)}`, 3]);
   const src = await pub.waitForTransactionReceipt({ hash: sc.hash });

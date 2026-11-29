@@ -11,6 +11,7 @@
 // The stake is taken at the first answer (dir) or at Lock it in (target). A call that is already decided settles when
 // its candles finish coming in, or at once if the screen closes first.
 // p: { tf: '1m' | '5m' = '1m', show = 40, hide = 10, mode: 'dir' | 'target' = 'dir', step = 1.9 }
+import { legFor } from '../kit/trade';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -181,7 +182,7 @@ function Dir({ g }: { g: GameApi }) {
     if (!win || ans || answered.current || ended.current || starting.current || g.busy || g.phase === 'done') return;
     if (g.phase === 'setup') {
       starting.current = true;
-      const ok = await g.begin();
+      const ok = await g.begin(undefined, [legFor(win.sym, call === 'higher')]);
       starting.current = false;
       if (!ok) return;
     }
@@ -333,7 +334,7 @@ function Target({ g }: { g: GameApi }) {
     const you = guess;
     const bot = last * Math.exp(gauss() * sigmaOfCloses(win.seen) * Math.sqrt(hide));
     starting.current = true;
-    const ok = await g.begin();
+    const ok = await g.begin(undefined, [legFor(win.sym, you > last)]);
     starting.current = false;
     if (!ok) return;
     setLock({ you, bot });

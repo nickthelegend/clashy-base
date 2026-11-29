@@ -11,6 +11,7 @@
 // seconds; a hit lights up the moment it happens, a miss is decided once its seconds are over and the first tick after
 // them is in. After the last column: payout = (unused chips + the multipliers of the cells that hit) / chips.
 // p: { cols = 5, colSecs = 5, rows = 7, chips = 5 }   (def.secs = (cols + 1) × colSecs)
+import { legFollow } from '../kit/trade';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -258,7 +259,7 @@ export default function Tapgrid({ g }: { g: GameApi }) {
     const sigma = sigmaOf(g.feed, sym, fallbackSigma(sym));
     const t0 = Date.now();
     const end = t0 + span * 1000;
-    if (!(await g.begin(end))) return;
+    if (!(await g.begin(end, [legFollow(sym)]))) return;
     setEntry({ t: m.t, p: m.p });
     setGrid({ t0, P0: m.p, h: m.p * sigma * Math.sqrt(colSecs) * 0.9, sigma });
     setEndsAt(end);

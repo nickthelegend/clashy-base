@@ -5,6 +5,7 @@
 // 3,000 random walks per market at the live volatilities (1.5 s steps) gives the chance of a line, and a line pays
 // payoutFor(that chance). Three cards are dealt; picking one is the decision.
 // p: { markets?: number = 3 }
+import { legFollow } from '../kit/trade';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -149,7 +150,7 @@ export default function Bingo({ g }: { g: GameApi }) {
     const e = readEntries(g.feed, syms);
     if (!e.ok) { g.fail(`Waiting for a live ${tickerOf(e.stale)} price.`); return; }
     const end = Date.now() + def.secs * 1000;
-    if (!(await g.begin(end))) return;
+    if (!(await g.begin(end, [legFollow(syms[0]!)]))) return;
     setEntries(e.at); setCard(c); setEndsAt(end);
   };
 

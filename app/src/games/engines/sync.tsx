@@ -3,6 +3,7 @@
 // the other call. At the bell each market settles on its first live price at or after it: either move exactly 0 is a
 // push; same sign → SAME wins, opposite → SPLIT wins. The right call wins 2×. No price within 15 s: stake back.
 // p: { pairs: string[][] } (def.pool is every symbol in the pairs)
+import { legFollow } from '../kit/trade';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Circle, Line as SvgLine, Path } from 'react-native-svg';
@@ -81,7 +82,7 @@ export default function Sync({ g }: { g: GameApi }) {
     if (!e.ok) { g.fail(`Waiting for a live ${tickerOf(e.stale)} price.`); return; }
     const t0 = Date.now();
     const end = t0 + def.secs * 1000;
-    if (!(await g.begin(end))) return;
+    if (!(await g.begin(end, pair.map(legFollow)))) return;
     setCall(c); setRun({ entry: e.at, t0, endsAt: end });
   };
 

@@ -11,9 +11,9 @@ import { join } from 'node:path';
 import { createPublicClient, encodeAbiParameters, http, keccak256, pad, parseAbi, toHex, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { chainFor, ADDR, STOCKS } from '../src/config.ts';
-import { runTape, newest } from '../src/tape.ts';
+import { runTape, newest, tapeUpdates } from '../src/tape.ts';
 import { createDesk, VRT, vrtAbi, type OpenLeg } from '../src/desk.ts';
-import { ENGINE_TRADE, NO_TRADE } from '../../../app/src/games/kit/trade.ts';
+import { ENGINE_TRADE } from '../../../app/src/games/kit/trade.ts';
 
 const RPC = process.env.CLASHY_RPC ?? 'http://127.0.0.1:8762';
 const chain = chainFor(31337, RPC);
@@ -33,6 +33,10 @@ before(async () => {
   runTape(process.env.CLASHY_UPSTREAM_RPC ?? 'https://base-rpc.publicnode.com', { log: () => {} });
   for (let i = 0; i < 60 && !(newest(1) && newest(2)); i++) await sleep(500);
   assert.ok(newest(1) && newest(2), 'the Pyth-on-Base tape has signed BTC and ETH prices');
+  // follow legs compare against the price a minute ago, so the tape needs a minute and a half of history first
+  const span = () => { const u = tapeUpdates(); return u.length ? (u[u.length - 1]!.tsMicros - u[0]!.tsMicros) / 1e6 : 0; };
+  for (let i = 0; i < 240 && span() < 95; i++) await sleep(500);
+  assert.ok(span() >= 95, `the tape holds ${span().toFixed(0)} s of signed prices`);
 });
 
 const ok = async (h?: Hex) => { assert.ok(h, 'a transaction hash'); assert.equal((await pub.getTransactionReceipt({ hash: h })).status, 'success', `${h} succeeded on chain`); };
@@ -66,13 +70,10 @@ async function checkClosed(l: OpenLeg) {
 }
 
 const engines = Object.entries(ENGINE_TRADE);
-let traded = 0;
+let traded = 0, perps = 0;
 for (const [i, [engine, t]] of engines.entries()) {
   const legs = t.sample(LINEUPS[i % LINEUPS.length]!);
-  if (!legs.length) {
-    test(`${engine}: no direction, so no trade (NO_TRADE says why)`, () => { assert.ok(NO_TRADE[engine as keyof typeof NO_TRADE], `${engine} explains why it trades nothing`); });
-    continue;
-  }
+  if (!legs.length) { test(`${engine}: sends no legs`, () => { assert.fail(`${engine} must send at least one leg (a call, or a follow leg)`); }); continue; }
   test(`${engine}: ${t.what} -> real trade on the fork, opened, read back, closed at the bell`, { timeout: 180_000 }, async () => {
     const run = await desk.open({ run: `e2e-${engine}-${Date.now()}`, game: engine, legs, usd: 10 });
     assert.equal(run.legs.length, legs.length, 'every leg is accounted for');
@@ -80,8 +81,12 @@ for (const [i, [engine, t]] of engines.entries()) {
     for (const l of run.legs) if ('setup' in l) assert.match(l.setup, /\S/, 'a refused leg says why');
     assert.ok(open.length >= 1, `at least one leg traded (${run.legs.map((l) => ('setup' in l ? l.setup : l.market)).join('; ')})`);
     for (const l of open) {
-      assert.equal(l.side, legs.find((x) => x.sym === l.sym && x.side === l.side)!.side);
+      const asked = legs.find((x) => x.sym === l.sym && (x.side === l.side || x.side === 'follow'))!;
+      if (asked.side === 'follow') assert.match(l.note ?? '', /(rose|fell) [\d.]+% in the last \d+ s of signed Pyth prices, so a (long|short)/, 'a follow leg says which move it took');
+      else assert.equal(l.side, asked.side);
+      assert.ok(l.venue === 'veranta' || /closed/.test(l.note ?? ''), `${l.market}: a perp, or a stock bought only because its perp is closed`);
       await checkOpen(l);
+      if (l.venue === 'veranta') perps++;
     }
     await sleep(2000); // the round
     const closed = await desk.close({ run: run.id });
@@ -90,13 +95,21 @@ for (const [i, [engine, t]] of engines.entries()) {
   });
 }
 
-test('every engine with a direction traded', () => { assert.equal(traded, engines.filter(([, t]) => t.sample(LINEUPS[0]!).length).length); });
 
-test('a stock long is the B20 stock on Uniswap; a market Veranta does not list is refused with the reason', { timeout: 60_000 }, async () => {
+test('every engine with a direction traded, and every game opened a real perp', () => {
+  assert.equal(traded, engines.length, 'all engines traded');
+  assert.ok(perps >= engines.length, `${perps} Veranta perps opened across ${engines.length} engines`);
+});
+
+test('a stock long is Veranta\'s stock perp while it is open, else the B20 stock on Uniswap with the reason; a market Veranta does not list is refused', { timeout: 120_000 }, async () => {
   const run = await desk.open({ run: `e2e-route-${Date.now()}`, game: 'route', legs: [{ sym: 'AAPL', side: 'long' }, { sym: 'NOTAMARKET', side: 'long' }], usd: 5 });
   const [a, b] = run.legs as [OpenLeg, { setup: string }];
-  assert.equal(a.venue, 'uniswap');
-  assert.equal(a.token, STOCKS.find((s) => s.symbol === 'AAPL')!.token);
+  if (a.venue === 'veranta') assert.match(a.market, /AAPL/);
+  else {
+    assert.equal(a.token, STOCKS.find((s) => s.symbol === 'AAPL')!.token);
+    assert.match(a.note ?? '', /market is closed right now, so the desk bought the Coinbase stock token instead of a perp/);
+  }
+  await checkOpen(a);
   assert.equal(a.usd, 5, 'the whole stake goes to the leg that can trade');
   assert.match(b.setup, /doesn't list NOTAMARKET/);
   await desk.close({ run: run.id });

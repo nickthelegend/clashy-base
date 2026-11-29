@@ -18,7 +18,7 @@ export type GameApi = {
   /**
    * Takes the stake and starts the round. False (with the reason shown) when it can't. `legs` is the round's call as
    * positions ({ sym, side }): the game screen has the relay's desk open them as real trades on Base in the background
-   * and close them when the round ends (kit/trade.ts). Leave it out only for an engine listed in NO_TRADE.
+   * and close them when the round ends (kit/trade.ts). Every engine sends at least one leg: a call with no direction sends legFollow(sym).
    */
   begin: (endsAt?: number, legs?: Leg[]) => Promise<boolean>;
   /** Ends the round: pays stake × mult (0 lost, 1 push, 2 a win against Clashy Bot…) with a verdict and receipt. */

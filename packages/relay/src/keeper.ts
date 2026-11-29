@@ -6,6 +6,10 @@
 //  - settles at the bell (the first update after the bell) or after a knockout,
 //  - starts, resolves and settles Royale rounds,
 //  - closes squad positions and settles wars that are over,
+//  - mirrors every on-chain game with a real perp on Veranta from Clashy's desk wallet (desk.ts; Nov 29): each duel
+//    player's coin and side when the duel goes live, a Royale table's coin (following its last minute) when it starts,
+//    and each open squad-war position; each closes when its game settles. These are Clashy's trades with Clashy's
+//    money, never the players' stakes, and they can't touch a game's result,
 //  - on the fork only: answers Entropy requests as our own registered provider (Pyth's Fortuna doesn't watch a fork).
 import { type Address, type Hex, type PublicClient, type WalletClient, type Chain, parseAbiItem } from 'viem';
 import { arenaAbi, royaleAbi, clansAbi } from './abi.gen.ts';
@@ -22,11 +26,38 @@ const ROLLED = 2, LIVE = 3, FINISHED = 4;
 const LAG = 15;
 const CLAIM_SECS = 10;
 
+/** The part of the desk (desk.ts) the keeper mirrors games with. */
+export type MirrorDesk = {
+  ready(): string | null;
+  get(id: string): { closedAt?: number } | null;
+  open(b: { run: string; game: string; legs: { sym: string; side: 'long' | 'short' | 'follow' }[]; usd: number }): Promise<unknown>;
+  close(b: { run: string }): Promise<unknown>;
+};
+
 export function startKeeper(o: {
   pub: PublicClient; wallet: WalletClient & { account: { address: Address } }; chain: Chain; d: Deployment;
-  providerChain?: Hex[]; log: (s: string) => void;
+  providerChain?: Hex[]; log: (s: string) => void; desk?: MirrorDesk;
 }) {
-  const { pub, wallet, chain, d, log } = o;
+  const { pub, wallet, chain, d, log, desk } = o;
+  // ---------------------------------------------------------------- the desk's mirror of on-chain games
+  /** The desk's own size for a mirror: twice the stake, at least $5 (Veranta's pair minimums), capped by the desk on mainnet. */
+  const mirrorUsd = (stake6: bigint) => Math.min(1000, Math.max(Number(process.env.CLASHY_MIRROR_MIN_USD ?? 5), (Number(stake6) / 1e6) * 2));
+  const mirrorBusy = new Set<string>();
+  let mirrorWhy: string | null = null;
+  const mirror = (run: string, game: string, legs: { sym: string; side: 'long' | 'short' | 'follow' }[], usd: number) => {
+    if (!desk || mirrorBusy.has(run) || desk.get(run)) return;
+    const why = desk.ready();
+    if (why) { if (why !== mirrorWhy) log(`keeper mirror: ${why}`); mirrorWhy = why; return; }
+    mirrorBusy.add(run);
+    desk.open({ run, game, legs, usd }).then(() => log(`keeper mirror ${run}: opened`), (e: Error) => log(`keeper mirror ${run}: ${e.message}`)).finally(() => mirrorBusy.delete(run));
+  };
+  const unmirror = (run: string) => {
+    const r = desk?.get(run);
+    if (!desk || !r || r.closedAt || mirrorBusy.has(run)) return;
+    mirrorBusy.add(run);
+    desk.close({ run }).then(() => log(`keeper mirror ${run}: closed`), (e: Error) => log(`keeper mirror ${run}: ${e.message}`)).finally(() => mirrorBusy.delete(run));
+  };
+  const sideOf = (s: number) => (s === 2 ? 'short' as const : 'long' as const);
   const feed = (coin: number) => d.coins[coin]!.feedId;
   let queue: Promise<unknown> = Promise.resolve();
   const busy = new Set<string>();
@@ -85,9 +116,16 @@ export function startKeeper(o: {
     let allDone = true;
     for (let id = duelFrom; id < n; id++) {
       const x = await pub.readContract({ address: d.arena, abi: arenaAbi, functionName: 'duel', args: [id] });
-      if (x.status >= 5) { if (allDone) duelFrom = id + 1n; continue; }
+      const mk = `duel-${d.chainId}-${id}`;
+      if (x.status >= 5) {
+        unmirror(mk);
+        if (allDone && (!desk?.get(mk) || desk.get(mk)!.closedAt)) duelFrom = id + 1n;
+        else allDone = false;
+        continue;
+      }
       allDone = false;
       const k = String(id);
+      if (x.status === LIVE) mirror(mk, 'clash', [0, 1].map((w) => ({ sym: d.coins[x.coin[w]!]!.symbol, side: sideOf(x.side[w]!) })), mirrorUsd(x.stake));
       if (x.status === ROLLED && x.picksRevealed === 3 && x.armedAt > 0) {
         const fa = feed(x.coin[0]), fb = feed(x.coin[1]);
         const from = Number(x.armedAt);
@@ -139,9 +177,16 @@ export function startKeeper(o: {
     let allDone = true;
     for (let id = tourFrom; id < n; id++) {
       const t = await pub.readContract({ address: d.royale, abi: royaleAbi, functionName: 'tour', args: [id] });
-      if (t.status >= 5) { if (allDone) tourFrom = id + 1n; continue; }
+      const mk = `royale-${d.chainId}-${id}`;
+      if (t.status >= FINISHED) unmirror(mk);
+      if (t.status >= 5) {
+        if (allDone && (!desk?.get(mk) || desk.get(mk)!.closedAt)) tourFrom = id + 1n;
+        else allDone = false;
+        continue;
+      }
       allDone = false;
       const k = String(id);
+      if (t.status === LIVE) mirror(mk, 'royale', [{ sym: d.coins[t.coin]!.symbol, side: 'follow' }], mirrorUsd(t.entry * BigInt(t.count)));
       // the host starts a table that isn't full; the keeper starts a full one, or any one past its lobby hour
       if (t.status === 0 && t.coin !== 255 && t.count >= 2 && (t.count === t.maxPlayers || now > Number(t.createdAt) + 3600)) {
         const u = newest(feed(t.coin));
@@ -164,6 +209,19 @@ export function startKeeper(o: {
     const now = await nowSec();
     for (let id = 0n; id < n; id++) {
       const w = await pub.readContract({ address: d.clans, abi: clansAbi, functionName: 'war', args: [id] });
+      // the mirror: every squad position in a live war, opened and closed with it
+      // (an hour past the bell too, so a position closed while its mirror was still opening still gets closed)
+      if (desk && (w.status === 1 || now < Number(w.endTs) + 3600)) {
+        for (const c of [w.clanA, w.clanB]) {
+          const count = await pub.readContract({ address: d.clans, abi: clansAbi, functionName: 'positionCount', args: [c] });
+          for (let p = 0; p < Number(count); p++) {
+            const pos = await pub.readContract({ address: d.clans, abi: clansAbi, functionName: 'position', args: [c, p] });
+            const mk = `squad-${d.chainId}-${c}-${p}`;
+            if (pos.open) mirror(mk, 'squad war', [{ sym: d.coins[pos.coin]!.symbol, side: sideOf(pos.side) }], mirrorUsd(w.stake));
+            else unmirror(mk);
+          }
+        }
+      }
       if (w.status !== 1 || now < Number(w.endTs)) continue;
       let open = 0;
       for (const c of [w.clanA, w.clanB]) {

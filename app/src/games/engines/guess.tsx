@@ -3,6 +3,7 @@
 // overshoot wins; one over: the other wins). price: guess the price at the bell. The range is ±3 even-odds moves from
 // the market's live volatility (peak: 0 to 3).
 // p: { mode: 'bell' | 'peak' | 'price' }
+import { legFollow } from '../kit/trade';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -50,7 +51,7 @@ export default function Guess({ g }: { g: GameApi }) {
     const range = rangeOf(sym);
     const t0 = Date.now();
     const end = t0 + def.secs * 1000;
-    if (!(await g.begin(end, mode === 'peak' || frac === 0 ? [] : [legFor(sym, frac > 0)]))) return;
+    if (!(await g.begin(end, mode === 'peak' || frac === 0 ? [legFollow(sym)] : [legFor(sym, frac > 0)]))) return;
     const bot = (mode === 'peak' ? Math.abs(tri()) : tri()) * range;
     setEntry({ t: t0, p: m.p }); setEndsAt(end); setLock({ range, you: frac * range, bot });
   };

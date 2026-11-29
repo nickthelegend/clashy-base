@@ -2,6 +2,7 @@
 // Still standing at the bell pays a fixed multiplier priced from the market's live volatility (97% of fair odds),
 // shown for every leverage before you start and locked when you do. A liquidation pays nothing and ends it there.
 // p: { levs: number[], side: 'choose' | 'both' | 'long' | 'short' }
+import { legFollow } from '../kit/trade';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
@@ -40,7 +41,7 @@ export default function Survive({ g }: { g: GameApi }) {
     if (!m || !g.feed.fresh(sym)) { g.fail(`Waiting for a live ${tickerOf(sym)} price.`); return; }
     const t0 = Date.now();
     const end = t0 + def.secs * 1000;
-    if (!(await g.begin(end, d === 'both' ? [] : [legFor(sym, d === 'long')]))) return;
+    if (!(await g.begin(end, d === 'both' ? [legFollow(sym)] : [legFor(sym, d === 'long')]))) return;
     setDir(d); setEntry({ t: t0, p: m.p }); setEndsAt(end); setLocked({ lev, mult });
   };
 

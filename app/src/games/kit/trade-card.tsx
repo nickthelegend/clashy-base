@@ -30,8 +30,8 @@ function Tx({ label, hash, mainnet }: { label: string; hash?: string; mainnet: b
 }
 
 function LegView({ l, mainnet }: { l: DeskLeg; mainnet: boolean }) {
-  const side = l.side === 'long' ? 'LONG' : 'SHORT';
-  const color = l.side === 'long' ? C.up : C.down;
+  const side = l.side === 'long' ? 'LONG' : l.side === 'short' ? 'SHORT' : 'FOLLOW';
+  const color = l.side === 'long' ? C.up : l.side === 'short' ? C.down : C.ink;
   if (l.setup) {
     return (
       <View style={{ gap: 4 }}>
@@ -51,6 +51,7 @@ function LegView({ l, mainnet }: { l: DeskLeg; mainnet: boolean }) {
         {l.pnl !== undefined ? <Txt v="small" color={l.pnl >= 0 ? C.up : C.down} style={{ ...FONT.bold, fontVariant: ['tabular-nums'] }}>{l.pnl >= 0 ? '+' : ''}{money(l.pnl)}</Txt> : null}
       </Row>
       <Txt v="small">{what} · {money(l.usd ?? 0)} in · entry {px(l.entry ?? 0)}{l.exit !== undefined ? ` · exit ${px(l.exit)}` : ''}</Txt>
+      {l.note ? <Txt v="small">{l.note}</Txt> : null}
       <Tx label={l.venue === 'uniswap' ? 'Buy' : 'Order'} hash={l.openTx} mainnet={mainnet} />
       <Tx label="Fill" hash={l.fillTx} mainnet={mainnet} />
       <Tx label={l.venue === 'uniswap' ? 'Sell' : 'Close'} hash={l.closeTx} mainnet={mainnet} />

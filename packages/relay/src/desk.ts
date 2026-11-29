@@ -1,13 +1,15 @@
-// The trade desk: every practice game takes a real trade on Base in the background (Nov 27).
+// The trade desk: every practice game takes a real trade on Base in the background (Nov 27), a perp first (Nov 29).
 //
 // When a round starts the app sends the game's call as legs ({ sym, side }); the desk opens a real position for each
 // leg, sized by the stake, and closes it when the round ends:
 //   - long or short on a market Veranta (formerly Avantis) lists  -> a Veranta perp, opened with the transaction
 //     Veranta's own tx-builder API returns (https://tx-builder.veranta.xyz), collateral = the stake, leverage just
-//     enough to clear the pair's minimum position;
-//   - long on a Coinbase tokenized stock (B20)                     -> the stock itself, bought with USDC through
-//     Uniswap v3 SwapRouter02 and sold back at the bell.
-//     A short on a stock goes to Veranta's perp for it.
+//     enough to clear the pair's minimum position. Stocks too (NVDA, AAPL...): Veranta's stock perps, while open;
+//   - long on a Coinbase tokenized stock (B20) while Veranta's stock perp is closed (outside US hours)
+//                                                                  -> the stock itself, bought with USDC through
+//     Uniswap v3 SwapRouter02 and sold back at the bell. The leg's note says why it isn't a perp.
+//   - side `follow` (a game whose call has no direction)          -> the side the market took over the last minute of
+//     signed Pyth Pro prices on Base (the relay's tape): a long if it rose, a short if it fell. The note says which.
 // Prediction markets (Limitless) are not used: their questions run for hours or days, so none settles with a round.
 //
 // Veranta fills a market order in a second step: its operator calls executeMarketOrder with a signed Pyth Pro price.
@@ -30,10 +32,10 @@ import { dirname } from 'node:path';
 import { createWalletClient, encodeAbiParameters, encodeFunctionData, formatUnits, http, keccak256, maxUint256, pad, parseAbi, parseEventLogs, toHex, type Address, type Chain, type Hex, type PublicClient } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { ADDR, STOCKS } from './config.ts';
-import { newest } from './tape.ts';
+import { newest, firstAfter } from './tape.ts';
 
 export type Side = 'long' | 'short';
-export type Leg = { sym: string; side: Side };
+export type Leg = { sym: string; side: Side | 'follow' };
 export type OpenLeg = {
   sym: string; side: Side; venue: 'veranta' | 'uniswap';
   /** USDC put in (the stake's share for this leg) */
@@ -44,6 +46,8 @@ export type OpenLeg = {
   market: string;
   lev?: number; pairIndex?: number; tradeIndex?: number; token?: Address; fee?: number; units?: string;
   entry: number;
+  /** how the desk chose this leg: the followed move, or why a stock long isn't a perp */
+  note?: string;
   openTx: Hex; fillTx?: Hex;
   closeTx?: Hex; closeFillTx?: Hex; exit?: number; payout?: number; pnl?: number;
   error?: string;
@@ -96,7 +100,7 @@ export const deskLimits = () => ({ round: Number(process.env.CLASHY_DESK_USD ?? 
 export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; isFork: boolean; keyPath: string; logPath: string; log: (s: string) => void }) {
   const { pub, chain, rpc, isFork, log } = o;
   /** Who sends Veranta's fill: the desk itself where no operator runs (the fork, and the dry run's local mainnet fork). */
-  const playOperator = isFork || isLocal(rpc);
+  const playOperator = isFork || isLocal(rpc) || process.env.CLASHY_FORK_OPERATOR === '1';
   const live = isFork || process.env.CLASHY_DESK_LIVE === '1';
   let account: ReturnType<typeof privateKeyToAccount> | null = null;
   if (isFork) {
@@ -237,12 +241,32 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
   };
 
   /** Where a leg trades, or why it can't. */
-  const route = async (leg: Leg): Promise<{ venue: 'uniswap'; stock: (typeof STOCKS)[number] } | { venue: 'veranta'; pair: Pair } | { why: string }> => {
+  /**
+   * A `follow` leg's side: the market's move over the last minute of signed Pyth Pro prices on Base (newest update vs
+   * the first one 45 to 90 s earlier). Up or flat is a long, down a short.
+   */
+  const follow = async (sym: string): Promise<{ side: Side; note: string } | { why: string }> => {
+    const name = VRT_NAME[sym] ?? sym;
+    const p = (await loadPairs()).find((x) => x.from.toUpperCase() === name.toUpperCase() && x.to === 'USD');
+    if (!p?.lazerFeed) return { why: `No signed ${sym} price on Base to follow (Veranta doesn't list it)` };
+    const now = newest(p.lazerFeed.feedId);
+    if (!now || Date.now() - now.tsMicros / 1000 > 15_000) return { why: `No fresh signed ${sym} price on Base to follow` };
+    const t = now.tsMicros / 1e6;
+    const then = firstAfter(p.lazerFeed.feedId, Math.floor(t - 90), Math.floor(t - 45));
+    if (!then) return { why: `The tape has no ${sym} price from a minute ago yet, so there is no move to follow` };
+    const a = then.prices.get(p.lazerFeed.feedId)!, b = now.prices.get(p.lazerFeed.feedId)!;
+    const pct = ((b - a) / a) * 100;
+    const secs = Math.round(t - then.tsMicros / 1e6);
+    const side: Side = b >= a ? 'long' : 'short';
+    return { side, note: `No direction in the call: ${sym} ${pct >= 0 ? 'rose' : 'fell'} ${Math.abs(pct).toFixed(3)}% in the last ${secs} s of signed Pyth prices, so a ${side}` };
+  };
+
+  const route = async (leg: { sym: string; side: Side }): Promise<{ venue: 'uniswap'; stock: (typeof STOCKS)[number]; note: string } | { venue: 'veranta'; pair: Pair } | { why: string }> => {
     const stock = STOCKS.find((s) => s.symbol === leg.sym);
-    if (stock && leg.side === 'long') return { venue: 'uniswap', stock };
     const r = await pairOf(leg.sym);
-    if ('why' in r) return { why: stock ? `${r.why}, and a stock can't be shorted on Uniswap` : r.why! };
-    return { venue: 'veranta', pair: r.p };
+    if (!('why' in r)) return { venue: 'veranta', pair: r.p };
+    if (stock && leg.side === 'long') return { venue: 'uniswap', stock, note: `${r.why}, so the desk bought the Coinbase stock token instead of a perp` };
+    return { why: stock ? `${r.why}, and a stock can't be shorted on Uniswap` : r.why! };
   };
 
   const openVeranta = async (leg: Leg, pair: Pair, usd: number): Promise<OpenLeg> => {
@@ -321,7 +345,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     if (runs.has(id)) throw new DeskRefused('That run already traded');
     const legs = (b.legs ?? []).slice(0, 8);
     if (!legs.length) throw new DeskRefused('legs: at least one { sym, side }');
-    for (const l of legs) if (typeof l?.sym !== 'string' || !/^[A-Za-z0-9.]{1,16}$/.test(l.sym) || (l.side !== 'long' && l.side !== 'short')) throw new DeskRefused('each leg is { sym, side: long | short }');
+    for (const l of legs) if (typeof l?.sym !== 'string' || !/^[A-Za-z0-9.]{1,16}$/.test(l.sym) || (l.side !== 'long' && l.side !== 'short' && l.side !== 'follow')) throw new DeskRefused('each leg is { sym, side: long | short | follow }');
     const asked = Number(b.usd);
     if (!Number.isFinite(asked) || asked < 1 || asked > 1000) throw new DeskRefused('usd must be between 1 and 1000');
     // practice stakes are play money; on mainnet the desk's real stake per round is capped
@@ -334,16 +358,21 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
       await fund();
       if (!isFork) await canPay(usd);
       const run: DeskRun = { id, game: String(b.game ?? '').slice(0, 40), at: Date.now(), legs: [] };
-      const routed = await Promise.all(legs.map((leg) => route(leg).catch((e: Error) => ({ why: e.message }))));
+      // follow legs take the market's last minute; then every leg is routed (a perp first)
+      const sided = await Promise.all(legs.map(async (leg) => (leg.side === 'follow' ? follow(leg.sym).catch((e: Error) => ({ why: e.message })) : { side: leg.side, note: undefined })));
+      const routed = await Promise.all(legs.map((leg, i) => { const s = sided[i]!; return 'why' in s ? Promise.resolve(s) : route({ sym: leg.sym, side: s.side }).catch((e: Error) => ({ why: e.message })); }));
       const live = routed.filter((r) => !('why' in r)).length;
       // the stake is split across the legs that can trade
       const each = live ? Math.floor((usd / live) * 100) / 100 : 0;
       for (const [i, leg] of legs.entries()) {
-        const r = routed[i]!;
-        if ('why' in r) { run.legs.push({ ...leg, setup: r.why }); continue; }
+        const r = routed[i]!, s = sided[i]!;
+        if ('why' in r) { run.legs.push({ sym: leg.sym, side: 'why' in s ? leg.side as Side : s.side, setup: r.why }); continue; }
+        const sidedLeg = { sym: leg.sym, side: (s as { side: Side }).side };
+        const note = [(s as { note?: string }).note, r.venue === 'uniswap' ? r.note : undefined].filter(Boolean).join('. ') || undefined;
         try {
-          run.legs.push(r.venue === 'uniswap' ? await openStock(leg, r.stock, each) : await openVeranta(leg, r.pair, each));
-        } catch (e) { run.legs.push({ ...leg, setup: (e as Error).message }); }
+          const o = r.venue === 'uniswap' ? await openStock(sidedLeg, r.stock, each) : await openVeranta(sidedLeg, r.pair, each);
+          run.legs.push(note ? { ...o, note } : o);
+        } catch (e) { run.legs.push({ ...sidedLeg, setup: (e as Error).message }); }
       }
       save(run);
       log(`desk open ${id} ${run.legs.map((l) => ('setup' in l ? `${l.sym} ${l.side}: ${l.setup}` : `${l.side} ${l.market} ${l.openTx.slice(0, 10)}`)).join(' · ')}`);

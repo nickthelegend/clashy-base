@@ -273,4 +273,4 @@ runTape(UPSTREAM, { log });
 if (process.env.CLASHY_PYTH_PRO_KEY) runProTape(process.env.CLASHY_PYTH_PRO_KEY, [...new Set(d.coins.map((c) => c.feedId))], { log });
 else log('Pyth Pro API key not set (CLASHY_PYTH_PRO_KEY): prices come only from updates other apps post on Base, which pause at times');
 setInterval(sample, 60_000);
-startKeeper({ pub: pub as never, wallet: keeper as never, chain, d, providerChain: IS_FORK && keys ? hashChain(keys.providerSeed) : undefined, log });
+startKeeper({ pub: pub as never, wallet: keeper as never, chain, d, providerChain: IS_FORK && keys ? hashChain(keys.providerSeed) : undefined, log, desk: process.env.CLASHY_MIRROR === '0' ? undefined : desk });
