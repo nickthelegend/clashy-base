@@ -184,3 +184,44 @@ test('a Royale round trip (mirrored by a real Veranta perp) and a squad chest de
   const m = await pub.readContract({ address: info.clans, abi: clansAbi, functionName: 'members', args: [clan, ws[0]!.address] });
   assert.equal(m[2], 10_000_000n, 'first deposit mints 1:1 shares');
 });
+
+test('a squad war opens an ETH perp for its voted chest position and closes it at the bell', { timeout: 300_000 }, async () => {
+  const info = await json<Info>('/info');
+  assert.equal(info.chainId, 31337);
+  const captains = [privateKeyToAccount(generatePrivateKey()), privateKeyToAccount(generatePrivateKey())];
+  const clans: number[] = [];
+  const tag = Date.now().toString(36);
+  for (const [i, captain] of captains.entries()) {
+    await json('/faucet', { owner: captain.address });
+    await act(info, captain, info.profiles, profilesAbi, 'createProfile', [`war_${tag}${i}`, i]);
+    const made = await act(info, captain, info.clans, clansAbi, 'createClan', [`war_${tag}${i}`, i]);
+    const receipt = await pub.getTransactionReceipt({ hash: made.hash });
+    const id = parseEventLogs({ abi: clansAbi, logs: receipt.logs, eventName: 'ClanCreated' })[0]!.args.clan;
+    clans.push(id);
+    await act(info, captain, info.clans, clansAbi, 'depositChest', [id, 20_000_000n], { usdc: 20_000_000n });
+  }
+  const [a, b] = clans;
+  const declare = await act(info, captains[0]!, info.clans, clansAbi, 'declareWar', [a, b, 5_000_000n, 60n]);
+  const receipt = await pub.getTransactionReceipt({ hash: declare.hash });
+  const war = parseEventLogs({ abi: clansAbi, logs: receipt.logs, eventName: 'WarDeclared' })[0]!.args.war;
+  await act(info, captains[1]!, info.clans, clansAbi, 'acceptWar', [war]);
+  await act(info, captains[0]!, info.clans, clansAbi, 'propose', [a, 1, 1, 5, 5000, 30n]);
+  await act(info, captains[0]!, info.clans, clansAbi, 'vote', [a, 0, true]);
+  const quote = await json<{ update: Hex }>('/pyth/update?feed=2');
+  await act(info, captains[0]!, info.clans, clansAbi, 'executeProposal', [a, 0, quote.update]);
+  const key = `squad-${info.chainId}-${a}-0`;
+  const open = await until('the ETH long for the squad', async () => {
+    const run = await json<{ legs: DeskLeg[] }>(`/desk/run/${key}`).catch(() => null);
+    return run?.legs[0];
+  });
+  assert.equal(open.venue, 'veranta', open.setup ?? 'squad position opens a perp');
+  assert.equal(open.sym, 'ETH');
+  assert.equal(open.side, 'long');
+  await until('the keeper to settle the war', async () => {
+    const result = await pub.readContract({ address: info.clans, abi: clansAbi, functionName: 'war', args: [war] });
+    return result.status === 2;
+  }, 140_000);
+  await mirrored(key, 1);
+  const position = await pub.readContract({ address: info.clans, abi: clansAbi, functionName: 'position', args: [a!, 0] });
+  assert.equal(position.open, false);
+});
