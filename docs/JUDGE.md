@@ -81,6 +81,8 @@ What keeps the product score from 9:
 
 ## Evidence added Dec 1
 
+- The read-only preflight checked Base block 64,421,148. Veranta listed 221 pairs and both BTC and ETH were open. The public tape had no signed updates in the 60 blocks sampled. The preflight sent no transactions. [Full results](proof/mainnet-preflight-2026-12-01.txt)
+
 - The desk budgets the final collateral for each leg, including a pair minimum or a B20 fallback. Concurrent requests for one run ID enter the same queue before the duplicate check.
 - The Base Account path checks the relay’s region decision immediately before requesting a mainnet batch. The app checks its real-money switch before signing a new stake or investment. The wallet checks every returned receipt before reporting success. These controls cover moves submitted through Clashy. The public contracts are permissionless. Live Base Account and Paymaster receipts still need Nick’s configured deployment.
 - The fork launches with empty activity. The mainnet Compose override builds the web app with public settings and starts Caddy, web, relay and social. Configuration tests cover both service sets and missing settings. A production HTTPS launch still needs hosting and DNS.

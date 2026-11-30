@@ -9,6 +9,8 @@ clients, stub RPCs or fake prices:
 
 ## December verification
 
+The read-only mainnet preflight at Base block 64,421,148 returned **8 pass, 3 warnings, 7 blocked, 0 failures**. Veranta listed 221 pairs with BTC and ETH open. No signed updates appeared in the 60 Base blocks sampled. The missing role keys, funding and treasury block deployment. Public launch also needs Nick’s go, the Pyth Pro key, Privy app ID and Cloudflare-protected hosting. [Preflight output](docs/proof/mainnet-preflight-2026-12-01.txt)
+
 The fork and mainnet Compose graphs can be checked without a Docker daemon or image pulls with `node --test docker/compose.test.mjs`. The access-switch and paid-tape tests use `node --test packages/relay/test/play-access.test.ts packages/relay/test/tape-sale.test.ts`.
 
 For live fork tests, signed prices depend on the updates other apps publish. **BLOCKED for reliable live windows without `CLASHY_PYTH_PRO_KEY`**. On the Dec 1 local run, the duel missed its entry window, Royale missed its round window, and the desk suite stopped in setup waiting for signed BTC and ETH prices. The revised x402 handler checks the sale snapshot before settling USDC.
