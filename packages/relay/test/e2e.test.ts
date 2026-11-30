@@ -89,6 +89,7 @@ test('a real knockout duel on the Base fork, gasless, settled by the keeper on s
     await act(info, w, info.profiles, profilesAbi as Abi, 'createProfile', [`e2e_${Date.now().toString(36)}${i}`, i]);
     assert.equal(await pub.getBalance({ address: w.address }), 0n, 'players hold no ETH');
   }
+  const before = await json<{ playingWallets: number; squadPot: { entries: number } }>('/stats');
   const a0 = await pub.readContract({ address: info.usdc, abi: erc20, functionName: 'balanceOf', args: [alice.address] });
   const stake = 5_000_000n;
   // alice opens a 30 s BTC/ETH/VVV clash at 1x; bob joins and the relay pays the Entropy roll
@@ -129,6 +130,13 @@ test('a real knockout duel on the Base fork, gasless, settled by the keeper on s
   }
   const today = await pub.readContract({ address: info.squadPot, abi: squadpotAbi, functionName: 'today' });
   const day = await pub.readContract({ address: info.squadPot, abi: squadpotAbi, functionName: 'day', args: [squad, today] });
+  const stats = await until('the pot entries in the event totals', async () => {
+    const x = await json<{ chainId: number; forkOf: number; playingWallets: number; squadPot: { entries: number } }>('/stats');
+    return x.squadPot.entries >= before.squadPot.entries + 2 && x;
+  });
+  assert.equal(stats.chainId, 31337);
+  assert.equal(stats.forkOf, 8453);
+  assert.equal(stats.playingWallets, before.playingWallets + 2, 'pot entries reuse the two duel wallets');
   assert.equal(day.entries, 2);
   assert.equal(day.goal, 2);
   assert.equal(day.pot, 2_000_000n);
@@ -145,6 +153,7 @@ test('a Royale round trip (mirrored by a real Veranta perp) and a squad chest de
     await json('/faucet', { owner: w.address });
     await act(info, w, info.profiles, profilesAbi as Abi, 'createProfile', [`e2r_${Date.now().toString(36)}${i}`, i]);
   }
+  const before = await json<{ usdc: { staked: number; paidOut: number }; royales: { settled: number } }>('/stats');
   const entry = 2_000_000n;
   const c = await act(info, ws[0]!, info.royale, royaleAbi as Abi, 'createTour', [entry, 2, 7, 1, 2, 10], { usdc: entry });
   const rc = await pub.waitForTransactionReceipt({ hash: c.hash });
@@ -158,6 +167,14 @@ test('a Royale round trip (mirrored by a real Veranta perp) and a squad chest de
   const t = await until('the Royale to settle', async () => { const x = await pub.readContract({ address: info.royale, abi: royaleAbi, functionName: 'tour', args: [id] }); return x.status === 5 && x; }, 150_000);
   assert.equal(await pub.readContract({ address: info.usdc, abi: erc20, functionName: 'balanceOf', args: [info.royale] }) >= 0n, true);
   console.log(`royale ${id}: lives ${t.lives.join('/')} after ${t.round} rounds`);
+  const settled = (await pub.getLogs({ address: info.royale, event: royaleAbi.find((x) => x.type === 'event' && x.name === 'TourSettled')!, args: { id }, fromBlock: rc.blockNumber }))[0]!;
+  const { paidEach, winners } = settled.args;
+  const totals = await until('the Royale payout in the event totals', async () => {
+    const x = await json<typeof before>('/stats');
+    return x.royales.settled > before.royales.settled && x;
+  });
+  assert.equal(Math.round((totals.usdc.staked - before.usdc.staked) * 1e6), Number(entry * 2n));
+  assert.equal(Math.round((totals.usdc.paidOut - before.usdc.paidOut) * 1e6), Number(paidEach!) * Number(winners!));
   await mirrored(`royale-${info.chainId}-${id}`, 1);
   // a squad: create, deposit 10 USDC with a permit, read the shares back
   const sc = await act(info, ws[0]!, info.clans, clansAbi as Abi, 'createClan', [`e2e_${Date.now().toString(36)}`, 3]);
