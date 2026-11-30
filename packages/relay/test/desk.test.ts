@@ -70,7 +70,7 @@ async function checkClosed(l: OpenLeg) {
 }
 
 const engines = Object.entries(ENGINE_TRADE);
-let traded = 0, perps = 0;
+let traded = 0;
 for (const [i, [engine, t]] of engines.entries()) {
   const legs = t.sample(LINEUPS[i % LINEUPS.length]!);
   if (!legs.length) { test(`${engine}: sends no legs`, () => { assert.fail(`${engine} must send at least one leg (a call, or a follow leg)`); }); continue; }
@@ -80,13 +80,13 @@ for (const [i, [engine, t]] of engines.entries()) {
     const open = run.legs.filter((l): l is OpenLeg => !('setup' in l));
     for (const l of run.legs) if ('setup' in l) assert.match(l.setup, /\S/, 'a refused leg says why');
     assert.ok(open.length >= 1, `at least one leg traded (${run.legs.map((l) => ('setup' in l ? l.setup : l.market)).join('; ')})`);
+    assert.ok(open.some((l) => l.venue === 'veranta'), `${engine} opened a perp: ${JSON.stringify(run.legs)}`);
     for (const l of open) {
       const asked = legs.find((x) => x.sym === l.sym && (x.side === l.side || x.side === 'follow'))!;
       if (asked.side === 'follow') assert.match(l.note ?? '', /(rose|fell) [\d.]+% in the last \d+ s of signed Pyth prices, so a (long|short)/, 'a follow leg says which move it took');
       else assert.equal(l.side, asked.side);
       assert.ok(l.venue === 'veranta' || /closed/.test(l.note ?? ''), `${l.market}: a perp, or a stock bought only because its perp is closed`);
       await checkOpen(l);
-      if (l.venue === 'veranta') perps++;
     }
     await sleep(2000); // the round
     const closed = await desk.close({ run: run.id });
@@ -98,7 +98,6 @@ for (const [i, [engine, t]] of engines.entries()) {
 
 test('every engine with a direction traded, and every game opened a real perp', () => {
   assert.equal(traded, engines.length, 'all engines traded');
-  assert.ok(perps >= engines.length, `${perps} Veranta perps opened across ${engines.length} engines`);
 });
 
 test('a stock long is Veranta\'s stock perp while it is open, else the B20 stock on Uniswap with the reason; a market Veranta does not list is refused', { timeout: 120_000 }, async () => {
@@ -110,7 +109,8 @@ test('a stock long is Veranta\'s stock perp while it is open, else the B20 stock
     assert.match(a.note ?? '', /market is closed right now, so the desk bought the Coinbase stock token instead of a perp/);
   }
   await checkOpen(a);
-  assert.equal(a.usd, 5, 'the whole stake goes to the leg that can trade');
+  if (a.venue === 'veranta') assert.ok(a.usd >= 5, 'the stock perp may need more collateral than the requested stake on the fork');
+  else assert.equal(a.usd, 5, 'the whole stake goes to the stock leg');
   assert.match(b.setup, /doesn't list NOTAMARKET/);
   await desk.close({ run: run.id });
 });
@@ -122,8 +122,10 @@ test('bad requests are refused and a run trades once', async () => {
   await assert.rejects(desk.open({ run: 'e2e-bad-3', legs: [{ sym: 'ETH', side: 'long' }], usd: 5000 }), /usd must be/);
   await assert.rejects(desk.close({ run: 'never-opened' }), /No trades for that run/);
   const id = `e2e-once-${Date.now()}`;
-  await desk.open({ run: id, legs: [{ sym: 'ETH', side: 'short' }], usd: 10 });
-  await assert.rejects(desk.open({ run: id, legs: [{ sym: 'ETH', side: 'short' }], usd: 10 }), /already traded/);
+  const request = { run: id, legs: [{ sym: 'ETH', side: 'short' as const }], usd: 10 };
+  const [first, duplicate] = await Promise.allSettled([desk.open(request), desk.open(request)]);
+  assert.equal(first.status, 'fulfilled');
+  assert.ok(duplicate.status === 'rejected' && /already traded/.test(duplicate.reason.message));
   await desk.close({ run: id });
 });
 
@@ -140,10 +142,11 @@ test('the mainnet path (live switch, real balances, the $10 round cap and the da
   // a desk that isn't the fork desk: CLASHY_DESK_KEY, no faucet, its USDC put there up front (as golive.ts deploy hands it out)
   const key = generatePrivateKey();
   const me = privateKeyToAccount(key).address;
-  const saved = { k: process.env.CLASHY_DESK_KEY, live: process.env.CLASHY_DESK_LIVE, day: process.env.CLASHY_DESK_DAILY_USD };
+  const saved = { k: process.env.CLASHY_DESK_KEY, live: process.env.CLASHY_DESK_LIVE, day: process.env.CLASHY_DESK_DAILY_USD, round: process.env.CLASHY_DESK_USD };
   process.env.CLASHY_DESK_KEY = key;
   delete process.env.CLASHY_DESK_LIVE;
   process.env.CLASHY_DESK_DAILY_USD = '15';
+  process.env.CLASHY_DESK_USD = '10';
   try {
     const off = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: false, keyPath: join(dir, 'm.json'), logPath: join(dir, 'm.jsonl'), log: () => {} });
     await assert.rejects(off.open({ run: 'e2e-main-off', legs: [{ sym: 'ETH', side: 'long' }], usd: 10 }), /CLASHY_DESK_LIVE=1/);
@@ -162,10 +165,30 @@ test('the mainnet path (live switch, real balances, the $10 round cap and the da
     await checkOpenFor(l, me);
     await m.close({ run: run.id });
     assert.equal(m.limits()!.spentToday, 10);
+    // The $1 request fits today's remaining dollar, but an ETH perp needs more.
+    process.env.CLASHY_DESK_DAILY_USD = '11';
+    const small = await m.open({ run: 'e2e-main-minimum', legs: [{ sym: 'ETH', side: 'short' }], usd: 1 });
+    const refused = small.legs[0]!;
+    assert.ok('setup' in refused && /remaining desk budget/.test(refused.setup));
+    assert.equal(m.limits()!.spentToday, 10);
+    process.env.CLASHY_DESK_DAILY_USD = '15';
     // $10 more would pass the $15 daily cap
     await assert.rejects(m.open({ run: `e2e-main-cap-${Date.now()}`, legs: [{ sym: 'ETH', side: 'long' }], usd: 10 }), /budget is used up/);
+    // A VVV minimum and a stock fallback share the same remaining $11.
+    process.env.CLASHY_DESK_USD = '11';
+    process.env.CLASHY_DESK_DAILY_USD = '21';
+    const mixed = await m.open({ run: 'e2e-main-mixed', legs: [{ sym: 'VVV', side: 'long' }, { sym: 'AAPL', side: 'long' }], usd: 10 });
+    const [perp, stock] = mixed.legs;
+    assert.ok(perp && !('setup' in perp) && perp.venue === 'veranta');
+    assert.ok(stock && !('setup' in stock) && stock.venue === 'uniswap');
+    await checkOpenFor(perp, me);
+    await ok(stock.openTx);
+    assert.equal(Math.round((perp.usd + stock.usd) * 100), 1100);
+    assert.equal(m.limits()!.spentToday, 21);
+    const closed = await m.close({ run: mixed.id });
+    for (const leg of closed.legs) if (!('setup' in leg)) await ok(leg.closeTx);
   } finally {
-    for (const [k, v] of [['CLASHY_DESK_KEY', saved.k], ['CLASHY_DESK_LIVE', saved.live], ['CLASHY_DESK_DAILY_USD', saved.day]] as const) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    for (const [k, v] of [['CLASHY_DESK_KEY', saved.k], ['CLASHY_DESK_LIVE', saved.live], ['CLASHY_DESK_DAILY_USD', saved.day], ['CLASHY_DESK_USD', saved.round]] as const) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
   }
 });
 

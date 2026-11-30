@@ -119,7 +119,7 @@ export function startKeeper(o: {
       const mk = `duel-${d.chainId}-${id}`;
       if (x.status >= 5) {
         unmirror(mk);
-        if (allDone && (!desk?.get(mk) || desk.get(mk)!.closedAt)) duelFrom = id + 1n;
+        if (allDone && !mirrorBusy.has(mk) && (!desk?.get(mk) || desk.get(mk)!.closedAt)) duelFrom = id + 1n;
         else allDone = false;
         continue;
       }
@@ -180,7 +180,7 @@ export function startKeeper(o: {
       const mk = `royale-${d.chainId}-${id}`;
       if (t.status >= FINISHED) unmirror(mk);
       if (t.status >= 5) {
-        if (allDone && (!desk?.get(mk) || desk.get(mk)!.closedAt)) tourFrom = id + 1n;
+        if (allDone && !mirrorBusy.has(mk) && (!desk?.get(mk) || desk.get(mk)!.closedAt)) tourFrom = id + 1n;
         else allDone = false;
         continue;
       }

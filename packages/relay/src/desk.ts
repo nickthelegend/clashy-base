@@ -96,7 +96,14 @@ async function vget<T>(path: string): Promise<T> {
 
 const isLocal = (rpc: string) => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.test(rpc);
 /** Mainnet limits (env, USD): the most one round puts in, and the most the desk opens in a UTC day. */
-export const deskLimits = () => ({ round: Number(process.env.CLASHY_DESK_USD ?? 10), day: Number(process.env.CLASHY_DESK_DAILY_USD ?? 100) });
+export function deskLimits() {
+  const round = Number(process.env.CLASHY_DESK_USD ?? 10);
+  const day = Number(process.env.CLASHY_DESK_DAILY_USD ?? 100);
+  if (![round, day].every((v) => Number.isFinite(v) && v >= 0.01 && Number.isSafeInteger(Math.round(v * 100)))) {
+    throw new DeskRefused('Setup required: CLASHY_DESK_USD and CLASHY_DESK_DAILY_USD must be finite positive dollar limits of at least one cent');
+  }
+  return { round, day };
+}
 
 export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; isFork: boolean; keyPath: string; logPath: string; log: (s: string) => void }) {
   const { pub, chain, rpc, isFork, log } = o;
@@ -347,7 +354,6 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     if (why) throw new DeskRefused(why);
     const id = String(b.run ?? '');
     if (!/^[\w-]{4,80}$/.test(id)) throw new DeskRefused('run must be the practice run id');
-    if (runs.has(id)) throw new DeskRefused('That run already traded');
     const legs = (b.legs ?? []).slice(0, 8);
     if (!legs.length) throw new DeskRefused('legs: at least one { sym, side }');
     for (const l of legs) if (typeof l?.sym !== 'string' || !/^[A-Za-z0-9.]{1,16}$/.test(l.sym) || (l.side !== 'long' && l.side !== 'short' && l.side !== 'follow')) throw new DeskRefused('each leg is { sym, side: long | short | follow }');
@@ -356,12 +362,15 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     // practice stakes are play money; on mainnet the desk's real stake per round is capped
     const usd = isFork ? asked : Math.min(asked, deskLimits().round);
     return serial(async () => {
+      if (runs.has(id)) throw new DeskRefused('That run already traded');
+      let budgetCents = Infinity;
       if (!isFork) {
-        const left = deskLimits().day - spentToday();
-        if (left < usd) throw new DeskRefused(`Today's background-trade budget is used up ($${deskLimits().day} a day); trades resume at 00:00 UTC`);
+        const { round, day } = deskLimits();
+        const leftCents = Math.floor(day * 100 + 1e-9) - Math.round(spentToday() * 100);
+        budgetCents = Math.min(Math.floor(round * 100 + 1e-9), leftCents);
+        if (leftCents < Math.round(usd * 100)) throw new DeskRefused(`Today's background-trade budget is used up ($${deskLimits().day} a day); trades resume at 00:00 UTC`);
       }
       await fund();
-      if (!isFork) await canPay(usd);
       const run: DeskRun = { id, game: String(b.game ?? '').slice(0, 40), at: Date.now(), legs: [] };
       // follow legs take the market's last minute; then every leg is routed (a perp first)
       const sided = await Promise.all(legs.map(async (leg) => (leg.side === 'follow' ? follow(leg.sym).catch((e: Error) => ({ why: e.message })) : { side: leg.side, note: undefined })));
@@ -372,29 +381,43 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
       // Veranta's smallest position is pairMinLevPosUSDC (about $100) at up to the pair's max leverage, so a leg is
       // raised to that pair's minimum collateral (VVV at 10x: $10.20; a stock at 5x: $20.40). On mainnet the round cap
       // still holds: a stock long too small for its perp buys the B20 stock instead; anything else is refused.
-      let budget = isFork ? Infinity : deskLimits().round;
       const sizes: number[] = [];
       for (const [i, leg] of legs.entries()) {
-        const s = sided[i]!;
-        let r = routed[i]!;
-        if (!('why' in r) && r.venue === 'veranta') {
-          const need = minCollateral(r.pair);
-          const legUsd = Math.max(each, need);
-          if (legUsd > budget) {
+        const side = sided[i]!;
+        const route = routed[i]!;
+        if ('why' in route) continue;
+        const share = Math.min(Math.round(each * 100), budgetCents);
+        let cents = share;
+        if (route.venue === 'veranta') {
+          const minimum = Math.round(minCollateral(route.pair) * 100);
+          if (minimum <= budgetCents) {
+            cents = Math.max(share, minimum);
+          } else {
+            const why = `Veranta's ${route.pair.symbol} needs $${(minimum / 100).toFixed(2)}, over the remaining desk budget of $${(budgetCents / 100).toFixed(2)}`;
             const stock = STOCKS.find((x) => x.symbol === leg.sym);
-            const why = `Veranta's ${r.pair.symbol} needs $${need.toFixed(2)} (a $${r.pair.pairMinLevPosUSDC} position at up to ${r.pair.leverages.maxLeverage}x), over this round's $${budget.toFixed(2)}`;
-            r = stock && !('why' in s) && s.side === 'long' ? { venue: 'uniswap', stock, note: `${why}, so the desk bought the Coinbase stock token instead of a perp` } : { why };
-          } else { budget -= legUsd; sizes[i] = legUsd; }
-        } else if (!('why' in r)) budget -= each;
-        routed[i] = r;
+            if (!share || !stock || 'why' in side || side.side !== 'long') {
+              routed[i] = { why };
+              continue;
+            }
+            routed[i] = { venue: 'uniswap', stock, note: `${why}, so the desk bought the Coinbase stock token instead of a perp` };
+          }
+        }
+        if (!cents) {
+          routed[i] = { why: 'No collateral left in the desk budget for this leg' };
+          continue;
+        }
+        sizes[i] = cents / 100;
+        budgetCents -= cents;
       }
+      const total = sizes.reduce((sum, n) => sum + Math.round(n * 100), 0) / 100;
+      if (!isFork && total > 0) await canPay(total);
       for (const [i, leg] of legs.entries()) {
         const r = routed[i]!, s = sided[i]!;
         if ('why' in r) { run.legs.push({ sym: leg.sym, side: 'why' in s ? leg.side as Side : s.side, setup: r.why }); continue; }
         const sidedLeg = { sym: leg.sym, side: (s as { side: Side }).side };
         const note = [(s as { note?: string }).note, r.venue === 'uniswap' ? r.note : undefined].filter(Boolean).join('. ') || undefined;
         try {
-          const o = r.venue === 'uniswap' ? await openStock(sidedLeg, r.stock, each) : await openVeranta(sidedLeg, r.pair, sizes[i] ?? each);
+          const o = r.venue === 'uniswap' ? await openStock(sidedLeg, r.stock, sizes[i]!) : await openVeranta(sidedLeg, r.pair, sizes[i]!);
           run.legs.push(note ? { ...o, note } : o);
         } catch (e) { run.legs.push({ ...sidedLeg, setup: (e as Error).message }); }
       }
