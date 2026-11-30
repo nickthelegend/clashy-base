@@ -39,7 +39,6 @@ test('mainnet launches HTTPS and builds the web app with only public settings', 
   assert.equal(services.relay.environment.CLASHY_DEPLOYMENT, '/app/deployments/base.json');
   const deployment = services.relay.volumes.find((v) => v.target === '/app/deployments/base.json');
   assert.ok(deployment.read_only && !deployment.bind.create_host_path);
-  assert.equal(services.relay.environment.CLASHY_FORK_OPERATOR, '0');
   assert.equal(services.relay.environment.CLASHY_DESK_LIVE, '0');
   assert.equal(services.web.build.args.NETWORK, 'mainnet');
   assert.equal(services.web.build.args.CLASHY_REAL_MONEY, '0');

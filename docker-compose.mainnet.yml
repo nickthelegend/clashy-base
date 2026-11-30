@@ -23,7 +23,6 @@ services:
       CLASHY_DESK_LIVE: ${CLASHY_DESK_LIVE:-0}
       CLASHY_DESK_USD: ${CLASHY_DESK_USD:-10}
       CLASHY_DESK_DAILY_USD: ${CLASHY_DESK_DAILY_USD:-100}
-      CLASHY_FORK_OPERATOR: "0"
   social:
     environment:
       CLASHY_ENV: production

@@ -44,11 +44,14 @@ const DEPLOYMENT = process.env.CLASHY_DEPLOYMENT ?? join(root, 'deployments/fork
 const PUBLIC_RPC_ENV = process.env.CLASHY_PUBLIC_RPC;
 const log = (s: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${s}`);
 
-const d = JSON.parse(readFileSync(DEPLOYMENT, 'utf8')) as Deployment & { relayer: Address; keeper: Address; stash: Address; squadPot?: Address };
+const d = JSON.parse(readFileSync(DEPLOYMENT, 'utf8')) as Deployment & { rehearsal?: boolean; relayer: Address; keeper: Address; stash: Address; squadPot?: Address };
 const IS_FORK = d.chainId !== 8453;
 const PUBLIC_RPC = PUBLIC_RPC_ENV ?? (IS_FORK ? RPC : 'https://mainnet.base.org');
 const chain = chainFor(d.chainId, RPC);
 const pub = createPublicClient({ chain, transport: http(RPC), pollingInterval: 250 });
+if (![31337, 8453].includes(d.chainId) || await pub.getChainId() !== d.chainId) {
+  throw new Error(`Setup required: the Base RPC must match deployment chain ${d.chainId}`);
+}
 const keys = IS_FORK ? forkKeys() : null;
 const keyOf = (fork: Hex | undefined, env: string) => {
   const k = fork ?? (process.env[env] as Hex | undefined);
@@ -56,7 +59,7 @@ const keyOf = (fork: Hex | undefined, env: string) => {
   return privateKeyToAccount(k);
 };
 const relayer = attributed(createWalletClient({ account: keyOf(keys?.relayer, 'CLASHY_RELAYER_KEY'), chain, transport: http(RPC) }));
-const desk = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: IS_FORK, keyPath: join(root, 'packages/relay/.fork/desk-key.json'), logPath: join(root, IS_FORK ? 'packages/relay/.fork/desk.jsonl' : `packages/relay/.data/desk-${String((d as { name?: string }).name ?? 'base')}.jsonl`), log: (s) => log(s) });
+const desk = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: IS_FORK, rehearsal: d.rehearsal, keyPath: join(root, 'packages/relay/.fork/desk-key.json'), logPath: join(root, IS_FORK ? 'packages/relay/.fork/desk.jsonl' : `packages/relay/.data/desk-${String((d as { name?: string }).name ?? 'base')}.jsonl`), log: (s) => log(s) });
 const keeper = attributed(createWalletClient({ account: keyOf(keys?.keeper, 'CLASHY_KEEPER_KEY'), chain, transport: http(RPC) }));
 
 // ------------------------------------------------------------------ what the relay will send

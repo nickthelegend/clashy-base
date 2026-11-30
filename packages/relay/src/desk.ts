@@ -105,10 +105,14 @@ export function deskLimits() {
   return { round, day };
 }
 
-export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; isFork: boolean; keyPath: string; logPath: string; log: (s: string) => void }) {
+export function usesForkOperator(chainId: number, rpc: string, rehearsal = false) {
+  return chainId === 31337 || (chainId === 8453 && rehearsal && isLocal(rpc));
+}
+
+export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; isFork: boolean; rehearsal?: boolean; keyPath: string; logPath: string; log: (s: string) => void }) {
   const { pub, chain, rpc, isFork, log } = o;
   /** Who sends Veranta's fill: the desk itself where no operator runs (the fork, and the dry run's local mainnet fork). */
-  const playOperator = isFork || isLocal(rpc) || process.env.CLASHY_FORK_OPERATOR === '1';
+  const playOperator = usesForkOperator(chain.id, rpc, o.rehearsal);
   const live = isFork || process.env.CLASHY_DESK_LIVE === '1';
   let account: ReturnType<typeof privateKeyToAccount> | null = null;
   if (isFork) {

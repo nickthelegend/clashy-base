@@ -52,8 +52,6 @@ services:
       CLASHY_BUILDER_CODE: ${CLASHY_BUILDER_CODE:-}
       CLASHY_X402_PRICE_USDC: ${CLASHY_X402_PRICE_USDC:-0.001}
       CLASHY_TREASURY: ${CLASHY_TREASURY:-}
-      # a fork has no Veranta operator: the desk sends the operator's fill itself (impersonated; fork only)
-      CLASHY_FORK_OPERATOR: "1"
     volumes:
       - ./deployments:/app/deployments:ro
       - ./packages/relay/.fork:/app/packages/relay/.fork
