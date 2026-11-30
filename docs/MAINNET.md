@@ -161,8 +161,10 @@ On a small VM (Docker and git):
 
 ```bash
 git clone <repo> clashy-base && cd clashy-base
-cp deploy/mainnet.env.example .env     # fill in on the server; the relay reads its keys from here
-docker compose --profile prod up -d    # relay + keeper + tape, social server, web, Caddy (HTTPS)
+# Place the public deployments/base.json from step 5 here. Configure the VM's private .env
+# with the relay, keeper and desk roles, social secret, domain and public web settings.
+# The deployer key stays on the deployment machine.
+docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d --build
 ```
 
 DNS for `CLASHY_DOMAIN` goes through **Cloudflare, proxied** (orange cloud), so every request carries `CF-IPCountry`.
@@ -172,15 +174,7 @@ refuses money moves (strict mode).
 
 ## 7. Web app
 
-```bash
-set -a; . deploy/mainnet.env; set +a
-bash scripts/build-web-mainnet.sh      # -> app/dist-mainnet; set CLASHY_WEB_DIST=./app/dist-mainnet on the server
-```
-
-The script refuses to build without `CLASHY_DOMAIN` and `EXPO_PUBLIC_PRIVY_APP_ID`, and refuses the test wallet. The
-app's own guards still apply on mainnet:
-- the device test wallet is refused even if a build flag turns it on;
-- money screens stay closed unless `CLASHY_REAL_MONEY=1`.
+The Compose command above builds the app for chain 8453, embeds the public Privy, Paymaster and Builder Code settings, and serves it behind Caddy. The fork version runs locally with `docker compose up -d --build`. For the standalone web export use `NETWORK=mainnet bash scripts/build-web.sh` after loading the public web settings.
 
 Phones need the Privy Expo build. Until then, the phone app shows "Setup required" on mainnet.
 
@@ -204,7 +198,7 @@ and each UTC day at `CLASHY_DESK_DAILY_USD` (default $100 of stake). `/info` sho
 today's use. Top the desk up when its USDC runs low; it refuses a round it can't pay for, with the reason.
 
 
-1. Rebuild the web app with `CLASHY_REAL_MONEY=1` (step 7).
+1. Set `CLASHY_REAL_MONEY=1` in the VM’s `.env` and rerun the Compose command in step 6 to rebuild the web app.
 2. Play the first clash: Nick and one friend, $1 each, from outside the US.
 3. Check both moves and the settle on Basescan.
 4. Watch `GET /relay/stats`: traction counted from the contracts' events, distinct wallets only.

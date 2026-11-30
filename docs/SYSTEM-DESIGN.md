@@ -11,7 +11,6 @@ USDC: Clashy's relay pays their gas.
 | `chain` | Base's own anvil (`base/base-anvil` v1.1.0, B20 precompiles) forking Base mainnet, chain id 31337. Local stack only | in memory | 8762 |
 | `deploy` | One-shot job: `forge build`, then the eight contracts (`packages/relay/src/deploy.ts`) | `deployments/fork.json`, `packages/relay/.fork/keys.json` | – |
 | `relay` | Node 26, viem only (`packages/relay/src`). Its parts are listed below | `.data/desk-*.jsonl` (volume), the tape in memory | 8797 |
-| `seed` | One-shot job: demo players, clashes and posts through the relay | on chain | – |
 | `social` | Profiles, follows, DMs, squad chat (`server/`) | SQLite on a volume, or Postgres (`CLASHY_DATABASE_URL`) | 8798 |
 | `web` | The Expo web build behind nginx (SPA fallback) | static | 8080 |
 | `caddy` | HTTPS for `CLASHY_DOMAIN` (mainnet override) | certificates on a volume | 80/443 |

@@ -196,7 +196,7 @@ async function faucet(b: { owner?: Address }) {
 }
 
 // ------------------------------------------------------------------ history (one sample a minute)
-const HIST = join(root, 'packages/relay/.fork/history.jsonl');
+const HIST = join(root, IS_FORK ? 'packages/relay/.fork/history.jsonl' : 'packages/relay/.data/history.jsonl');
 const RANGES: Record<string, number> = { '1h': 3_600, '24h': 86_400, '7d': 7 * 86_400 };
 function sample() {
   const m = tapeMarks();

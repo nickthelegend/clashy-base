@@ -141,12 +141,12 @@ transaction in `docs/proof/mainnet.json`). The dry run of that exact command on 
 
 ## Run it
 
-Everything in Docker, on a fork of Base mainnet (the chain, the deploy, the relay, demo data, the social server and the
+Everything in Docker, on a fork of Base mainnet (the chain, the deploy, the relay, the social server and the
 web build; [docs/SYSTEM-DESIGN.md](docs/SYSTEM-DESIGN.md)):
 
 ```bash
 docker compose up -d --build                           # then open http://127.0.0.1:8080
-docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d   # Base mainnet, after golive.ts deploy
+docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d --build   # On the configured VM after deployment (docs/MAINNET.md)
 ```
 
 Or natively:
@@ -159,7 +159,6 @@ PORT=8798 node server/src/index.ts                     # social server
 cd app && bash ../scripts/app-web.sh                   # Expo web (dev) against the fork, device test wallet
 node scripts/serve-web.mjs                             # or serve the production build (app/dist) on :8082
 node packages/relay/test/rival.ts                      # a second real wallet that joins your open duel
-node packages/relay/test/seed.ts                       # fork only: 3 wallets post calls, start a squad, open a clash and a Royale
 node packages/relay/src/golive.ts check                # read-only preflight against Base mainnet (no keys needed)
 node packages/relay/src/rehearse.ts                    # the whole mainnet launch on a chain-8453 fork, throwaway wallets
 NETWORK=mainnet bash scripts/build-web.sh              # the hosted web build for Base mainnet (NETWORK=fork for the fork)

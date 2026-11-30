@@ -5,7 +5,7 @@ deadline and form re-read Nov 29.
 
 ## Your steps, in order (only you can do these)
 
-Everything else is done and dry-run on a fork of Base mainnet (`docs/proof/mainnet-dryrun.json`). Run the commands from
+The contract launch was rehearsed on a local fork (`docs/proof/mainnet-dryrun.json`). Run the commands from
 the repo root.
 
 1. **Make the wallets** (about 1 minute). This prints four addresses, never a key:
@@ -38,13 +38,11 @@ the repo root.
    set -a; . deploy/mainnet.env; set +a; node packages/relay/src/golive.ts basescan
    ```
 6. **Server.** On a small VM behind Cloudflare (proxied), with only Cloudflare's IPs allowed on 80/443:
+   Put the public `deployments/base.json` from step 4 on the VM. Set the runtime role keys and settings from step 2 in the VM's private `.env`. Keep the deployer key on the deployment machine.
    ```bash
-   docker compose --profile prod up -d
+   docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d --build
    ```
-   Then build the web app:
-   ```bash
-   set -a; . deploy/mainnet.env; set +a; NETWORK=mainnet bash scripts/build-web.sh
-   ```
+   Compose builds the mainnet web app and starts HTTPS, the relay and the social server.
    And run the smoke test:
    ```bash
    node packages/relay/src/golive.ts smoke --relay https://<domain>/relay
@@ -52,7 +50,7 @@ the repo root.
    Details: docs/MAINNET.md, steps 6 to 8.
 7. **Background trades** (your go): set `CLASHY_DESK_LIVE=1` on the server and restart the relay. They are capped at
    $10 a round and $100 a day.
-8. **Real-money play** (your go): rebuild the web app with `CLASHY_REAL_MONEY=1`, then play the first $1 clash with a
+8. **Real-money play** (your go): set `CLASHY_REAL_MONEY=1` in the VM’s `.env` and rerun the Compose command in step 6, then play the first $1 clash with a
    friend from outside the US.
 9. **Submit by Dec 12, 23:59 UTC:**
    - post the demo video on X tagging **@buildonbase**;
@@ -114,11 +112,10 @@ What you asked for: "we gotta take trades and make sure it takes trades in the b
   stake, and closes it when the round ends. The result screen shows each transaction.
 - **Where each call goes:**
   - a long or short → a **Veranta** (formerly Avantis) perp;
-  - a long on a Coinbase stock → the **B20 stock**, bought through **Uniswap v3**;
+  - a long on a Coinbase stock → the listed perp when open and affordable, otherwise the **B20 stock** through **Uniswap v3** if the remaining budget covers it;
   - a short on a stock → Veranta's perp for it.
 - **Not used: Limitless.** Its questions run for hours or days, so none settles with a 30-second round.
-- **Games with no direction:** ten of the 32 engines open no position. They are listed in `app/src/games/kit/trade.ts`; the
-  trade card says why each one trades nothing.
+- **Games with no direction:** the desk follows the most recent minute of signed prices. A missing price produces a setup reason.
 - **Missing venue:** a market with no working venue shows "Setup required" with the reason. Examples: a meme token
   Veranta doesn't list, a closed stock market, no signed price on Base in the last 10 s.
 - **On the fork:** Veranta's operator doesn't fill orders on a fork, so the desk sends the operator's own fill call

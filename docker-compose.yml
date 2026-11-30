@@ -7,12 +7,11 @@
 #   deploy   one shot: builds the contracts, deploys all eight, writes deployments/fork.json and the fork keys
 #   relay    gasless sends (ERC-2771), the keeper, the Pyth-on-Base tape, the trade desk (a real Veranta perp
 #            behind every game), x402, Basenames                                                             :8797
-#   seed     one shot: demo players, clashes and posts through the relay
 #   social   profiles, follows, chat (SQLite on a volume; Postgres when CLASHY_DATABASE_URL is set)          :8798
 #   web      the Expo web build behind nginx                                                                 :8080
 #
-# Base mainnet: docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d (no chain, deploy or seed;
-# the relay reads deployments/base.json and its keys from .env; Caddy serves HTTPS). Steps: docs/MAINNET.md.
+# Base mainnet: docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d --build (no chain or deploy job;
+# the relay reads deployments/base.json and its role keys from .env; Caddy serves HTTPS). Steps: docs/MAINNET.md.
 # Keys never go into an image: the fork keys live in packages/relay/.fork (a bind mount), mainnet keys in .env.
 name: clashy-base
 
@@ -44,24 +43,17 @@ services:
   relay:
     build: { context: ., dockerfile: packages/relay/Dockerfile }
     environment:
-      CLASHY_RPC: ${CLASHY_RPC:-http://chain:8762}
+      CLASHY_RPC: http://chain:8762
       CLASHY_UPSTREAM_RPC: ${CLASHY_UPSTREAM_RPC:-https://base-rpc.publicnode.com}
-      CLASHY_DEPLOYMENT: /app/deployments/${CLASHY_DEPLOYMENT_NAME:-fork}.json
-      CLASHY_RELAYER_KEY: ${CLASHY_RELAYER_KEY:-}
-      CLASHY_KEEPER_KEY: ${CLASHY_KEEPER_KEY:-}
+      CLASHY_DEPLOYMENT: /app/deployments/fork.json
+      CLASHY_PUBLIC_RPC: http://127.0.0.1:8762
       CLASHY_PYTH_PRO_KEY: ${CLASHY_PYTH_PRO_KEY:-}
-      CLASHY_PUBLIC_RPC: ${CLASHY_PUBLIC_RPC:-}
-      # background trades on mainnet: the desk wallet, the go, and its caps (docs/MAINNET.md)
-      CLASHY_DESK_KEY: ${CLASHY_DESK_KEY:-}
-      CLASHY_DESK_LIVE: ${CLASHY_DESK_LIVE:-0}
-      CLASHY_DESK_USD: ${CLASHY_DESK_USD:-10}
-      CLASHY_DESK_DAILY_USD: ${CLASHY_DESK_DAILY_USD:-100}
       # Base: Builder Code (ERC-8021) on every transaction, the x402 tape's price and where it pays
       CLASHY_BUILDER_CODE: ${CLASHY_BUILDER_CODE:-}
       CLASHY_X402_PRICE_USDC: ${CLASHY_X402_PRICE_USDC:-0.001}
       CLASHY_TREASURY: ${CLASHY_TREASURY:-}
       # a fork has no Veranta operator: the desk sends the operator's fill itself (impersonated; fork only)
-      CLASHY_FORK_OPERATOR: ${CLASHY_FORK_OPERATOR:-1}
+      CLASHY_FORK_OPERATOR: "1"
     volumes:
       - ./deployments:/app/deployments:ro
       - ./packages/relay/.fork:/app/packages/relay/.fork
@@ -74,16 +66,6 @@ services:
       timeout: 5s
       retries: 60
     restart: unless-stopped
-    mem_limit: 256m
-
-  seed:
-    image: clashy-base-fork
-    depends_on: { relay: { condition: service_healthy } }
-    environment:
-      CLASHY_RELAY: http://relay:8797
-      CLASHY_RPC: http://chain:8762
-    command: ["node", "packages/relay/test/seed.ts"]
-    restart: "no"
     mem_limit: 256m
 
   social:
@@ -107,20 +89,7 @@ services:
     restart: unless-stopped
     mem_limit: 64m
 
-  caddy:
-    profiles: [prod]
-    image: caddy:2-alpine
-    environment:
-      CLASHY_DOMAIN: ${CLASHY_DOMAIN:-localhost}
-    volumes:
-      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-    ports: ["80:80", "443:443"]
-    depends_on: [web, social, relay]
-    restart: unless-stopped
-    mem_limit: 96m
 
 volumes:
   relay-data:
   social-data:
-  caddy-data:

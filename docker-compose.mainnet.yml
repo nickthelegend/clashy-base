@@ -1,22 +1,51 @@
-# Base mainnet: no fork, no deploy job, no seed. The relay talks to Base (CLASHY_RPC), reads deployments/base.json (from
-# golive.ts deploy) and its keys from .env; the web is the mainnet build (NETWORK=mainnet bash scripts/build-web.sh);
-# Caddy serves HTTPS for CLASHY_DOMAIN.
-#   docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d
+# After golive.ts deploy, run on the hosting VM with its runtime .env and deployments/base.json.
+# docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d --build
+name: clashy-mainnet
 services:
   chain: { profiles: [fork] }
   deploy: { profiles: [fork] }
-  seed: { profiles: [fork] }
   relay:
     depends_on: !reset {}
+    volumes: !override
+      - ./deployments/base.json:/app/deployments/base.json:ro
+      - relay-data:/app/packages/relay/.data
     environment:
       CLASHY_RPC: ${CLASHY_RPC:-https://mainnet.base.org}
+      CLASHY_PUBLIC_RPC: ${CLASHY_PUBLIC_RPC:-https://mainnet.base.org}
       CLASHY_DEPLOYMENT: /app/deployments/base.json
+      CLASHY_RELAYER_KEY: ${CLASHY_RELAYER_KEY:?Set CLASHY_RELAYER_KEY}
+      CLASHY_KEEPER_KEY: ${CLASHY_KEEPER_KEY:?Set CLASHY_KEEPER_KEY}
+      CLASHY_DESK_KEY: ${CLASHY_DESK_KEY:-}
+      CLASHY_DESK_LIVE: ${CLASHY_DESK_LIVE:-0}
+      CLASHY_DESK_USD: ${CLASHY_DESK_USD:-10}
+      CLASHY_DESK_DAILY_USD: ${CLASHY_DESK_DAILY_USD:-100}
       CLASHY_FORK_OPERATOR: "0"
+  social:
+    environment:
+      CLASHY_ENV: production
+      CLASHY_SOCIAL_SECRET: ${CLASHY_SOCIAL_SECRET:?Set CLASHY_SOCIAL_SECRET}
+      CLASHY_APP_ORIGIN: https://${CLASHY_DOMAIN:?Set CLASHY_DOMAIN}
   web:
-    build: !reset null
-    image: nginx:1.27-alpine
-    volumes:
-      - ${CLASHY_WEB_DIST:-./app/dist-mainnet}:/usr/share/nginx/html:ro
-      - ./docker/web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    build:
+      args:
+        NETWORK: mainnet
+        CLASHY_DOMAIN: ${CLASHY_DOMAIN:?Set CLASHY_DOMAIN}
+        CLASHY_PUBLIC_RPC: ${CLASHY_PUBLIC_RPC:-https://mainnet.base.org}
+        CLASHY_REAL_MONEY: ${CLASHY_REAL_MONEY:-0}
+        EXPO_PUBLIC_PRIVY_APP_ID: ${EXPO_PUBLIC_PRIVY_APP_ID:?Set EXPO_PUBLIC_PRIVY_APP_ID}
+        EXPO_PUBLIC_CDP_PAYMASTER_URL: ${EXPO_PUBLIC_CDP_PAYMASTER_URL:-}
+        EXPO_PUBLIC_CLASHY_BUILDER_CODE: ${EXPO_PUBLIC_CLASHY_BUILDER_CODE:-${CLASHY_BUILDER_CODE:-}}
   caddy:
-    profiles: !reset []
+    image: caddy:2-alpine
+    environment:
+      CLASHY_DOMAIN: ${CLASHY_DOMAIN:?Set CLASHY_DOMAIN}
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    ports: ["80:80", "443:443"]
+    depends_on: [web, social, relay]
+    restart: unless-stopped
+    mem_limit: 96m
+
+volumes:
+  caddy-data:
