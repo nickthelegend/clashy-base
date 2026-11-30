@@ -122,6 +122,21 @@ export function newest(feed: number): TapeUpdate | undefined {
 
 export function tapeUpdates(): readonly TapeUpdate[] { return updates; }
 
+/** Snapshot the signed updates for the paid tape before accepting a payment. */
+export function saleFeeds(tape: readonly TapeUpdate[], nowMs: number) {
+  const feeds: Record<string, { symbol: string; price: number; publishTimeUs: number; update: string }> = {};
+  for (const u of tape) {
+    const age = nowMs - u.tsMicros / 1000;
+    if (age < 0 || age >= KEEP_MS) continue;
+    for (const [id, price] of u.prices) {
+      if (!feeds[id] || feeds[id]!.publishTimeUs < u.tsMicros) {
+        feeds[id] = { symbol: FEEDS[id] ?? `pyth-pro:${id}`, price, publishTimeUs: u.tsMicros, update: u.update };
+      }
+    }
+  }
+  return Object.keys(feeds).length ? feeds : null;
+}
+
 /** Files an update in time order and tells the listeners (the keeper, the price stream). */
 function add(tu: TapeUpdate) {
   if (updates.some((x) => x.update === tu.update)) return;

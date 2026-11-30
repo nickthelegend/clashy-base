@@ -26,7 +26,7 @@ import { arenaAbi, royaleAbi, clansAbi, profilesAbi, socialAbi, stashAbi, squadp
 import { ADDR, chainFor } from './config.ts';
 import { forkKeys, hashChain } from './deploy.ts';
 import { startKeeper, type Deployment } from './keeper.ts';
-import { runTape, runProTape, tapeMarks, newest, FEEDS } from './tape.ts';
+import { runTape, runProTape, tapeMarks, tapeUpdates, saleFeeds, newest, FEEDS } from './tape.ts';
 import { attributed, builderStatus } from './attribution.ts';
 import { basenameCache } from './basenames.ts';
 import { PaymentError, decodeHeader, encodeResponse, requirements, settleArgs, verify as verifyPayment } from './x402.ts';
@@ -220,15 +220,6 @@ function history(range: string | null) {
 const basename = basenameCache(pub as never);
 const X402_PRICE = BigInt(Math.round(Number(process.env.CLASHY_X402_PRICE_USDC ?? '0.001') * 1e6));
 const x402PayTo = () => ((process.env.CLASHY_TREASURY || (d as { treasury?: Address }).treasury) as Address | undefined);
-/** The signed tape: what an x402 payment buys. Each update can be posted as-is to a contract that verifies Pyth Pro. */
-function tapeForSale() {
-  const feeds: Record<string, { symbol: string; price: number; publishTimeUs: number; update: Hex }> = {};
-  for (const id of new Set([...Object.keys(FEEDS).map(Number), ...d.coins.map((c) => c.feedId)])) {
-    const u = newest(id);
-    if (u) feeds[String(id)] = { symbol: FEEDS[id] ?? d.coins.find((c) => c.feedId === id)?.symbol ?? String(id), price: u.prices.get(id)!, publishTimeUs: u.tsMicros, update: u.update };
-  }
-  return { chainId: d.chainId, verifier: 'Pyth Pro on Base', feeds };
-}
 async function x402Tape(req: IncomingMessage, res: ServerResponse) {
   const payTo = x402PayTo();
   if (!payTo) return send(res, 503, { error: 'Setup required: CLASHY_TREASURY (where x402 payments go)' });
@@ -241,16 +232,20 @@ async function x402Tape(req: IncomingMessage, res: ServerResponse) {
     const p = decodeHeader(h);
     const payer = await verifyPayment(pub as never, d.chainId, r, p);
     limit(payer.toLowerCase(), 30);
-    const transaction = await serial(async () => {
+    const purchase = await serial(async () => {
+      const feeds = saleFeeds(tapeUpdates(), Date.now());
+      if (!feeds) return null;
       const hash = await relayer.writeContract({ address: d.usdc, abi: usdcAbi, functionName: 'transferWithAuthorization', args: settleArgs(p) as never });
       const rc = await pub.waitForTransactionReceipt({ hash });
       if (rc.status !== 'success') throw new PaymentError('the USDC transfer reverted');
-      return hash;
+      return { hash, feeds };
     });
+    if (!purchase) return send(res, 503, { error: 'No signed prices on the tape in the last five minutes. No payment was taken.' });
+    const transaction = purchase.hash;
     log(`x402 tape paid by ${payer.slice(0, 8)}: ${transaction}`);
     res.setHeader('x-payment-response', encodeResponse({ success: true, transaction, network: r.network, payer }));
     res.setHeader('access-control-expose-headers', 'x-payment-response');
-    return send(res, 200, tapeForSale());
+    return send(res, 200, { chainId: d.chainId, verifier: 'Pyth Pro on Base', feeds: purchase.feeds });
   } catch (e) {
     if (e instanceof PaymentError) return send(res, 402, { x402Version: 1, error: e.message, accepts: [r] });
     throw e;
