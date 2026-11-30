@@ -58,7 +58,7 @@ export async function verify(pub: PublicClient, chainId: number, req: Requiremen
   const a = p.payload.authorization;
   if (a.to.toLowerCase() !== req.payTo.toLowerCase()) throw new PaymentError(`the authorization must pay ${req.payTo}`);
   if (BigInt(a.value) < BigInt(req.maxAmountRequired)) throw new PaymentError(`the authorization pays ${a.value}, under the price ${req.maxAmountRequired} (USDC, 6 decimals)`);
-  const now = Math.floor(Date.now() / 1000);
+  const now = Number((await pub.getBlock()).timestamp);
   if (BigInt(a.validAfter) > BigInt(now)) throw new PaymentError('the authorization is not valid yet');
   if (BigInt(a.validBefore) < BigInt(now + 6)) throw new PaymentError('the authorization has expired (or expires within 6 s)');
   const signer = await recoverTypedDataAddress({

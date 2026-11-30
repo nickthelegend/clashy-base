@@ -188,31 +188,78 @@ export async function runProTape(key: string, feeds: number[], opts: { log?: (s:
   }
 }
 
-/** Reads Base mainnet block by block (200 ms blocks), a few blocks per call, and never gives up. */
-export async function runTape(upstreamRpc: string, opts: { log?: (s: string) => void } = {}) {
+type TapeBlock = { number: string; timestamp: string; transactions: { hash: string; input: string }[] };
+let replayTime: number | undefined;
+/** Wall clock for live data, or the actual local block time during a historical fork test. */
+export const tapeTime = () => replayTime ?? Date.now();
+
+function ingest(blk: TapeBlock) {
+  for (const tx of blk.transactions) {
+    if (!tx.input.includes(EVM_MAGIC)) continue;
+    for (const u of decodeUpdates(tx.input)) add({ ...u, block: Number(blk.number), tx: tx.hash });
+  }
+  lastBlock = Number(blk.number);
+}
+
+/** Reads actual Base transactions. An opt-in Anvil replay starts at the fork's original block and
+ * releases subsequent archive blocks only when the local chain reaches their timestamps. */
+export async function runTape(upstreamRpc: string, opts: { log?: (s: string) => void; forkRpc?: string } = {}) {
   const rpc = rpcClient(upstreamRpc);
   const log = opts.log ?? (() => {});
+  const replay = opts.forkRpc && process.env.CLASHY_REPLAY_FORK === '1' ? rpcClient(opts.forkRpc) : null;
+  let pending: TapeBlock[] = [];
+  if (replay) {
+    if (Number(await replay('eth_chainId', [])) !== 31337) throw new Error('Archive replay requires a chain-31337 Anvil fork');
+    const node = await replay('anvil_nodeInfo', []) as { forkConfig: { forkBlockNumber: number } };
+    lastBlock = Number(node.forkConfig.forkBlockNumber);
+    if (!Number.isSafeInteger(lastBlock) || lastBlock <= 0) throw new Error('Archive replay needs a pinned Base fork block');
+    // Start with two minutes of history for follow legs, including when a test reader joins a running fork.
+    const local = await replay('eth_getBlockByNumber', ['latest', false]) as { timestamp: string };
+    replayTime = Number(local.timestamp) * 1000;
+    const cutoff = Number(local.timestamp) - 120;
+    const beforeCutoff = async (n: number) => {
+      const b = await rpc('eth_getBlockByNumber', [`0x${n.toString(16)}`, false]) as { timestamp: string } | null;
+      return b && Number(b.timestamp) < cutoff;
+    };
+    if (await beforeCutoff(lastBlock)) {
+      let step = 256;
+      while (await beforeCutoff(lastBlock + step)) step *= 2;
+      let hi = lastBlock + step;
+      while (hi - lastBlock > 1) {
+        const mid = Math.floor((hi + lastBlock) / 2);
+        if (await beforeCutoff(mid)) lastBlock = mid;
+        else hi = mid;
+      }
+    }
+    log(`Replaying Base archive transactions from block ${lastBlock} on the fork clock`);
+  }
   for (;;) {
     try {
-      const head = parseInt((await rpc('eth_blockNumber', [])) as string, 16);
-      // only fresh prices matter: if the RPC fell behind Base's 200 ms blocks, jump to the last few blocks
-      if (!lastBlock || head - lastBlock > 40) lastBlock = head - 6;
-      const to = Math.min(head, lastBlock + 12);
-      const blocks = await Promise.all(Array.from({ length: Math.max(0, to - lastBlock) }, (_, k) => rpc('eth_getBlockByNumber', [`0x${(lastBlock + 1 + k).toString(16)}`, true])));
-      for (const blk of blocks as { number: string; transactions: { hash: string; input: string }[] }[]) {
-        if (!blk) continue;
-        const n = parseInt(blk.number, 16);
-        for (const tx of blk.transactions) {
-          if (!tx.input.includes(EVM_MAGIC)) continue;
-          for (const u of decodeUpdates(tx.input)) add({ ...u, block: n, tx: tx.hash });
+      if (replay) {
+        const local = await replay('eth_getBlockByNumber', ['latest', false]) as { timestamp: string };
+        replayTime = Number(local.timestamp) * 1000;
+        if (!pending.length) {
+          pending = await Promise.all(Array.from({ length: 12 }, (_, k) =>
+            rpc('eth_getBlockByNumber', [`0x${(lastBlock + 1 + k).toString(16)}`, true]) as Promise<TapeBlock>));
+          if (pending.some((b) => !b)) { pending = []; throw new Error('Archive block unavailable'); }
         }
-        lastBlock = Math.max(lastBlock, n);
+        while (pending.length && Number(pending[0]!.timestamp) * 1000 <= replayTime) ingest(pending.shift()!);
+      } else {
+        const head = Number(await rpc('eth_blockNumber', []));
+        if (!lastBlock || head - lastBlock > 40) lastBlock = head - 6;
+        const count = Math.max(0, Math.min(12, head - lastBlock));
+        const blocks = await Promise.all(Array.from({ length: count }, (_, k) =>
+          rpc('eth_getBlockByNumber', [`0x${(lastBlock + 1 + k).toString(16)}`, true]) as Promise<TapeBlock>));
+        for (const blk of blocks) {
+          if (!blk) break;
+          ingest(blk);
+        }
       }
       lastReadAt = Date.now();
       lastError = undefined;
-      const cut = Date.now() * 1000 - KEEP_MS * 1000;
+      const cut = (tapeTime() - KEEP_MS) * 1000;
       while (updates.length && updates[0]!.tsMicros < cut) updates.shift();
-      if (to >= head) await new Promise((r) => setTimeout(r, 300));
+      if (!replay || pending.length) await new Promise((r) => setTimeout(r, 300));
     } catch (e) {
       lastError = (e as Error).message;
       log(`tape: ${lastError}`);

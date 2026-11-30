@@ -13,7 +13,7 @@
 //  - on the fork only: answers Entropy requests as our own registered provider (Pyth's Fortuna doesn't watch a fork).
 import { type Address, type Hex, type PublicClient, type WalletClient, type Chain, parseAbiItem } from 'viem';
 import { arenaAbi, royaleAbi, clansAbi } from './abi.gen.ts';
-import { firstAfter, firstWithBoth, newest, tapeUpdates, type TapeUpdate } from './tape.ts';
+import { firstAfter, firstWithBoth, newest, tapeTime, tapeUpdates, type TapeUpdate } from './tape.ts';
 
 export type Deployment = {
   chainId: number; arena: Address; royale: Address; clans: Address; profiles: Address; social: Address; forwarder: Address;
@@ -76,7 +76,7 @@ export function startKeeper(o: {
     });
   };
   // wall clock: a fork mines only on transactions, so its latest block can lag; the next block is stamped now
-  const nowSec = async () => Math.floor(Date.now() / 1000);
+  const nowSec = async () => Math.floor(tapeTime() / 1000);
   const pnl = (entry: bigint, price: bigint, side: number, lev: number) => {
     if (!entry) return 0n;
     const move = ((price - entry) * BPS) / entry;

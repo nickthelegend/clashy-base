@@ -32,7 +32,7 @@ import { dirname } from 'node:path';
 import { createWalletClient, encodeAbiParameters, encodeFunctionData, formatUnits, http, keccak256, maxUint256, pad, parseAbi, parseEventLogs, toHex, type Address, type Chain, type Hex, type PublicClient } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { ADDR, STOCKS } from './config.ts';
-import { newest, firstAfter } from './tape.ts';
+import { newest, firstAfter, tapeTime } from './tape.ts';
 import { attributed } from './attribution.ts';
 
 export type Side = 'long' | 'short';
@@ -53,7 +53,7 @@ export type OpenLeg = {
   closeTx?: Hex; closeFillTx?: Hex; exit?: number; payout?: number; pnl?: number;
   error?: string;
 };
-export type DeskRun = { id: string; game: string; at: number; legs: (OpenLeg | { sym: string; side: Side; setup: string })[]; closedAt?: number };
+export type DeskRun = { id: string; game: string; at: number; legs: (OpenLeg | (Leg & { setup: string }))[]; closedAt?: number };
 
 const VERANTA = 'https://tx-builder.veranta.xyz';
 /** Veranta's contracts on Base (GET /addresses). */
@@ -194,7 +194,8 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
   const freshUpdate = async (feedId: number, sym: string) => {
     for (let waited = 0; ; waited += 500) {
       const u = newest(feedId);
-      if (u && Date.now() - u.tsMicros / 1000 <= 10_000) return { update: u.update, price: u.prices.get(feedId)! };
+      const age = u ? tapeTime() - u.tsMicros / 1000 : Infinity;
+      if (u && age >= 0 && age <= 10_000) return { update: u.update, price: u.prices.get(feedId)! };
       if (waited >= 20_000) throw new DeskRefused(`No signed ${sym} price on Base in the last 10 s (waited 20 s), so Veranta can't fill`);
       await new Promise((r) => setTimeout(r, 500));
     }
@@ -259,7 +260,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const p = (await loadPairs()).find((x) => x.from.toUpperCase() === name.toUpperCase() && x.to === 'USD');
     if (!p?.lazerFeed) return { why: `No signed ${sym} price on Base to follow (Veranta doesn't list it)` };
     const now = newest(p.lazerFeed.feedId);
-    if (!now || Date.now() - now.tsMicros / 1000 > 15_000) return { why: `No fresh signed ${sym} price on Base to follow` };
+    if (!now || tapeTime() - now.tsMicros / 1000 > 15_000) return { why: `No fresh signed ${sym} price on Base to follow` };
     const t = now.tsMicros / 1e6;
     const then = firstAfter(p.lazerFeed.feedId, Math.floor(t - 90), Math.floor(t - 45));
     if (!then) return { why: `The tape has no ${sym} price from a minute ago yet, so there is no move to follow` };
@@ -281,9 +282,9 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
   /** The least collateral Veranta takes on a pair: its minimum position at the pair's max leverage, plus 2%. */
   const minCollateral = (p: Pair) => Math.ceil(((p.pairMinLevPosUSDC * 1.02) / p.leverages.maxLeverage) * 100) / 100;
 
-  const openVeranta = async (leg: Leg, pair: Pair, usd: number): Promise<OpenLeg> => {
+  const openVeranta = async (leg: { sym: string; side: Side }, pair: Pair, usd: number): Promise<OpenLeg> => {
     const me = account!.address;
-    const { update, price } = await freshUpdate(pair.lazerFeed!.feedId, leg.sym);
+    const { price } = await freshUpdate(pair.lazerFeed!.feedId, leg.sym);
     const lev = Math.min(pair.leverages.maxLeverage, Math.max(pair.leverages.minLeverage, 2, Math.ceil((pair.pairMinLevPosUSDC * 1.02) / usd)));
     const tradeIndex = Number(await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'firstEmptyTradeIndex', args: [me, BigInt(pair.index)] }));
     const tx = await vget<{ to: Address; data: Hex; value: string }>(`/v2/trade/open?pairIndex=${pair.index}&trader=${me}&side=${leg.side}&orderType=market&collateralUsdc=${usd}&leverage=${lev}&openPrice=${price}&slippagePercent=1&skipValidation=true`);
@@ -292,7 +293,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const rc = await wait(openTx);
     const orderId = orderIdOf(rc.logs as never);
     const isOpen = async () => (await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(pair.index), BigInt(tradeIndex)] }))[0].toLowerCase() === me.toLowerCase();
-    const fillTx = playOperator ? await fillOrder(orderId, update) : await awaitOperator(orderId, rc.blockNumber, isOpen);
+    const fillTx = playOperator ? await fillOrder(orderId, (await freshUpdate(pair.lazerFeed!.feedId, leg.sym)).update) : await awaitOperator(orderId, rc.blockNumber, isOpen);
     const t = await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(pair.index), BigInt(tradeIndex)] });
     if (t[0].toLowerCase() !== me.toLowerCase()) throw new DeskRefused(`Veranta filled order ${orderId} but no ${pair.symbol} position is open at index ${tradeIndex}`);
     return { sym: leg.sym, side: leg.side, venue: 'veranta', usd, collateral: Number(formatUnits(t[3], 6)), market: pair.symbol, lev: Number(t[7]) / 1e10, pairIndex: pair.index, tradeIndex, entry: Number(t[5]) / 1e10, openTx, fillTx };
@@ -303,7 +304,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const t = await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(l.pairIndex!), BigInt(l.tradeIndex!)] });
     if (t[0].toLowerCase() !== me.toLowerCase()) throw new DeskRefused(`The ${l.market} position is no longer open (liquidated or closed)`);
     const pair = (await loadPairs()).find((x) => x.index === l.pairIndex)!;
-    const { update, price } = await freshUpdate(pair.lazerFeed!.feedId, l.sym);
+    const { price } = await freshUpdate(pair.lazerFeed!.feedId, l.sym);
     const tx = await vget<{ to: Address; data: Hex; value: string }>(`/v2/trade/close?pairIndex=${l.pairIndex}&trader=${me}&tradeIndex=${l.tradeIndex}&collateralToCloseUsdc=${formatUnits(t[3], 6)}&expectedPrice=${price}&skipValidation=true`);
     if (tx.to.toLowerCase() !== VRT.router.toLowerCase()) throw new DeskRefused(`Veranta's API sent a transaction to ${tx.to}, not its router`);
     const before = await pub.readContract({ address: ADDR.usdc, abi: erc20, functionName: 'balanceOf', args: [me] });
@@ -311,7 +312,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const rc = await wait(closeTx);
     const orderId = orderIdOf(rc.logs as never);
     const isClosed = async () => (await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(l.pairIndex!), BigInt(l.tradeIndex!)] }))[0].toLowerCase() !== me.toLowerCase();
-    const closeFillTx = playOperator ? await fillOrder(orderId, update) : await awaitOperator(orderId, rc.blockNumber, isClosed);
+    const closeFillTx = playOperator ? await fillOrder(orderId, (await freshUpdate(pair.lazerFeed!.feedId, l.sym)).update) : await awaitOperator(orderId, rc.blockNumber, isClosed);
     // the payout: USDC Veranta paid the desk in its fill (or, when the fill tx wasn't found, the desk's balance change)
     const got = closeFillTx ? usdcIn((await pub.getTransactionReceipt({ hash: closeFillTx })).logs as never)
       : (await pub.readContract({ address: ADDR.usdc, abi: erc20, functionName: 'balanceOf', args: [me] })) - before;
@@ -413,7 +414,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
       if (!isFork && total > 0) await canPay(total);
       for (const [i, leg] of legs.entries()) {
         const r = routed[i]!, s = sided[i]!;
-        if ('why' in r) { run.legs.push({ sym: leg.sym, side: 'why' in s ? leg.side as Side : s.side, setup: r.why }); continue; }
+        if ('why' in r) { run.legs.push({ sym: leg.sym, side: 'why' in s ? leg.side : s.side, setup: r.why }); continue; }
         const sidedLeg = { sym: leg.sym, side: (s as { side: Side }).side };
         const note = [(s as { note?: string }).note, r.venue === 'uniswap' ? r.note : undefined].filter(Boolean).join('. ') || undefined;
         try {

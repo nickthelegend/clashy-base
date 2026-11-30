@@ -18,10 +18,10 @@ const RELAY = process.env.CLASHY_RELAY ?? 'http://127.0.0.1:8797';
 const RPC = process.env.CLASHY_RPC ?? 'http://127.0.0.1:8762';
 const pub = createPublicClient({ transport: http(RPC) });
 const erc20 = [{ type: 'function', name: 'balanceOf', stateMutability: 'view', inputs: [{ type: 'address' }], outputs: [{ type: 'uint256' }] }] as const;
-type Info = { chainId: number; usdc: Address; base: { builderCode: { code?: string; setup?: string } } };
+type Info = { chainId: number; usdc: Address; tape: { source?: string }; base: { builderCode: { code?: string; setup?: string } } };
 
 async function pay(info: Info, req: Requirements, who: ReturnType<typeof privateKeyToAccount>, o: { value?: bigint; to?: Address } = {}) {
-  const now = Math.floor(Date.now() / 1000);
+  const now = Number((await pub.getBlock()).timestamp);
   const authorization = { from: who.address, to: o.to ?? req.payTo, value: String(o.value ?? BigInt(req.maxAmountRequired)), validAfter: String(now - 5), validBefore: String(now + 120), nonce: toHex(crypto.getRandomValues(new Uint8Array(32))) as Hex };
   const signature = await who.signTypedData({
     domain: { name: req.extra.name, version: req.extra.version, chainId: info.chainId, verifyingContract: req.asset },
@@ -46,6 +46,19 @@ test('x402: pay USDC for the signed tape (no ETH), settled on chain with the Bui
   assert.equal(f.status, 200, 'fork faucet: test USDC for the agent');
   const t0 = await pub.readContract({ address: info.usdc, abi: erc20, functionName: 'balanceOf', args: [req.payTo] });
 
+  // The relay can be healthy before a BTC update arrives. Pay after the advertised data is available.
+  for (let i = 0; i < 90; i++) {
+    if ((await fetch(`${RELAY}/pyth/update?feed=1`)).ok) break;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  if (process.env.CLASHY_REPLAY_FORK === '1') {
+    assert.equal(info.tape.source, 'Base archive replay');
+    const update = await (await fetch(`${RELAY}/pyth/update?feed=1`)).json() as { tx: Hex; block: number; update: Hex };
+    const archive = createPublicClient({ transport: http(process.env.CLASHY_UPSTREAM_RPC ?? 'https://base-rpc.publicnode.com') });
+    const original = await archive.getTransaction({ hash: update.tx });
+    assert.equal(Number(original.blockNumber), update.block);
+    assert.ok(original.input.includes(update.update.slice(2)), 'the served bytes are in the original Base transaction');
+  }
   const header = await pay(info, req, agent);
   const paid = await fetch(`${RELAY}/x402/tape`, { headers: { 'x-payment': header } });
   assert.equal(paid.status, 200, await paid.clone().text());

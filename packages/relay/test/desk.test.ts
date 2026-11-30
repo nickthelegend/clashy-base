@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { createPublicClient, encodeAbiParameters, http, keccak256, pad, parseAbi, toHex, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { chainFor, ADDR, STOCKS } from '../src/config.ts';
-import { runTape, newest, tapeUpdates } from '../src/tape.ts';
+import { runTape, newest, tapeTime, tapeUpdates } from '../src/tape.ts';
 import { createDesk, VRT, vrtAbi, type OpenLeg } from '../src/desk.ts';
 import { ENGINE_TRADE } from '../../../app/src/games/kit/trade.ts';
 
@@ -30,12 +30,13 @@ const LINEUPS = [['ETH', 'BTC', 'NVDA'], ['BTC', 'ETH', 'AAPL'], ['ETH', 'NVDA',
 
 before(async () => {
   await pub.getChainId().catch(() => { throw new Error(`No fork at ${RPC}: start it with bash scripts/fork.sh`); });
-  runTape(process.env.CLASHY_UPSTREAM_RPC ?? 'https://base-rpc.publicnode.com', { log: () => {} });
-  for (let i = 0; i < 60 && !(newest(1) && newest(2)); i++) await sleep(500);
+  runTape(process.env.CLASHY_UPSTREAM_RPC ?? 'https://base-rpc.publicnode.com', { forkRpc: RPC });
+  for (let i = 0; i < 240 && !(newest(1) && newest(2)); i++) await sleep(500);
   assert.ok(newest(1) && newest(2), 'the Pyth-on-Base tape has signed BTC and ETH prices');
   // follow legs compare against the price a minute ago, so the tape needs a minute and a half of history first
   const span = () => { const u = tapeUpdates(); return u.length ? (u[u.length - 1]!.tsMicros - u[0]!.tsMicros) / 1e6 : 0; };
-  for (let i = 0; i < 240 && span() < 95; i++) await sleep(500);
+  const caughtUp = () => [1, 2].every((id) => tapeTime() - (newest(id)?.tsMicros ?? 0) / 1000 <= 10_000);
+  for (let i = 0; i < 360 && (span() < 95 || !caughtUp()); i++) await sleep(500);
   assert.ok(span() >= 95, `the tape holds ${span().toFixed(0)} s of signed prices`);
 });
 
@@ -58,7 +59,7 @@ async function checkOpen(l: OpenLeg) {
   }
 }
 async function checkClosed(l: OpenLeg) {
-  assert.ok(!l.error, l.error);
+  assert.ok(!l.error, l.error ?? 'close succeeded');
   await ok(l.closeTx);
   if (l.venue === 'veranta') {
     await ok(l.closeFillTx);

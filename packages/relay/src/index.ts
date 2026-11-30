@@ -26,7 +26,7 @@ import { arenaAbi, royaleAbi, clansAbi, profilesAbi, socialAbi, stashAbi, squadp
 import { ADDR, chainFor } from './config.ts';
 import { forkKeys, hashChain } from './deploy.ts';
 import { startKeeper, type Deployment } from './keeper.ts';
-import { runTape, runProTape, tapeMarks, tapeUpdates, saleFeeds, newest, FEEDS } from './tape.ts';
+import { runTape, runProTape, tapeMarks, tapeTime, tapeUpdates, saleFeeds, newest, FEEDS } from './tape.ts';
 import { attributed, builderStatus } from './attribution.ts';
 import { basenameCache } from './basenames.ts';
 import { PaymentError, decodeHeader, encodeResponse, requirements, settleArgs, verify as verifyPayment } from './x402.ts';
@@ -233,7 +233,7 @@ async function x402Tape(req: IncomingMessage, res: ServerResponse) {
     const payer = await verifyPayment(pub as never, d.chainId, r, p);
     limit(payer.toLowerCase(), 30);
     const purchase = await serial(async () => {
-      const feeds = saleFeeds(tapeUpdates(), Date.now());
+      const feeds = saleFeeds(tapeUpdates(), tapeTime());
       if (!feeds) return null;
       const hash = await relayer.writeContract({ address: d.usdc, abi: usdcAbi, functionName: 'transferWithAuthorization', args: settleArgs(p) as never });
       const rc = await pub.waitForTransactionReceipt({ hash });
@@ -272,7 +272,7 @@ createServer(async (req, res) => {
       const t = tapeMarks();
       // the coins' last price times, so a client (or the smoke test) can see whether prices are flowing
       const marks = Object.fromEntries(d.coins.map((c) => [String(c.feedId), { ts: t.marks[String(c.feedId)]?.ts ?? 0 }]));
-      return send(res, 200, { ...d, rpc: PUBLIC_RPC, fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), desk: { address: desk.address(), ready: desk.ready() ?? 'ready', limits: desk.limits() }, base: { builderCode: builderStatus(), x402: { resource: '/x402/tape', priceUsdc: Number(X402_PRICE) / 1e6, payTo: x402PayTo() ?? 'Setup required: CLASHY_TREASURY', facilitator: 'self (the relay verifies and settles EIP-3009)' }, basenames: '/basename/:address' }, tape: { at: t.at, block: t.block, error: t.error, pro: t.pro, marks } });
+      return send(res, 200, { ...d, rpc: PUBLIC_RPC, fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), desk: { address: desk.address(), ready: desk.ready() ?? 'ready', limits: desk.limits() }, base: { builderCode: builderStatus(), x402: { resource: '/x402/tape', priceUsdc: Number(X402_PRICE) / 1e6, payTo: x402PayTo() ?? 'Setup required: CLASHY_TREASURY', facilitator: 'self (the relay verifies and settles EIP-3009)' }, basenames: '/basename/:address' }, tape: { source: IS_FORK && process.env.CLASHY_REPLAY_FORK === '1' ? 'Base archive replay' : 'live', at: t.at, block: t.block, error: t.error, pro: t.pro, marks } });
     }
     if (req.method === 'GET' && url.pathname === '/x402/tape') return await x402Tape(req, res);
     if (req.method === 'GET' && url.pathname.startsWith('/basename/')) {
@@ -317,9 +317,10 @@ createServer(async (req, res) => {
   }
 }).listen(PORT, () => log(`Clashy relay on :${PORT} · ${IS_FORK ? 'Base mainnet fork' : 'Base mainnet'} ${RPC} · tape from ${UPSTREAM}`));
 
-runTape(UPSTREAM, { log });
+runTape(UPSTREAM, { log, forkRpc: IS_FORK ? RPC : undefined });
 // With a Pyth Pro API key, the relay also fetches its own signed updates (no waiting on other Base apps to post one)
-if (process.env.CLASHY_PYTH_PRO_KEY) runProTape(process.env.CLASHY_PYTH_PRO_KEY, [...new Set(d.coins.map((c) => c.feedId))], { log });
+if (IS_FORK && process.env.CLASHY_REPLAY_FORK === '1') log('Historical fork: prices come from archived Base transactions');
+else if (process.env.CLASHY_PYTH_PRO_KEY) runProTape(process.env.CLASHY_PYTH_PRO_KEY, [...new Set(d.coins.map((c) => c.feedId))], { log });
 else log('Pyth Pro API key not set (CLASHY_PYTH_PRO_KEY): prices come only from updates other apps post on Base, which pause at times');
 setInterval(sample, 60_000);
 startKeeper({ pub: pub as never, wallet: keeper as never, chain, d, providerChain: IS_FORK && keys ? hashChain(keys.providerSeed) : undefined, log, desk: process.env.CLASHY_MIRROR === '0' ? undefined : desk });
