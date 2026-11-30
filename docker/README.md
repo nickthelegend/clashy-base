@@ -8,6 +8,8 @@
 4. `social`: profiles, follows and chat.
 5. `web`: the Expo web build behind nginx, on :8080.
 
+For an empty fork with historical signed prices, run `CLASHY_REPLAY_FORK=1 docker compose up -d --build` on a fresh stack. The chain starts at Base block 61,376,179. The relay reads original transactions as the fork clock advances. The default launch uses the live Base tape.
+
 Images:
 - `docker/fork/Dockerfile`: Base's own Foundry build (`base/base-anvil` v1.1.0) on Node 26. The `chain` and `deploy` services use it.
 - `packages/relay/Dockerfile`: the relay.
@@ -20,7 +22,7 @@ Base mainnet, after `golive.ts deploy`:
 docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d --build
 ```
 
-This leaves out the chain, deploy jobs. The relay reads `deployments/base.json` and its keys from `.env`, the
+The relay reads `deployments/base.json` and its keys from `.env`, the
 web image builds the `NETWORK=mainnet` export, and Caddy serves HTTPS for `CLASHY_DOMAIN`.
 
 Verified Nov 29 2026 on the Mac (Docker 29.1.5):

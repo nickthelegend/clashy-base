@@ -3,11 +3,9 @@
 # signed here (USDC permits, forwarder requests) is valid on Base mainnet. Port 8762. A block every second keeps the
 # chain clock current, so price windows are checked against real time.
 set -euo pipefail
-PORT="${CLASHY_FORK_PORT:-8762}"
-set -- --chain-id 31337
+args=(--base --fork-url "${BASE_RPC_URL:-https://mainnet.base.org}" --chain-id 31337)
 if [[ "${CLASHY_REPLAY_FORK:-0}" == 1 ]]; then
-  # Same real Base block as the Foundry suite, with the timestamp from its header.
-  set -- "$@" --fork-block-number 61376179 --timestamp 1795465611
+  args+=(--fork-block-number 61376179 --timestamp 1795465611)
 fi
-exec "${HOME}/.foundry/bin/base-anvil" --fork-url "${BASE_RPC_URL:-https://mainnet.base.org}" "$@" \
-  --port "$PORT" --host 127.0.0.1 --silent --prune-history --block-time 1
+exec "${CLASHY_ANVIL_BIN:-${HOME}/.foundry/bin/base-anvil}" "${args[@]}" \
+  --port "${CLASHY_FORK_PORT:-8762}" --host "${CLASHY_FORK_HOST:-127.0.0.1}" --silent --prune-history --block-time 1 "$@"

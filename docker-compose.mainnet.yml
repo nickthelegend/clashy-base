@@ -14,6 +14,7 @@ services:
         bind: { create_host_path: false }
       - relay-data:/app/packages/relay/.data
     environment:
+      CLASHY_REPLAY_FORK: "0"
       CLASHY_RPC: ${CLASHY_RPC:-https://mainnet.base.org}
       CLASHY_PUBLIC_RPC: ${CLASHY_PUBLIC_RPC:-https://mainnet.base.org}
       CLASHY_DEPLOYMENT: /app/deployments/base.json

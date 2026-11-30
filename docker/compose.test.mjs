@@ -26,12 +26,22 @@ test('the default launch uses a fresh fork without demo activity or mainnet wall
   assert.deepEqual(Object.keys(services).sort(), ['chain', 'deploy', 'relay', 'social', 'web']);
   assert.equal(services.relay.environment.CLASHY_RPC, 'http://chain:8762');
   assert.equal(services.relay.environment.CLASHY_DEPLOYMENT, '/app/deployments/fork.json');
+  assert.equal(services.chain.environment.CLASHY_REPLAY_FORK, '0');
+  assert.equal(services.relay.environment.CLASHY_REPLAY_FORK, '0');
   assert.ok(!('CLASHY_RELAYER_KEY' in services.relay.environment));
   assert.equal(services.relay.depends_on.deploy.condition, 'service_completed_successfully');
 });
 
+test('the opt-in archive launch gives the chain and the relay the same clock mode', () => {
+  const result = config(false, { ...settings, CLASHY_REPLAY_FORK: '1' });
+  assert.equal(result.status, 0, result.stderr);
+  const { services } = JSON.parse(result.stdout);
+  assert.equal(services.chain.environment.CLASHY_REPLAY_FORK, '1');
+  assert.equal(services.relay.environment.CLASHY_REPLAY_FORK, '1');
+});
+
 test('mainnet launches HTTPS and builds the web app with only public settings', () => {
-  const result = config(true);
+  const result = config(true, { ...settings, CLASHY_REPLAY_FORK: '1' });
   assert.equal(result.status, 0, result.stderr);
   const { name, services } = JSON.parse(result.stdout);
   assert.equal(name, 'clashy-mainnet');
@@ -40,6 +50,7 @@ test('mainnet launches HTTPS and builds the web app with only public settings', 
   const deployment = services.relay.volumes.find((v) => v.target === '/app/deployments/base.json');
   assert.ok(deployment.read_only && !deployment.bind.create_host_path);
   assert.equal(services.relay.environment.CLASHY_DESK_LIVE, '0');
+  assert.equal(services.relay.environment.CLASHY_REPLAY_FORK, '0');
   assert.equal(services.web.build.args.NETWORK, 'mainnet');
   assert.equal(services.web.build.args.CLASHY_REAL_MONEY, '0');
   assert.equal(services.web.build.args.EXPO_PUBLIC_CLASHY_BUILDER_CODE, settings.CLASHY_BUILDER_CODE);

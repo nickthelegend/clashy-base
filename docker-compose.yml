@@ -20,6 +20,7 @@ services:
     build: { context: ., dockerfile: docker/fork/Dockerfile }
     image: clashy-base-fork
     environment:
+      CLASHY_REPLAY_FORK: ${CLASHY_REPLAY_FORK:-0}
       BASE_RPC_URL: ${BASE_RPC_URL:-https://mainnet.base.org}
     ports: ["127.0.0.1:8762:8762"]
     healthcheck:
@@ -44,6 +45,7 @@ services:
     build: { context: ., dockerfile: packages/relay/Dockerfile }
     environment:
       CLASHY_RPC: http://chain:8762
+      CLASHY_REPLAY_FORK: ${CLASHY_REPLAY_FORK:-0}
       CLASHY_UPSTREAM_RPC: ${CLASHY_UPSTREAM_RPC:-https://base-rpc.publicnode.com}
       CLASHY_DEPLOYMENT: /app/deployments/fork.json
       CLASHY_PUBLIC_RPC: http://127.0.0.1:8762
