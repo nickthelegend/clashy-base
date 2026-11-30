@@ -84,9 +84,9 @@ class Refused extends Error { status = 400; }
 const BLOCKED = new Set(['US', 'PR', 'GU', 'VI', 'AS', 'MP', 'UM']);
 /** On mainnet the relay must sit behind a proxy that sets the visitor's country (Cloudflare's CF-IPCountry); with no
  *  country it refuses money moves rather than guess. On the fork it trusts the header when one is present. */
-const GEOFENCE = (process.env.CLASHY_GEOFENCE ?? (IS_FORK ? 'header' : 'strict')) as 'off' | 'header' | 'strict';
+const GEOFENCE = (IS_FORK ? process.env.CLASHY_GEOFENCE ?? 'header' : 'strict') as 'off' | 'header' | 'strict';
 function countryOf(req: IncomingMessage): string | null {
-  const h = req.headers['cf-ipcountry'] ?? req.headers['x-vercel-ip-country'] ?? req.headers['x-clashy-country'];
+  const h = req.headers['cf-ipcountry'] ?? (IS_FORK ? req.headers['x-vercel-ip-country'] ?? req.headers['x-clashy-country'] : undefined);
   const c = (Array.isArray(h) ? h[0] : h)?.trim().toUpperCase();
   return c && /^[A-Z]{2}$/.test(c) && c !== 'XX' ? c : null;
 }
@@ -287,6 +287,7 @@ createServer(async (req, res) => {
     }
     if (req.method === 'GET' && url.pathname === '/geo') {
       const c = countryOf(req);
+      res.setHeader('cache-control', 'private, no-store');
       return send(res, 200, { country: c, blocked: GEOFENCE !== 'off' && (c ? BLOCKED.has(c) : GEOFENCE === 'strict'), mode: GEOFENCE });
     }
     if (req.method === 'POST' && url.pathname === '/relay') { geoCheck(req); return send(res, 200, await relay(await readBody(req))); }

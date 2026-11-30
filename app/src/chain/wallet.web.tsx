@@ -5,7 +5,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { PrivyProvider, usePrivy, useWallets, useFundWallet } from '@privy-io/react-auth';
 import { createWalletClient, custom, getAddress, type Address, type EIP1193Provider } from 'viem';
-import { IS_MAINNET, REAL_MONEY, getInfo, type WalletSigner } from './client';
+import { IS_MAINNET, REAL_MONEY, getInfo, readGeo, type WalletSigner } from './client';
+import { checkBaseAccountRegion } from './play-access';
 import { sendCallsVia } from './base-account';
 import { DeviceWallet, WalletCtx, useWallet, type WalletState } from './walletCore';
 
@@ -39,7 +40,11 @@ function PrivyBridge({ children }: { children: ReactNode }) {
       const address = getAddress(wallet.address);
       if (wallet.walletClientType === 'base_account') {
         const s = providerSigner(p as EIP1193Provider, address, 'base_account', 'Base Account', () => getAccessToken());
-        setSigner({ ...s, sendCalls: async (calls) => sendCallsVia(p as EIP1193Provider, address, (await getInfo()).chainId, calls) });
+        setSigner({ ...s, sendCalls: async (calls) => {
+          const { chainId } = await getInfo();
+          if (chainId === 8453) checkBaseAccountRegion(await readGeo());
+          return sendCallsVia(p as EIP1193Provider, address, chainId, calls);
+        } });
       } else setSigner(providerSigner(p as EIP1193Provider, address, 'privy', user.email?.address ?? user.google?.email ?? 'Privy wallet', () => getAccessToken()));
     }).catch(() => alive && setSigner(null));
     return () => { alive = false; };

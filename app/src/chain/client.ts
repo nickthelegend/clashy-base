@@ -6,6 +6,7 @@
 //
 // Money is USDC. A player's wallet holds USDC and nothing else: the player signs typed data (an ERC-2771 forward
 // request, and a USDC permit when a move takes a stake) and Clashy's relay sends it and pays the gas.
+import { checkPlayAccess, type Region } from './play-access';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   createPublicClient, defineChain, encodeAbiParameters, encodeFunctionData, getAddress, http, keccak256, parseSignature, toHex,
@@ -177,6 +178,7 @@ const PERMIT_TYPES = {
  */
 export async function act<K extends ContractKey>(signer: WalletSigner, k: K, functionName: string, args: readonly unknown[], opts: { value?: bigint; usdc?: bigint } = {}): Promise<string> {
   const [c, d] = await Promise.all([chainClient(), getInfo()]);
+  checkPlayAccess(d.chainId, REAL_MONEY, k, functionName);
   const to = d[k] as Address;
   const data = encodeFunctionData({ abi: ABI[k] as Abi, functionName, args });
   if (signer.sendCalls) {
@@ -213,10 +215,10 @@ export async function act<K extends ContractKey>(signer: WalletSigner, k: K, fun
 }
 
 /** Whether the relay blocks money moves from where this player is (the US geofence), and the country it saw. */
-export async function readGeo(): Promise<{ country: string | null; blocked: boolean }> {
+export async function readGeo(): Promise<Region> {
   const r = await fetch(`${NET.sponsor}/geo`);
   if (!r.ok) throw new Error(`the relay answered HTTP ${r.status}`);
-  return (await r.json()) as { country: string | null; blocked: boolean };
+  return (await r.json()) as Region;
 }
 
 /** The Entropy roll fee (wei) the relay pays with a join or a Royale roll. */
@@ -225,6 +227,7 @@ export const rollFee = async () => BigInt((await getInfo()).rollFee);
 /** Withdraw: sends `amount` USDC to any Base address with an EIP-3009 authorization the player signs; the relay pays gas. */
 export async function sendUsdc(signer: WalletSigner, to: Address, amount: number): Promise<string> {
   const d = await getInfo();
+  checkPlayAccess(d.chainId, REAL_MONEY, 'usdc', 'transfer');
   const value = BigInt(Math.round(amount * USDC));
   if (value <= 0n) throw new Error('Enter an amount above 0');
   if (same(to, signer.address)) throw new Error('That is your own wallet');
