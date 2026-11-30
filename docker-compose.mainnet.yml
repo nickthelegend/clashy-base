@@ -7,7 +7,11 @@ services:
   relay:
     depends_on: !reset {}
     volumes: !override
-      - ./deployments/base.json:/app/deployments/base.json:ro
+      - type: bind
+        source: ./deployments/base.json
+        target: /app/deployments/base.json
+        read_only: true
+        bind: { create_host_path: false }
       - relay-data:/app/packages/relay/.data
     environment:
       CLASHY_RPC: ${CLASHY_RPC:-https://mainnet.base.org}
