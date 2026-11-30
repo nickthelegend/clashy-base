@@ -3,8 +3,7 @@
 Rules read on Nov 23–24 2026: https://www.base.org/stocksmaxxing and https://www.base.org/stocksmaxxing/rules. The
 partner prize terms, each with its source, are in `grokbot/research/base-stocksmaxxing/clashy-base-partners.md`.
 
-**Nothing has been submitted or posted.** Nick publishes the X post and fills in the form himself. No repository is
-public, and no remote was added.
+**Nothing has been submitted or posted.** Nick publishes the X post and fills in the form himself. The public repository is linked below.
 
 | Field | Value / Nick's action |
 |---|---|
@@ -40,8 +39,7 @@ Coinbase's tokenized stocks through Uniswap.
 
 Each squad has a daily clash goal and a pot: hit it and the pot splits, miss it and a fifth burns.
 
-Every practice game also takes a real trade on Base while you play: a long or short becomes a Veranta perp, a stock call
-buys the Coinbase B20 stock on Uniswap v3, and both close with the round. The result card shows every transaction.
+Each game sends its call to Clashy’s desk for a Veranta perp. Stock longs can buy the Coinbase stock on Uniswap v3. The desk carries the risk. Players see transaction receipts or the reason a leg could not fill.
 
 Built on Base: USDC, Pyth Pro, Pyth Entropy, Veranta, Coinbase tokenized stocks, Uniswap v3, ERC-2771.
 

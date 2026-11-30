@@ -1,4 +1,4 @@
-# Clashy on Base: judged against the event's own rubric (Nov 29 2026, round 2)
+# Clashy on Base: judged against the event's own rubric (Dec 1 2026)
 
 Event: Base Stocks Maxxing, track **Meme and Community Economies** ($61,000 in prizes), due **Dec 12 2026, 23:59 UTC**
 (base.org/stocksmaxxing, read Nov 29).
@@ -16,12 +16,12 @@ Base's own announcement (X thread, Nov 5 2026: x.com/base/status/211828238443702
 The Official Rules (§7) weight criteria equally unless the Quest Page sets other weights. The Quest Page doesn't list
 them, so the 50/25/25 split is Base's announcement, not rule text. §13: manipulating traction metrics disqualifies.
 
-## Score today (Nov 29, round 2; nothing on mainnet yet)
+## Score today (Dec 1, before mainnet)
 
 | Criterion | Score | Why |
 |---|---|---|
 | Traction (50%) | **0/10** | No mainnet deploy, so there is no on-chain usage to verify. Everything so far ran on forks. |
-| Product (25%) | **8/10** | Every game is now a real perp. Base's own pieces are wired. One `docker compose up` runs the stack. See below. |
+| Product (25%) | **8/10** | All 32 engines request a desk trade. Actual fills depend on the venue, budget and signed prices. The fork and production hosting configurations each resolve with one Compose command. See below. |
 | Build in public (25%) | **3/10** | The repo is public as of Nov 29 (github.com/nickthelegend/clashy-base), with dated commits. There are no dated X posts tagging @buildonbase yet; posting is Nick's call. |
 | **Weighted** | **~2.8/10** | Half the score is traction, and traction starts at the deploy. Nothing else can lift it to 9 before launch. |
 
@@ -42,8 +42,7 @@ What the product score rests on, all reproducible from this repo:
 - Prices are signed Pyth Pro updates checked on chain, each step inside its time window.
 - The meme mechanic in one line: hit the squad's daily clash goal and the pot splits; miss it and a fifth burns
   (`ClashySquadPot`).
-- Every game takes a real trade on Base, a Veranta perp first (the Coinbase B20 stock on Uniswap v3 only when the stock
-  perp is closed). Fork e2e: one round per engine plus the clash and Royale mirrors, each read back from chain.
+- Every engine requests a Veranta perp first. A stock long can take the B20 fallback when the perp is unavailable or too expensive. A refused leg carries its reason. The Nov 29 fork suite exercised one sample lineup per engine and the duel and Royale mirrors.
 - Tests on forks of Base mainnet:
   - 34/34 contract tests;
   - the relay end-to-end;
@@ -53,7 +52,7 @@ What the product score rests on, all reproducible from this repo:
   each wallet its share, writes the proof file, fills the README table and sweeps the deployer.
 
 Added in round 2 (Nov 29):
-- **Every game takes a real perp.**
+- **Perp routing for every engine.**
   - Perps come first; stocks use Veranta's stock perps while US markets are open.
   - Calls with no direction follow the market's last minute of signed prices, and the note says which way.
   - The keeper mirrors 1v1 clashes, Royale tables and squad-war positions with real Veranta perps from Clashy's desk.
@@ -63,7 +62,7 @@ Added in round 2 (Nov 29):
   - Basenames on profiles.
   - x402 for the signed price tape, settled by the relay.
   - Key-gated pieces say "Setup required".
-- **Docker.** One `docker compose up` runs the fork, deploy, relay, seed, social and web. There is a mainnet
+- **Docker.** One `docker compose up` runs the fork, deploy, relay, social and web. There is a mainnet
   override, and docs/SYSTEM-DESIGN.md covers components, data flow, failure modes and the scaling path.
 - **The repo is public**, after a full-history secrets audit.
 
@@ -79,6 +78,14 @@ What keeps the product score from 9:
 - The demo film isn't rendered. The draft is `research/films/clashy-base/FILM-DRAFT-TRADES.md` in the grokbot
   workspace.
 - Phones need the Privy Expo build. Until then, mainnet play is web only.
+
+## Evidence added Dec 1
+
+- The desk budgets the final collateral for each leg, including a pair minimum or a B20 fallback. Concurrent requests for one run ID enter the same queue before the duplicate check.
+- The Base Account path checks the relay’s region decision immediately before requesting a mainnet batch. The app checks its real-money switch before signing a new stake or investment. The wallet checks every returned receipt before reporting success. These controls cover moves submitted through Clashy. The public contracts are permissionless. Live Base Account and Paymaster receipts still need Nick’s configured deployment.
+- The fork launches with empty activity. The mainnet Compose override builds the web app with public settings and starts Caddy, web, relay and social. Configuration tests cover both service sets and missing settings. A production HTTPS launch still needs hosting and DNS.
+- `/stats` labels the deployment and fork origin. `playingWallets` deduplicates duel participants, Royale entrants and squad-pot entrants. Profile-only wallets stay in the broader `wallets` total. Duel and Royale stakes and payouts use contract events. Squad-pot entries, claims and burns are reported separately.
+- An x402 buyer gets the price snapshot available before payment. The relay refuses payment when there are no recent signed updates. Verification results and the remaining price-feed dependency are in [TESTING.md](../TESTING.md).
 
 ## Score after the launch (Nick funds one address and runs one command)
 

@@ -43,9 +43,9 @@ the repo root.
    docker compose -f docker-compose.yml -f docker-compose.mainnet.yml up -d --build
    ```
    Compose builds the mainnet web app and starts HTTPS, the relay and the social server.
-   And run the smoke test:
+   On the VM, run the smoke test against the loopback relay. Cloudflare sets the actual visitor’s country on public requests.
    ```bash
-   node packages/relay/src/golive.ts smoke --relay https://<domain>/relay
+   node packages/relay/src/golive.ts smoke --relay http://127.0.0.1:8797
    ```
    Details: docs/MAINNET.md, steps 6 to 8.
 7. **Background trades** (your go): set `CLASHY_DESK_LIVE=1` on the server and restart the relay. They are capped at
@@ -98,7 +98,7 @@ Why Clashy fits:
 |---|---|
 | Built on, or meaningfully integrated with, Base | Base only: Veranta perps, Uniswap v3, Coinbase's B20 stocks, Pyth on Base, USDC |
 | "projects that enable trading for US users are not eligible" | US geofence in the relay (strict on mainnet: no country header, no money moves) |
-| Testnet entries are fine ("Testnet Submissions will not be judged less favorably") | Everything is proven on a local fork of Base mainnet; mainnet is BLOCKED on your wallets and your go (docs/MAINNET.md) |
+| Testnet entries are fine ("Testnet Submissions will not be judged less favorably") | Core game settlement and desk routing have fork evidence. Mainnet play needs your funded deployer and approval. Base Account sponsorship needs a live wallet receipt. |
 | No claim of endorsement by Base, a partner, a token issuer or a listed company | Copy names venues as sources only |
 | Comply with securities, derivatives, gaming and prediction-market laws | Practice money in games. The background trades come from Clashy's own desk wallet, not the player's |
 | A token launched Aug 5 to Nov 4 is a different category | Clashy has no token |
@@ -108,8 +108,7 @@ Why Clashy fits:
 
 What you asked for: "we gotta take trades and make sure it takes trades in the back when we play games".
 
-- **What happens:** every practice game now opens a real position on Base that matches the round's call, sized by the
-  stake, and closes it when the round ends. The result screen shows each transaction.
+- **What happens:** each game requests a position matching its call and asks the desk to close at the bell. A missing signed price, insufficient budget or unavailable venue can leave a leg unfilled. The result screen shows each transaction.
 - **Where each call goes:**
   - a long or short → a **Veranta** (formerly Avantis) perp;
   - a long on a Coinbase stock → the listed perp when open and affordable, otherwise the **B20 stock** through **Uniswap v3** if the remaining budget covers it;

@@ -1,7 +1,7 @@
 # Clashy on Base: system design (Nov 29 2026)
 
 Clashy is a PvP trading game on Base. Players clash on live prices (1v1 duels, Royale tables, squad wars, 150 practice
-games). Every game also takes a real perp trade on Base in the background, so a stake earns real PnL. Players hold only
+games). Each game requests a desk-funded perp. Stock longs can use a Coinbase stock token, and unfillable legs report why. Players hold only
 USDC: Clashy's relay pays their gas.
 
 ## Components
@@ -19,7 +19,7 @@ The relay's parts:
 - **forwarder relay:** ERC-2771 forward requests plus USDC permits; the relay pays gas and Entropy fees.
 - **keeper:** starts, knocks out and settles games with signed Pyth Pro prices.
 - **tape:** reads the Pyth Pro updates Veranta's keepers post on Base about every 0.4 s.
-- **desk:** a real Veranta perp behind every game.
+- **desk:** routes each game’s call to Veranta or a supported stock fallback and records fills and refusals.
 - **x402:** the paid signed-price tape.
 - **Basenames:** lookup.
 - **Builder Code:** attribution on every transaction it sends.

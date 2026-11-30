@@ -7,6 +7,16 @@ clients, stub RPCs or fake prices:
 - **Randomness:** the real Pyth Entropy `0x6E7D…81bb`.
 - **Stocks:** Coinbase's B20 stock tokens, traded in their live Uniswap v3 pools.
 
+## December verification
+
+The fork and mainnet Compose graphs can be checked without a Docker daemon or image pulls with `node --test docker/compose.test.mjs`. The access-switch and paid-tape tests use `node --test packages/relay/test/play-access.test.ts packages/relay/test/tape-sale.test.ts`.
+
+For live fork tests, signed prices depend on the updates other apps publish. **BLOCKED for reliable live windows without `CLASHY_PYTH_PRO_KEY`**. On the Dec 1 local run, the duel missed its entry window, Royale missed its round window, and the desk suite stopped in setup waiting for signed BTC and ETH prices. The revised x402 handler checks the sale snapshot before settling USDC.
+
+For an archive run, export `CLASHY_REPLAY_FORK=1` for `scripts/fork.sh`, the relay and the test processes, then use the same deploy and test commands. Start a fresh chain. The fork starts at Base block 61,376,179, the block used by the contract tests. The tape reads subsequent transactions from Base’s archive RPC and releases them when the fork reaches their original block timestamps. `/info` labels the source. Veranta’s builder and pair availability are queried when the test runs. The x402 test checks the signed bytes against the original Base transaction. Fork fills use the impersonated operator.
+
+## Previous runs
+
 Counts below are from real runs on Nov 24–29 2026.
 
 | Suite | Command | Result |

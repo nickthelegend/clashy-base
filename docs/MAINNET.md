@@ -181,7 +181,10 @@ Phones need the Privy Expo build. Until then, the phone app shows "Setup require
 ## 8. Smoke test
 
 ```bash
-node packages/relay/src/golive.ts smoke --relay https://<CLASHY_DOMAIN>/relay
+# On the VM, exercise the three country cases directly on the loopback-only relay.
+node packages/relay/src/golive.ts smoke --relay http://127.0.0.1:8797
+# From outside, check that HTTPS reaches the relay and Cloudflare supplies your actual region.
+curl --fail "https://${CLASHY_DOMAIN}/relay/geo"
 ```
 
 Expected results:

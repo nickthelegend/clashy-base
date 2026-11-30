@@ -31,7 +31,7 @@ Video: _slot for the demo film (Nick records and posts it on X, tagging @buildon
 | Test counts and commands | [TESTING.md](TESTING.md) |
 | Self-judging on the event's rubric | [docs/JUDGE.md](docs/JUDGE.md) |
 
-## Status (Nov 29 2026)
+## Status (Dec 1 2026)
 
 - **Everything runs on a local fork of Base mainnet.** It uses real USDC, the real Pyth Pro verifier, real signed prices
   read from Base mainnet, the real Pyth Entropy contract, and real Uniswap pools for Coinbase's tokenized stocks.
@@ -46,17 +46,16 @@ Video: _slot for the demo film (Nick records and posts it on X, tagging @buildon
   a background-trade round on each venue, and the sweep. [docs/MAINNET.md](docs/MAINNET.md) has every step;
   [docs/NICK.md](docs/NICK.md) is the short list of Nick's steps.
 - **Tests:** 34/34 contract tests on the fork (the squad pot included), 4/4 relay tests against the running stack (end to end plus the US
-  geofence), 36/36 background-trade tests (one round per engine, read back from chain), and 4/4 social server tests.
+  geofence), 37/37 background-trade tests in the Nov 29 run (one round per engine, read back from chain), and 4/4 social server tests.
   [TESTING.md](TESTING.md) has the real counts and commands.
 - **US players are blocked** from anything with real money (the event's rule). The relay refuses every money move
   from the US and its territories (HTTP 451), going by the proxy's country header (Cloudflare's CF-IPCountry). On
   mainnet it fails closed when no country is present. `/geo` tells the app, which shows why. The game copy and the
   responsible-play floor are unchanged from Clashy: 18+, daily stake limit, breaks.
 
-## Every game takes a real perp (Nov 27; every game since Nov 29)
+## How each game trades on Base
 
-Play any game and Clashy's desk takes the same call on Base in the background, a real perp first, so the stake earns
-real PnL. The trade closes with the round, and the result screen shows every transaction
+Each game asks Clashy's desk to trade its call on Base. Veranta perps come first. Stock longs can buy the underlying token, and a leg without a working venue or a timely signed price shows its setup reason. Clashy funds the trade and carries its P&L. The result screen shows the transactions
 ([screenshot](docs/screens/trade-card-375.jpg)).
 
 | The game's call | The trade on Base |
@@ -90,6 +89,10 @@ real PnL. The trade closes with the round, and the result screen shows every tra
 | **CDP** | The Paymaster above. CDP's hosted x402 facilitator isn't used: the relay settles itself | – | Paymaster: Setup required |
 | **Coinbase B20 stocks, Uniswap v3, Pyth Pro on Base, Veranta** | Stock legs, signed prices, perps | `desk.ts`, `tape.ts`, the contracts | Works on the fork |
 | **The Meme track's partners** (Stonks, o1, Feel.cash, Hydropump, BaseStonk, Bankr) | Not used: each needs a token launched on its launchpad, and Clashy launches no token | – | Nick's call |
+
+## How judges can verify usage
+
+`GET /relay/stats` on the hosted app (`/stats` on the local relay) gives the deployment name, chain ID and scanned block range. A fork or rehearsal reports `forkOf: 8453`. `playingWallets` counts each distinct duel participant, Royale entrant or squad-pot entrant once. The broader `wallets` total also includes profile and social activity. `usdc.staked` counts gross duel stakes and Royale entries, including stakes later refunded. `squadPot` reports entries, USDC claimed and USDC burned. The desk’s Veranta orders do not add player wallets to these totals.
 
 ## What runs where
 
