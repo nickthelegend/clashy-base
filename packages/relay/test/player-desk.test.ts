@@ -9,7 +9,7 @@ import { createPlayerDesk } from '../src/player-desk.ts';
 import { ADDR, chainFor } from '../src/config.ts';
 import { deskAuthMessage } from '../../../app/src/chain/desk-auth.ts';
 import { readLiveTape } from '../src/simulate-mainnet.ts';
-import { ingestTapeUpdate, runTape } from '../src/tape.ts';
+import { ingestTapeUpdate, runTape, newest, tapeTime, tapeMarks } from '../src/tape.ts';
 const rpc = process.env.CLASHY_RPC ?? 'http://127.0.0.1:8762';
 const chain = chainFor(31337, rpc);
 const pub = createPublicClient({ chain, transport: http(rpc, { retryCount: 0, timeout: 5000 }) });
@@ -35,18 +35,34 @@ test('expired proofs cannot reserve a wallet’s cap or record a trade', async (
   assert.equal(desk.get(body.run), null);
 });
 
-test('player signs unsigned endpoint opens and closes on each venue; foreign recording and caps are refused', { timeout: 240_000 }, async () => {
+test('player signs unsigned endpoint opens and closes on each venue; foreign recording and caps are refused', { timeout: 360_000 }, async () => {
   assert.equal(await pub.getChainId().catch(() => { throw new Error('Setup required: exclusive chain lock and local Base fork on chain 31337 at ' + rpc); }), 31337);
   // A signing key is generated only after the fork's chain id has been checked. It is never written or printed.
   const player = privateKeyToAccount(generatePrivateKey());
   const wallet = createWalletClient({ account: player, chain, transport: http(rpc) });
-  const upstream = process.env.CLASHY_UPSTREAM_RPC ?? 'https://mainnet.base.org';
-  (await readLiveTape(upstream)).forEach(ingestTapeUpdate);
+  const upstream = process.env.CLASHY_UPSTREAM_RPC ?? 'https://base-rpc.publicnode.com';
+  if (process.env.CLASHY_REPLAY_FORK !== '1') (await readLiveTape(upstream)).forEach(ingestTapeUpdate);
   void runTape(upstream, { forkRpc: rpc });
   await pub.request({ method: 'anvil_setBalance' as never, params: [player.address, '0x2386f26fc10000'] as never });
   const slot = keccak256(encodeAbiParameters([{ type: 'address' }, { type: 'uint256' }], [player.address, 9n]));
   await pub.request({ method: 'anvil_setStorageAt' as never, params: [ADDR.usdc, slot, pad(toHex(100_000_000n))] as never });
   const relay = process.env.CLASHY_RELAY ?? 'http://127.0.0.1:8797';
+  const waitForReplay = async () => {
+    const until = Date.now() + 120_000;
+    let last = '';
+    while (Date.now() < until) {
+      const info = await (await fetch(`${relay}/info`)).json() as { tape: { marks: Record<string, { ts: number }> } };
+      const block = await pub.getBlock();
+      const u = newest(2);
+      const localAge = u ? tapeTime() - u.tsMicros / 1000 : Infinity;
+      const relayAge = Number(block.timestamp) * 1000 - (info.tape.marks['2']?.ts ?? 0);
+      last = `local age ${(localAge / 1000).toFixed(3)} s, relay age ${(relayAge / 1000).toFixed(3)} s${tapeMarks().error ? `; ${tapeMarks().error}` : ''}`;
+      if (localAge >= 0 && localAge <= 10_000 && relayAge >= 0 && relayAge <= 10_000) return;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    throw new Error(`Setup required: both replay readers need a signed ETH update within the fork’s last 10 s (${last})`);
+  };
+  await waitForReplay();
   const request = async (action: string, body: Record<string, unknown>) => {
     const payload = { ...body, trader: player.address }, expires = Date.now() + 60_000;
     const signature = await player.signMessage({ message: deskAuthMessage(action, 31337, payload, expires) });
@@ -92,6 +108,7 @@ test('player signs unsigned endpoint opens and closes on each venue; foreign rec
     return { ...body, auth: { address: account.address, expires, signature: await account.signMessage({ message: deskAuthMessage(action, 31337, body, expires) }) } };
   };
   try {
+    await waitForReplay();
     const reserved = await desk.build(await authBody('build', { run: capRun, game: 'cap', legs: [{ sym: 'ETH', side: 'long' }], usd: 40 }));
     assert.ok(!reserved.legs[0]!.setup, reserved.legs[0]!.setup ?? 'real capped build');
     assert.equal(reserved.legs[0]!.usd, 10);

@@ -5,7 +5,7 @@
 //   node --test test/desk.test.ts
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPublicClient, encodeAbiParameters, http, keccak256, pad, parseAbi, toHex, type Hex } from 'viem';
@@ -13,6 +13,10 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { chainFor, ADDR, STOCKS } from '../src/config.ts';
 import { runTape, newest, tapeTime, tapeUpdates } from '../src/tape.ts';
 import { createDesk, VRT, vrtAbi, type OpenLeg } from '../src/desk.ts';
+import { GAMES } from '../../../app/src/games/catalog.ts';
+import { gameMarkets, gameLineup } from '../../../app/src/games/pools.ts';
+import { loadQuizCoins, type QuizCoin } from '../../../app/src/games/quiz-pool.ts';
+import { mkt } from '../src/mkt.ts';
 import { ENGINE_TRADE } from '../../../app/src/games/kit/trade.ts';
 
 const RPC = process.env.CLASHY_RPC ?? 'http://127.0.0.1:8762';
@@ -22,15 +26,20 @@ const dir = mkdtempSync(join(tmpdir(), 'clashy-desk-'));
 const desk = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: true, keyPath: join(dir, 'key.json'), logPath: join(dir, 'runs.jsonl'), log: () => {} });
 const erc20 = parseAbi(['function balanceOf(address) view returns (uint256)']);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-/**
- * Lineups the engines roll from. The first market is crypto, since a one-leg short on a stock goes to Veranta's stock perp,
- * which only has signed prices during US market hours. Stocks come in as later legs (draft, picks) and in the route test.
- */
-const LINEUPS = [['ETH', 'BTC', 'NVDA'], ['BTC', 'ETH', 'AAPL'], ['ETH', 'NVDA', 'BTC']];
+const results: Record<string, unknown>[] = [];
+let quiz: QuizCoin[] = [];
+let quizError = '';
+const cachedMarket = async (path: string) => { const r = await fetch(`${process.env.CLASHY_RELAY ?? 'http://127.0.0.1:8797'}/mkt${path}`); if (!r.ok) throw new Error(`Market cache ${path}: HTTP ${r.status}`); return r.json(); };
+let markets: ReturnType<typeof gameMarkets> = [];
+const saveResults = () => { mkdirSync(new URL('../../../docs/proof/', import.meta.url), { recursive: true }); writeFileSync(new URL('../../../docs/proof/desk-e2e.json', import.meta.url), JSON.stringify({ generatedAt: new Date().toISOString(), replay: process.env.CLASHY_REPLAY_FORK === '1', results }, null, 2) + '\n'); };
 
 before(async () => {
-  await pub.getChainId().catch(() => { throw new Error(`No fork at ${RPC}: start it with bash scripts/fork.sh`); });
-  runTape(process.env.CLASHY_UPSTREAM_RPC ?? 'https://base-rpc.publicnode.com', { forkRpc: RPC });
+  assert.equal(await pub.getChainId().catch(() => { throw new Error(`No fork at ${RPC}: start it with bash scripts/fork.sh`); }), 31337, 'desk e2e signs only on the local chain-31337 fork');
+  const catalog = await mkt('/veranta/v2/pairs');
+  assert.equal(catalog.status, 200);
+  markets = gameMarkets(JSON.parse(catalog.body).data);
+  quiz = await loadQuizCoins((path) => cachedMarket(`/gecko${path}`), markets, true).catch((e: Error) => { quizError = e.message; return []; });
+  void runTape(process.env.CLASHY_UPSTREAM_RPC ?? 'https://base-rpc.publicnode.com', { forkRpc: RPC });
   for (let i = 0; i < 240 && !(newest(1) && newest(2)); i++) await sleep(500);
   assert.ok(newest(1) && newest(2), 'the Pyth-on-Base tape has signed BTC and ETH prices');
   // follow legs compare against the price a minute ago, so the tape needs a minute and a half of history first
@@ -73,10 +82,21 @@ async function checkClosed(l: OpenLeg) {
 const engines = Object.entries(ENGINE_TRADE);
 let traded = 0;
 for (const [i, [engine, t]] of engines.entries()) {
-  const legs = t.sample(LINEUPS[i % LINEUPS.length]!);
-  if (!legs.length) { test(`${engine}: sends no legs`, () => { assert.fail(`${engine} must send at least one leg (a call, or a follow leg)`); }); continue; }
+
   test(`${engine}: ${t.what} -> real trade on the fork, opened, read back, closed at the bell`, { timeout: 180_000 }, async () => {
-    const run = await desk.open({ run: `e2e-${engine}-${Date.now()}`, game: engine, legs, usd: 10 });
+    const games = GAMES.filter((g) => g.engine === engine);
+    const game = games[i % games.length]!;
+    const pool = gameLineup(game, markets, quiz);
+    const lineup = game.p?.pairs ? pool : [...pool.slice(i % Math.max(pool.length, 1)), ...pool.slice(0, i % Math.max(pool.length, 1))];
+    const legs = t.sample(lineup);
+    const record: Record<string, unknown> = { engine, game: game.id, lineup, requested: legs, opened: false, readBack: false, closed: false };
+    results.push(record); saveResults();
+    try {
+    assert.ok(lineup.length, `No eligible Veranta markets for ${game.id}${quizError ? `: ${quizError}` : ''}`);
+    const run = await desk.open({ run: `e2e-${engine}-${Date.now()}`, game: game.id, legs, usd: 10 });
+    record.legs = run.legs;
+    record.opened = run.legs.some((l) => !('setup' in l) && l.venue === 'veranta');
+    record.refused = run.legs.filter((l) => 'setup' in l); saveResults();
     assert.equal(run.legs.length, legs.length, 'every leg is accounted for');
     const open = run.legs.filter((l): l is OpenLeg => !('setup' in l));
     for (const l of run.legs) if ('setup' in l) assert.match(l.setup, /\S/, 'a refused leg says why');
@@ -89,10 +109,12 @@ for (const [i, [engine, t]] of engines.entries()) {
       assert.ok(l.venue === 'veranta' || /closed/.test(l.note ?? ''), `${l.market}: a perp, or a stock bought only because its perp is closed`);
       await checkOpen(l);
     }
+    record.readBack = true; saveResults();
     await sleep(2000); // the round
     const closed = await desk.close({ run: run.id });
     for (const l of closed.legs) if (!('setup' in l)) await checkClosed(l);
-    traded++;
+    record.closed = true; record.legs = closed.legs; traded++;
+    } catch (e) { record.reason = (e as Error).message; throw e; } finally { saveResults(); }
   });
 }
 
@@ -103,7 +125,9 @@ test('every engine with a direction traded, and every game opened a real perp', 
 
 test('a stock long is Veranta\'s stock perp while it is open, else the B20 stock on Uniswap with the reason; a market Veranta does not list is refused', { timeout: 120_000 }, async () => {
   const run = await desk.open({ run: `e2e-route-${Date.now()}`, game: 'route', legs: [{ sym: 'AAPL', side: 'long' }, { sym: 'NOTAMARKET', side: 'long' }], usd: 5 });
-  const [a, b] = run.legs as [OpenLeg, { setup: string }];
+  const [stockLeg, refused] = run.legs;
+  assert.ok(stockLeg && !('setup' in stockLeg), stockLeg && 'setup' in stockLeg ? stockLeg.setup : 'No stock route result');
+  const a = stockLeg as OpenLeg, b = refused as { setup: string };
   if (a.venue === 'veranta') assert.match(a.market, /AAPL/);
   else {
     assert.equal(a.token, STOCKS.find((s) => s.symbol === 'AAPL')!.token);

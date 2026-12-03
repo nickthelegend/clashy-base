@@ -73,15 +73,34 @@ export function decodeUpdates(input: string): { update: `0x${string}`; tsMicros:
 }
 
 type Rpc = (method: string, params: unknown[]) => Promise<unknown>;
-export function rpcClient(url: string): Rpc {
+export function rpcClient(url: string, timeoutMs = 15_000): Rpc {
   let id = 0;
   return async (method, params) => {
-    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }), signal: AbortSignal.timeout(15_000) });
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }), signal: AbortSignal.timeout(timeoutMs) });
     if (!r.ok) throw new Error(`${url} answered HTTP ${r.status}`);
     const j = (await r.json()) as { result?: unknown; error?: { message: string } };
     if (j.error) throw new Error(j.error.message);
     return j.result;
   };
+}
+
+/** One bounded JSON-RPC batch avoids a request per 200 ms Base block while replaying the archive. */
+export async function rpcBatch(url: string, calls: { method: string; params: unknown[] }[]): Promise<unknown[]> {
+  if (!calls.length) return [];
+  const body = JSON.stringify(calls.map((c, id) => ({ jsonrpc: '2.0', id, ...c })));
+  let r: Response | undefined;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(30_000) });
+      if (r.ok || r.status !== 429 && r.status < 500) break;
+      if (attempt === 2) break;
+    } catch (e) { if (attempt === 2) throw new Error(`${url} batch: ${(e as Error).message}`); }
+    await new Promise((res) => setTimeout(res, 1000 * 2 ** attempt));
+  }
+  if (!r?.ok) throw new Error(`${url} batch answered HTTP ${r?.status ?? 'unavailable'}`);
+  const result = await r.json() as { id: number; result?: unknown; error?: { message: string } }[];
+  if (!Array.isArray(result) || result.length !== calls.length) throw new Error('RPC batch returned an incomplete response');
+  return calls.map((_, id) => { const item = result.find((x) => x.id === id); if (!item || item.error) throw new Error(item?.error?.message ?? 'RPC batch missing response'); return item.result; });
 }
 
 const updates: TapeUpdate[] = [];
@@ -192,11 +211,16 @@ type TapeBlock = { number: string; timestamp: string; transactions: { hash: stri
 let replayTime: number | undefined;
 /** Wall clock for live data, or the actual local block time during a historical fork test. */
 export const tapeTime = () => replayTime ?? Date.now();
+/** Veranta must not see even a fractional future timestamp on a whole-second fork clock. */
+export const replayPriceReady = (u: Pick<TapeUpdate, 'tsMicros'>, nowMs: number) => u.tsMicros / 1000 <= nowMs;
 
-function ingest(blk: TapeBlock) {
+function ingest(blk: TapeBlock, nowMs?: number, deferred?: TapeUpdate[]) {
   for (const tx of blk.transactions) {
     if (!tx.input.includes(EVM_MAGIC)) continue;
-    for (const u of decodeUpdates(tx.input)) ingestTapeUpdate({ ...u, block: Number(blk.number), tx: tx.hash });
+    for (const u of decodeUpdates(tx.input)) {
+      const update = { ...u, block: Number(blk.number), tx: tx.hash };
+      if (deferred && !replayPriceReady(update, nowMs!)) deferred.push(update); else ingestTapeUpdate(update);
+    }
   }
   lastBlock = Number(blk.number);
 }
@@ -208,6 +232,7 @@ export async function runTape(upstreamRpc: string, opts: { log?: (s: string) => 
   const log = opts.log ?? (() => {});
   const replay = opts.forkRpc && process.env.CLASHY_REPLAY_FORK === '1' ? rpcClient(opts.forkRpc) : null;
   let pending: TapeBlock[] = [];
+  const deferred: TapeUpdate[] = [];
   if (replay) {
     if (Number(await replay('eth_chainId', [])) !== 31337) throw new Error('Archive replay requires a chain-31337 Anvil fork');
     const node = await replay('anvil_nodeInfo', []) as { forkConfig: { forkBlockNumber: number } };
@@ -239,11 +264,11 @@ export async function runTape(upstreamRpc: string, opts: { log?: (s: string) => 
         const local = await replay('eth_getBlockByNumber', ['latest', false]) as { timestamp: string };
         replayTime = Number(local.timestamp) * 1000;
         if (!pending.length) {
-          pending = await Promise.all(Array.from({ length: 12 }, (_, k) =>
-            rpc('eth_getBlockByNumber', [`0x${(lastBlock + 1 + k).toString(16)}`, true]) as Promise<TapeBlock>));
+          pending = await rpcBatch(upstreamRpc, Array.from({ length: 48 }, (_, k) => ({ method: 'eth_getBlockByNumber', params: [`0x${(lastBlock + 1 + k).toString(16)}`, true] }))) as TapeBlock[];
           if (pending.some((b) => !b)) { pending = []; throw new Error('Archive block unavailable'); }
         }
-        while (pending.length && Number(pending[0]!.timestamp) * 1000 <= replayTime) ingest(pending.shift()!);
+        while (pending.length && Number(pending[0]!.timestamp) * 1000 <= replayTime) ingest(pending.shift()!, replayTime, deferred);
+        for (let i = deferred.length - 1; i >= 0; i--) if (replayPriceReady(deferred[i]!, replayTime)) { ingestTapeUpdate(deferred[i]!); deferred.splice(i, 1); }
       } else {
         const head = Number(await rpc('eth_blockNumber', []));
         if (!lastBlock || head - lastBlock > 40) lastBlock = head - 6;
