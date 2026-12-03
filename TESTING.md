@@ -17,6 +17,53 @@ For live fork tests, signed prices depend on the updates other apps publish. **B
 
 For an archive run, export `CLASHY_REPLAY_FORK=1` for `scripts/fork.sh`, the relay and the test processes, then use the same deploy and test commands. Start a fresh chain. The fork starts at Base block 61,376,179, the block used by the contract tests. The tape reads subsequent transactions from Base’s archive RPC and releases them when the fork reaches their original block timestamps. `/info` labels the source. Veranta’s builder and pair availability are queried when the test runs. The x402 test checks the signed bytes against the original Base transaction. Fork fills use the impersonated operator.
 
+## December 3, 2026 — unsigned mainnet proof and player-signing changes
+
+**Partial verification, not an all-green fork run.** No signed mainnet transaction was created or sent, no mainnet signing key was loaded, no Docker image was built, and `.loom/` was unchanged.
+
+`node packages/relay/src/simulate-mainnet.ts` produced **153 records** (150 catalog games covering all 32 engines, plus three mirrors): **9 pass, 144 blocked**, **177 legs**. Twelve legs completed round trips: **10 Veranta perps and 2 B20 swaps**. Successful simulated inputs total **48.32 USDC**, simulated payouts **47.473714 USDC**. Per-call gas, actual parent block/time, positions, payout and individual refusal reasons are in `docs/proof/mainnet-sim.json`. The 155 proof tests validate successes and honest exceptions; they do not mean 155 successful trades.
+
+Preparatory unsigned simulations use a pinned actual parent to discover order IDs/net collateral. The final simulation replays the complete lifecycle in one `eth_simulateV1` call at `latest`, checks for counter races, and retries those races up to three times. The startup backfill sizes its history from actual block timestamps, including Base's subsecond blocks. No protocol code or oracle signature is replaced.
+
+`node --test --test-force-exit packages/relay/test/*.test.ts`: **167 pass, 45 fail, 0 skipped**. Every failure is a missing-stack setup/connection failure: the exclusive chain lock was already held by `orak-v4-solfork validator`, PID 14809, so ports 8762 (fork) and 8797 (relay) were unavailable. The new player open/close HTTP integration and cap/restart checks have **not executed against a fork**.
+
+| Relay file | Pass | Fail |
+|---|---:|---:|
+| `base-account.test.ts` | 2 | 0 |
+| `base.test.ts` | 0 | 2 |
+| `desk.test.ts` | 0 | 37 |
+| `e2e.test.ts` | 0 | 3 |
+| `geo.test.ts` | 0 | 2 |
+| `mainnet-run-doc.test.ts` | 2 | 0 |
+| `operator.test.ts` | 1 | 0 |
+| `play-access.test.ts` | 2 | 0 |
+| `player-desk.test.ts` | 3 | 1 |
+| `simulate-mainnet.test.ts` | 155 | 0 |
+| `tape-sale.test.ts` | 2 | 0 |
+
+Other checks:
+
+| Check | Result |
+|---|---|
+| `cd packages/relay && npm run test:desk` | 0 pass, 37 fail; fork setup unavailable |
+| Contract suites (`Fork.t.sol`, `Games.t.sol`, `SquadPot.t.sol`) | 0 run; **34 blocked** by the occupied machine-wide chain lock |
+| `cd server && node --test --test-concurrency=1 test/api.test.ts` | **4 pass, 0 fail** |
+| `node --test docker/compose.test.mjs` | **4 pass, 0 fail** |
+| `app/node_modules/.bin/tsc --noEmit -p app/tsconfig.json` | **pass** |
+| New relay files, tests and index with app aliases / Node types | **pass**; keeper uses a mutable local knockout cache instead of mutating a readonly chain-read tuple |
+| Expo web export (`EXPO_NO_DOTENV=1`, temporary Expo cache, two workers) | **pass**, `/tmp/clashy-web` |
+| Lint of changed app files with temporary ESLint 9 + Expo 58 config | 31 existing errors, 10 existing warnings; **0 added findings** against HEAD. New player-card and desk-client files have no findings |
+| Mechanical UI detector on changed screens/cards | **0 findings** |
+| `git diff --check` | **pass** |
+
+The ordinary `npm run lint` attempt was blocked first by Expo's read-only home cache, then by `ERR_PNPM_UNEXPECTED_STORE` while bootstrapping its missing ESLint dependencies. Temporary tooling in `/tmp` allowed comparison without changing project dependencies. Wallet signing and visual checks with a live relay remain unverified because the fork stack is unavailable. Base Account needs Nick's actual mainnet interaction; no mainnet transaction was signed to test it.
+
+The generated `docs/MAINNET-RUN.md` has 153 rows. Its live quote was **6000000 wei/gas** and **$1563.65/ETH** at 2026-12-03T14:27:27.587Z. Required coverage spend is **BLOCKED** by incomplete successful measurements. The measured coverage subset is **$0.099122194** in player execution gas/fees, **$0.780214** in simulated collateral loss and **$45.00** cumulative collateral. L1 data fees and wallet/paymaster overhead are excluded explicitly. `docs/proof/mainnet-run.json` is empty (`runs: []`); it will hold actual order/fill/close/close-fill hashes only.
+
+At hand-over the lock had transferred to `clashy-base-judge 2026-12-03T14:35:40Z stills (native fork stack)`. A final read-only check still found no relay on port 8797. That owner’s fork/lock was left untouched.
+
+**Git BLOCKED:** the sandbox makes `.git` read-only. `git add`/`git commit` failed with `Unable to create .../.git/index.lock: Operation not permitted`. No commits or push occurred. The hand-over directory contains separate A/B/C patches and the exact intended messages with the required trailer.
+
 ## Previous runs
 
 Counts below are from real runs on Nov 24–29 2026.

@@ -1,0 +1,89 @@
+{
+  "date": "2026-12-03",
+  "relay": {
+    "base-account.test.ts": {
+      "pass": 2,
+      "fail": 0
+    },
+    "base.test.ts": {
+      "pass": 0,
+      "fail": 2
+    },
+    "desk.test.ts": {
+      "pass": 0,
+      "fail": 37
+    },
+    "e2e.test.ts": {
+      "pass": 0,
+      "fail": 3
+    },
+    "geo.test.ts": {
+      "pass": 0,
+      "fail": 2
+    },
+    "mainnet-run-doc.test.ts": {
+      "pass": 2,
+      "fail": 0
+    },
+    "operator.test.ts": {
+      "pass": 1,
+      "fail": 0
+    },
+    "play-access.test.ts": {
+      "pass": 2,
+      "fail": 0
+    },
+    "player-desk.test.ts": {
+      "pass": 3,
+      "fail": 1
+    },
+    "simulate-mainnet.test.ts": {
+      "pass": 155,
+      "fail": 0
+    },
+    "tape-sale.test.ts": {
+      "pass": 2,
+      "fail": 0
+    }
+  },
+  "relayTotal": {
+    "pass": 167,
+    "fail": 45
+  },
+  "social": {
+    "pass": 4,
+    "fail": 0
+  },
+  "dockerCompose": {
+    "pass": 4,
+    "fail": 0
+  },
+  "contracts": {
+    "pass": 0,
+    "fail": 0,
+    "notRun": 34,
+    "reason": "The exclusive chain lock was held by orak-v4-solfork during test attempts, then transferred to clashy-base-judge 2026-12-03T14:35:40Z stills (native fork stack). No fork was started for this task."
+  },
+  "appTypecheck": "pass",
+  "newRelayAndIndexTypecheck": "pass",
+  "webExport": "pass",
+  "lint": {
+    "errors": 31,
+    "warnings": 10,
+    "newFindings": 0,
+    "reason": "Existing screen findings, reproduced against HEAD; temporary Expo-compatible lint tools were used because npm run lint cannot install into the existing pnpm setup."
+  },
+  "mainnetSimulation": {
+    "games": 153,
+    "passed": 9,
+    "blocked": 144,
+    "legs": 177,
+    "simulatedPayoutUsdc": 47.47371400000001
+  },
+  "signedMainnetTransactions": 0,
+  "gitCommits": {
+    "created": 0,
+    "reason": ".git is read-only; git add cannot create .git/index.lock"
+  },
+  "lockOwnerAtHandover": "clashy-base-judge 2026-12-03T14:35:40Z stills (native fork stack)"
+}
