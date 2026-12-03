@@ -1,0 +1,3381 @@
+{
+  "generatedAt": "2026-12-03T14:26:46.897Z",
+  "chainId": 8453,
+  "rpc": "https://mainnet.base.org",
+  "signed": false,
+  "tapeUpdates": 65,
+  "requestedUsd": 5,
+  "roundCapUsd": 10,
+  "preparation": "Unsigned prefix probes at a pinned real parent block discover order ids and net collateral; the final eth_simulateV1 replays and verifies the complete lifecycle at latest.",
+  "totals": {
+    "games": 153,
+    "passed": 9,
+    "blocked": 144,
+    "legs": 177,
+    "simulatedPayoutUsdc": 47.47371400000001
+  },
+  "entries": [
+    {
+      "game": "meme-sprint",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "cap-king",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "meme-beef",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "rug-radar",
+      "engine": "cashout",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "diamond-duel",
+      "engine": "cashout",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "peak-tap",
+      "engine": "snipe",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "dip-sniper",
+      "engine": "snipe",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "meme-mix",
+      "engine": "draft",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        },
+        {
+          "sym": "TOSHI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list TOSHI"
+        },
+        {
+          "sym": "DOGE",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed DOGE price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN; TOSHI: Setup required: Veranta doesn't list TOSHI; DOGE: Setup required: No signed DOGE price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "meme-podium",
+      "engine": "podium",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "vol-volley",
+      "engine": "range",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+        }
+      ],
+      "reason": "DEGEN: Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+    },
+    {
+      "game": "cap-clash",
+      "engine": "compare",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        },
+        {
+          "sym": "TOSHI",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list TOSHI"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN; TOSHI: Setup required: Veranta doesn't list TOSHI"
+    },
+    {
+      "game": "liquidity-lock",
+      "engine": "compare",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        },
+        {
+          "sym": "TOSHI",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list TOSHI"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN; TOSHI: Setup required: Veranta doesn't list TOSHI"
+    },
+    {
+      "game": "holder-high",
+      "engine": "compare",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        },
+        {
+          "sym": "TOSHI",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list TOSHI"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN; TOSHI: Setup required: Veranta doesn't list TOSHI"
+    },
+    {
+      "game": "cap-or-no-cap",
+      "engine": "capguess",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+        }
+      ],
+      "reason": "DEGEN: Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+    },
+    {
+      "game": "holder-hunch",
+      "engine": "capguess",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+        }
+      ],
+      "reason": "DEGEN: Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+    },
+    {
+      "game": "pump-or-dump",
+      "engine": "updown",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "mystery-meme",
+      "engine": "updown",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "moon-touch",
+      "engine": "touch",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "dump-dodge",
+      "engine": "survive",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "meme-madness",
+      "engine": "bracket",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "last-meme",
+      "engine": "elim",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "curve-kiss",
+      "engine": "guess",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "liq-line",
+      "engine": "cashout",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "knockout",
+      "engine": "ko",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "pyramid",
+      "engine": "addonce",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "flip",
+      "engine": "flip",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "leverage-ladder",
+      "engine": "cashout",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "safe-zone",
+      "engine": "survive",
+      "kind": "engine",
+      "pass": true,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "venue": "veranta",
+          "market": "ETH/USD",
+          "usd": 5,
+          "lev": 21,
+          "collateral": 4.95275,
+          "entry": 1562.1346728475,
+          "payout": 4.921551,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "open",
+              "gasUsed": "543450",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "fill",
+              "gasUsed": "1266877",
+              "value": "1"
+            },
+            {
+              "block": 2,
+              "call": "openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 3,
+              "call": "close",
+              "gasUsed": "463616",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "close fill",
+              "gasUsed": "891338",
+              "value": "1"
+            },
+            {
+              "block": 4,
+              "call": "closed openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "payout balance",
+              "gasUsed": "31182",
+              "value": "0"
+            }
+          ],
+          "block": 65586831,
+          "time": "2026-12-03T14:22:23.000Z"
+        }
+      ]
+    },
+    {
+      "game": "target-tap",
+      "engine": "touch",
+      "kind": "engine",
+      "pass": true,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "short",
+          "venue": "veranta",
+          "market": "ETH/USD",
+          "usd": 5,
+          "lev": 21,
+          "collateral": 4.952796,
+          "entry": 1561.8222771525,
+          "payout": 4.921547,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31158",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "open",
+              "gasUsed": "523514",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "fill",
+              "gasUsed": "1230003",
+              "value": "1"
+            },
+            {
+              "block": 2,
+              "call": "openTrades",
+              "gasUsed": "53680",
+              "value": "0"
+            },
+            {
+              "block": 3,
+              "call": "close",
+              "gasUsed": "463616",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "close fill",
+              "gasUsed": "896070",
+              "value": "1"
+            },
+            {
+              "block": 4,
+              "call": "closed openTrades",
+              "gasUsed": "53680",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "payout balance",
+              "gasUsed": "31158",
+              "value": "0"
+            }
+          ],
+          "block": 65586852,
+          "time": "2026-12-03T14:22:27.000Z"
+        }
+      ]
+    },
+    {
+      "game": "range-break",
+      "engine": "range",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: The tape has no ETH price from a minute ago yet, so there is no move to follow"
+        }
+      ],
+      "reason": "ETH: Setup required: The tape has no ETH price from a minute ago yet, so there is no move to follow"
+    },
+    {
+      "game": "double-down",
+      "engine": "addonce",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "wick-dodger",
+      "engine": "survive",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "micro-scalp",
+      "engine": "updown",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "liq-hunt",
+      "engine": "ko",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "side-switch",
+      "engine": "flip",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "max-pain",
+      "engine": "survive",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "rocket",
+      "engine": "cashout",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "gold-rush",
+      "engine": "cashout",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "GOLD",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "GOLD: Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "tightrope",
+      "engine": "range",
+      "kind": "engine",
+      "pass": true,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "venue": "veranta",
+          "market": "ETH/USD",
+          "usd": 5,
+          "lev": 21,
+          "collateral": 4.95275,
+          "entry": 1563.6304961148,
+          "payout": 4.921551,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "open",
+              "gasUsed": "543450",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "fill",
+              "gasUsed": "1267273",
+              "value": "1"
+            },
+            {
+              "block": 2,
+              "call": "openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 3,
+              "call": "close",
+              "gasUsed": "463616",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "close fill",
+              "gasUsed": "891314",
+              "value": "1"
+            },
+            {
+              "block": 4,
+              "call": "closed openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "payout balance",
+              "gasUsed": "31182",
+              "value": "0"
+            }
+          ],
+          "block": 65586953,
+          "time": "2026-12-03T14:22:47.000Z",
+          "note": "No direction in the call: ETH rose 0.109% in the last 66 s of signed Pyth prices, so a long"
+        }
+      ]
+    },
+    {
+      "game": "breakout",
+      "engine": "range",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed SUI price on Base to follow"
+        }
+      ],
+      "reason": "SUI: Setup required: No fresh signed SUI price on Base to follow"
+    },
+    {
+      "game": "alt-season",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "fx-duel",
+      "engine": "updown",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "EURUSD",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list EURUSD"
+        }
+      ],
+      "reason": "EURUSD: Setup required: Veranta doesn't list EURUSD"
+    },
+    {
+      "game": "oil-knockout",
+      "engine": "ko",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "GOLD",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "GOLD: Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "pair-pick",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "mag7-mix",
+      "engine": "draft",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "AAPL",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed AAPL price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "MSFT",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed MSFT price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "AMZN",
+          "side": "long",
+          "venue": "uniswap",
+          "market": "AMZNc",
+          "usd": 1.66,
+          "entry": 259.39404925049183,
+          "payout": 1.626964,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "buy",
+              "gasUsed": "142983",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "stock balance",
+              "gasUsed": "23644",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "approve stock",
+              "gasUsed": "45570",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "sell",
+              "gasUsed": "118079",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "payout balance",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "stock balance after close",
+              "gasUsed": "23644",
+              "value": "0"
+            }
+          ],
+          "block": 65587014,
+          "time": "2026-12-03T14:22:59.000Z",
+          "note": "Veranta's AMZN/USD needs $4.08, over the remaining desk budget of $1.84, so the desk bought the Coinbase stock token instead of a perp"
+        }
+      ],
+      "reason": "AAPL: Setup required: No signed AAPL price on Base in the last 10 s in the sampled live blocks; MSFT: Setup required: No signed MSFT price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "sector-draft",
+      "engine": "draft",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "AAPL",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed AAPL price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "MSFT",
+          "side": "long",
+          "venue": "uniswap",
+          "market": "MSFTc",
+          "usd": 1.66,
+          "entry": 474.58538105489464,
+          "payout": 1.626964,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "buy",
+              "gasUsed": "150797",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "stock balance",
+              "gasUsed": "23644",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "approve stock",
+              "gasUsed": "45570",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "sell",
+              "gasUsed": "126747",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "payout balance",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "stock balance after close",
+              "gasUsed": "23644",
+              "value": "0"
+            }
+          ],
+          "block": 65587031,
+          "time": "2026-12-03T14:23:02.000Z",
+          "note": "Veranta's MSFT/USD needs $4.08, over the remaining desk budget of $1.84, so the desk bought the Coinbase stock token instead of a perp"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks; AAPL: Setup required: No signed AAPL price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "index-edge",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SPY",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SPY price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SPY: Setup required: No signed SPY price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "slow-grind",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "relative-rank",
+      "engine": "podium",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "range-ride",
+      "engine": "range",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed NVDA price on Base to follow"
+        }
+      ],
+      "reason": "NVDA: Setup required: No fresh signed NVDA price on Base to follow"
+    },
+    {
+      "game": "beta-bet",
+      "engine": "range",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed NVDA price on Base to follow"
+        }
+      ],
+      "reason": "NVDA: Setup required: No fresh signed NVDA price on Base to follow"
+    },
+    {
+      "game": "low-vol",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "leader-lag",
+      "engine": "leader",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "close-auction",
+      "engine": "guess",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "stock-call",
+      "engine": "updown",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "strike-price",
+      "engine": "touch",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "stock-bracket",
+      "engine": "bracket",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "chip-war",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "red-day",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "ticker-tape",
+      "engine": "streak",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "blind-ticker",
+      "engine": "updown",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "wall-street-cut",
+      "engine": "elim",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "big-tech-royale",
+      "engine": "royale",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "coin-call",
+      "engine": "updown",
+      "kind": "engine",
+      "pass": true,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "venue": "veranta",
+          "market": "ETH/USD",
+          "usd": 5,
+          "lev": 21,
+          "collateral": 4.95275,
+          "entry": 1564.7162734817,
+          "payout": 4.921551,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "open",
+              "gasUsed": "543450",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "fill",
+              "gasUsed": "1268613",
+              "value": "1"
+            },
+            {
+              "block": 2,
+              "call": "openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 3,
+              "call": "close",
+              "gasUsed": "463616",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "close fill",
+              "gasUsed": "892864",
+              "value": "1"
+            },
+            {
+              "block": 4,
+              "call": "closed openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "payout balance",
+              "gasUsed": "31182",
+              "value": "0"
+            }
+          ],
+          "block": 65587209,
+          "time": "2026-12-03T14:23:38.000Z"
+        }
+      ]
+    },
+    {
+      "game": "coin-derby",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "coin-clash",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SOL",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SOL price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SOL: Setup required: No signed SOL price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "hot-streak",
+      "engine": "streak",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "chain-gang",
+      "engine": "streak",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "daily-gauntlet",
+      "engine": "streak",
+      "kind": "engine",
+      "pass": true,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "venue": "veranta",
+          "market": "ETH/USD",
+          "usd": 5,
+          "lev": 21,
+          "collateral": 4.95275,
+          "entry": 1563.8279203753,
+          "payout": 4.921551,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "open",
+              "gasUsed": "543450",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "fill",
+              "gasUsed": "1268553",
+              "value": "1"
+            },
+            {
+              "block": 2,
+              "call": "openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 3,
+              "call": "close",
+              "gasUsed": "463616",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "close fill",
+              "gasUsed": "892888",
+              "value": "1"
+            },
+            {
+              "block": 4,
+              "call": "closed openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "payout balance",
+              "gasUsed": "31182",
+              "value": "0"
+            }
+          ],
+          "block": 65587306,
+          "time": "2026-12-03T14:23:58.000Z"
+        }
+      ]
+    },
+    {
+      "game": "relay-race",
+      "engine": "streak",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "price-is-close",
+      "engine": "guess",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "peak-predict",
+      "engine": "guess",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "sniper",
+      "engine": "snipe",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "top-shot",
+      "engine": "snipe",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "better-day",
+      "engine": "compare",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "BTC",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed BTC price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks; BTC: Setup required: No signed BTC price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "podium",
+      "engine": "podium",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "puzzle-path",
+      "engine": "podium",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "grand-slam",
+      "engine": "podium",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "team-draft",
+      "engine": "draft",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "BTC",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed BTC price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "SOL",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SOL price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks; BTC: Setup required: No signed BTC price on Base in the last 10 s in the sampled live blocks; SOL: Setup required: No signed SOL price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "coin-cut",
+      "engine": "elim",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "chase-or-fade",
+      "engine": "leader",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "moonshot",
+      "engine": "touch",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "royale",
+      "engine": "royale",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "speed-royale",
+      "engine": "royale",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "meme-royale",
+      "engine": "royale",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "price-bingo",
+      "engine": "bingo",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed ETH price on Base to follow"
+        }
+      ],
+      "reason": "ETH: Setup required: No fresh signed ETH price on Base to follow"
+    },
+    {
+      "game": "bingo-blitz",
+      "engine": "bingo",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed SUI price on Base to follow"
+        }
+      ],
+      "reason": "SUI: Setup required: No fresh signed SUI price on Base to follow"
+    },
+    {
+      "game": "meme-bingo",
+      "engine": "bingo",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+        }
+      ],
+      "reason": "DEGEN: Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+    },
+    {
+      "game": "card-clash",
+      "engine": "bingo",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed ETH price on Base to follow"
+        }
+      ],
+      "reason": "ETH: Setup required: No fresh signed ETH price on Base to follow"
+    },
+    {
+      "game": "bracket-run",
+      "engine": "bracket",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "macro-madness",
+      "engine": "bracket",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "GOLD",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "GOLD: Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "survivor",
+      "engine": "elim",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "draft-duel",
+      "engine": "draft",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "BTC",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed BTC price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "SOL",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SOL price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks; BTC: Setup required: No signed BTC price on Base in the last 10 s in the sampled live blocks; SOL: Setup required: No signed SOL price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "pair-party",
+      "engine": "race",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "GOLD",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "GOLD: Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "fast-fingers",
+      "engine": "snipe",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "hot-potato",
+      "engine": "flip",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "streak-ladder",
+      "engine": "streak",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "double-or-nothing",
+      "engine": "streak",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "wildcard",
+      "engine": "updown",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "mystery-box",
+      "engine": "updown",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "tap-grid",
+      "engine": "tapgrid",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed ETH price on Base to follow"
+        }
+      ],
+      "reason": "ETH: Setup required: No fresh signed ETH price on Base to follow"
+    },
+    {
+      "game": "meme-grid",
+      "engine": "tapgrid",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+        }
+      ],
+      "reason": "DEGEN: Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+    },
+    {
+      "game": "grid-rush",
+      "engine": "tapgrid",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed SUI price on Base to follow"
+        }
+      ],
+      "reason": "SUI: Setup required: No fresh signed SUI price on Base to follow"
+    },
+    {
+      "game": "stock-grid",
+      "engine": "tapgrid",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed NVDA price on Base to follow"
+        }
+      ],
+      "reason": "NVDA: Setup required: No fresh signed NVDA price on Base to follow"
+    },
+    {
+      "game": "perp-grid",
+      "engine": "tapgrid",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed ETH price on Base to follow"
+        }
+      ],
+      "reason": "ETH: Setup required: No fresh signed ETH price on Base to follow"
+    },
+    {
+      "game": "more-or-less",
+      "engine": "picks",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "BTC",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed BTC price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks; BTC: Setup required: No signed BTC price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "meme-picks",
+      "engine": "picks",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        },
+        {
+          "sym": "TOSHI",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list TOSHI"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN; TOSHI: Setup required: Veranta doesn't list TOSHI"
+    },
+    {
+      "game": "stock-picks",
+      "engine": "picks",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "AAPL",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed AAPL price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks; AAPL: Setup required: No signed AAPL price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "macro-picks",
+      "engine": "picks",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "GOLD",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "SILVER",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SILVER price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "GOLD: Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks; SILVER: Setup required: No signed SILVER price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "power-play",
+      "engine": "picks",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        },
+        {
+          "sym": "BTC",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed BTC price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks; BTC: Setup required: No signed BTC price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "price-tower",
+      "engine": "tower",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "meme-tower",
+      "engine": "tower",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "stock-tower",
+      "engine": "tower",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "perp-tower",
+      "engine": "tower",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "sky-tower",
+      "engine": "tower",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "red-mines",
+      "engine": "mines",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed ETH price on Base to follow"
+        }
+      ],
+      "reason": "ETH: Setup required: No fresh signed ETH price on Base to follow"
+    },
+    {
+      "game": "meme-mines",
+      "engine": "mines",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+        }
+      ],
+      "reason": "DEGEN: Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+    },
+    {
+      "game": "stock-mines",
+      "engine": "mines",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed NVDA price on Base to follow"
+        }
+      ],
+      "reason": "NVDA: Setup required: No fresh signed NVDA price on Base to follow"
+    },
+    {
+      "game": "blind-mines",
+      "engine": "mines",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed ETH price on Base to follow"
+        }
+      ],
+      "reason": "ETH: Setup required: No fresh signed ETH price on Base to follow"
+    },
+    {
+      "game": "move-roulette",
+      "engine": "roulette",
+      "kind": "engine",
+      "pass": true,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "venue": "veranta",
+          "market": "ETH/USD",
+          "usd": 5,
+          "lev": 21,
+          "collateral": 4.95275,
+          "entry": 1561.2183830376,
+          "payout": 4.921551,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "open",
+              "gasUsed": "543450",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "fill",
+              "gasUsed": "1268543",
+              "value": "1"
+            },
+            {
+              "block": 2,
+              "call": "openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 3,
+              "call": "close",
+              "gasUsed": "463616",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "close fill",
+              "gasUsed": "892864",
+              "value": "1"
+            },
+            {
+              "block": 4,
+              "call": "closed openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "payout balance",
+              "gasUsed": "31182",
+              "value": "0"
+            }
+          ],
+          "block": 65587803,
+          "time": "2026-12-03T14:25:37.000Z"
+        }
+      ]
+    },
+    {
+      "game": "meme-roulette",
+      "engine": "roulette",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "stock-roulette",
+      "engine": "roulette",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "gold-wheel",
+      "engine": "roulette",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "GOLD",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "GOLD: Setup required: No signed GOLD price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "quick-spin",
+      "engine": "roulette",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "rewind",
+      "engine": "rewind",
+      "kind": "engine",
+      "pass": true,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "short",
+          "venue": "veranta",
+          "market": "ETH/USD",
+          "usd": 5,
+          "lev": 21,
+          "collateral": 4.952796,
+          "entry": 1561.9321191672,
+          "payout": 4.921547,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "open",
+              "gasUsed": "523538",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "fill",
+              "gasUsed": "1231585",
+              "value": "1"
+            },
+            {
+              "block": 2,
+              "call": "openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 3,
+              "call": "close",
+              "gasUsed": "463616",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "close fill",
+              "gasUsed": "897596",
+              "value": "1"
+            },
+            {
+              "block": 4,
+              "call": "closed openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "payout balance",
+              "gasUsed": "31182",
+              "value": "0"
+            }
+          ],
+          "block": 65587878,
+          "time": "2026-12-03T14:25:52.000Z"
+        }
+      ]
+    },
+    {
+      "game": "meme-rewind",
+      "engine": "rewind",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "tape-rewind",
+      "engine": "rewind",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "perp-rewind",
+      "engine": "rewind",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "call-the-close",
+      "engine": "rewind",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "whos-that-chart",
+      "engine": "whochart",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: The tape has no ETH price from a minute ago yet, so there is no move to follow"
+        }
+      ],
+      "reason": "ETH: Setup required: The tape has no ETH price from a minute ago yet, so there is no move to follow"
+    },
+    {
+      "game": "meme-lineup",
+      "engine": "whochart",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+        }
+      ],
+      "reason": "DEGEN: Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+    },
+    {
+      "game": "ticker-detective",
+      "engine": "whochart",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed NVDA price on Base to follow"
+        }
+      ],
+      "reason": "NVDA: Setup required: No fresh signed NVDA price on Base to follow"
+    },
+    {
+      "game": "chart-detective",
+      "engine": "whochart",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed ETH price on Base to follow"
+        }
+      ],
+      "reason": "ETH: Setup required: No fresh signed ETH price on Base to follow"
+    },
+    {
+      "game": "candle-call",
+      "engine": "candle",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed ETH price on Base to follow"
+        }
+      ],
+      "reason": "ETH: Setup required: No fresh signed ETH price on Base to follow"
+    },
+    {
+      "game": "wick-duel",
+      "engine": "candle",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+        }
+      ],
+      "reason": "DEGEN: Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+    },
+    {
+      "game": "strong-close",
+      "engine": "candle",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed SUI price on Base to follow"
+        }
+      ],
+      "reason": "SUI: Setup required: No fresh signed SUI price on Base to follow"
+    },
+    {
+      "game": "body-or-wick",
+      "engine": "candle",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed NVDA price on Base to follow"
+        }
+      ],
+      "reason": "NVDA: Setup required: No fresh signed NVDA price on Base to follow"
+    },
+    {
+      "game": "bigger-candle",
+      "engine": "candle",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed ETH price on Base to follow"
+        }
+      ],
+      "reason": "ETH: Setup required: No fresh signed ETH price on Base to follow"
+    },
+    {
+      "game": "path-pick",
+      "engine": "path",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "triple-path",
+      "engine": "path",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "meme-path",
+      "engine": "path",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "stock-path",
+      "engine": "path",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "short",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "in-sync",
+      "engine": "sync",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SOL",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed SOL price on Base to follow"
+        },
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed ETH price on Base to follow"
+        }
+      ],
+      "reason": "SOL: Setup required: No fresh signed SOL price on Base to follow; ETH: Setup required: No fresh signed ETH price on Base to follow"
+    },
+    {
+      "game": "meme-twins",
+      "engine": "sync",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it)"
+        },
+        {
+          "sym": "TOSHI",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed TOSHI price on Base to follow (Veranta doesn't list it)"
+        }
+      ],
+      "reason": "DEGEN: Setup required: No signed DEGEN price on Base to follow (Veranta doesn't list it); TOSHI: Setup required: No signed TOSHI price on Base to follow (Veranta doesn't list it)"
+    },
+    {
+      "game": "chip-sync",
+      "engine": "sync",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed NVDA price on Base to follow"
+        },
+        {
+          "sym": "AMD",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed AMD price on Base to follow"
+        }
+      ],
+      "reason": "NVDA: Setup required: No fresh signed NVDA price on Base to follow; AMD: Setup required: No fresh signed AMD price on Base to follow"
+    },
+    {
+      "game": "macro-sync",
+      "engine": "sync",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "GOLD",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed GOLD price on Base to follow"
+        },
+        {
+          "sym": "SILVER",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No fresh signed SILVER price on Base to follow"
+        }
+      ],
+      "reason": "GOLD: Setup required: No fresh signed GOLD price on Base to follow; SILVER: Setup required: No fresh signed SILVER price on Base to follow"
+    },
+    {
+      "game": "exit-plan",
+      "engine": "timer",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "meme-timer",
+      "engine": "timer",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "DEGEN",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: Veranta doesn't list DEGEN"
+        }
+      ],
+      "reason": "DEGEN: Setup required: Veranta doesn't list DEGEN"
+    },
+    {
+      "game": "stock-timer",
+      "engine": "timer",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "NVDA",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "NVDA: Setup required: No signed NVDA price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "time-bomb",
+      "engine": "timer",
+      "kind": "engine",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "SUI",
+          "side": "long",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "SUI: Setup required: No signed SUI price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "mirror-duel",
+      "engine": "mirror-duel",
+      "kind": "mirror",
+      "pass": true,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "venue": "veranta",
+          "market": "ETH/USD",
+          "usd": 2.5,
+          "lev": 41,
+          "collateral": 2.453875,
+          "entry": 1565.0032686183,
+          "payout": 2.423696,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31170",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "open",
+              "gasUsed": "543438",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "fill",
+              "gasUsed": "1268725",
+              "value": "1"
+            },
+            {
+              "block": 2,
+              "call": "openTrades",
+              "gasUsed": "53692",
+              "value": "0"
+            },
+            {
+              "block": 3,
+              "call": "close",
+              "gasUsed": "463616",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "close fill",
+              "gasUsed": "892864",
+              "value": "1"
+            },
+            {
+              "block": 4,
+              "call": "closed openTrades",
+              "gasUsed": "53692",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "payout balance",
+              "gasUsed": "31170",
+              "value": "0"
+            }
+          ],
+          "block": 65588114,
+          "time": "2026-12-03T14:26:39.000Z"
+        },
+        {
+          "sym": "ETH",
+          "side": "short",
+          "venue": "veranta",
+          "market": "ETH/USD",
+          "usd": 2.5,
+          "lev": 41,
+          "collateral": 2.453921,
+          "entry": 1564.6902992617,
+          "payout": 2.42369,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "open",
+              "gasUsed": "523538",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "fill",
+              "gasUsed": "1251494",
+              "value": "1"
+            },
+            {
+              "block": 2,
+              "call": "openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 3,
+              "call": "close",
+              "gasUsed": "463616",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "close fill",
+              "gasUsed": "895596",
+              "value": "1"
+            },
+            {
+              "block": 4,
+              "call": "closed openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "payout balance",
+              "gasUsed": "31182",
+              "value": "0"
+            }
+          ],
+          "block": 65588126,
+          "time": "2026-12-03T14:26:41.000Z"
+        }
+      ]
+    },
+    {
+      "game": "mirror-royale",
+      "engine": "mirror-royale",
+      "kind": "mirror",
+      "pass": false,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "follow",
+          "pass": false,
+          "status": "refused",
+          "reason": "Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+        }
+      ],
+      "reason": "ETH: Setup required: No signed ETH price on Base in the last 10 s in the sampled live blocks"
+    },
+    {
+      "game": "mirror-squad",
+      "engine": "mirror-squad",
+      "kind": "mirror",
+      "pass": true,
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "venue": "veranta",
+          "market": "ETH/USD",
+          "usd": 5,
+          "lev": 21,
+          "collateral": 4.95275,
+          "entry": 1563.3133931677,
+          "payout": 4.921551,
+          "pass": true,
+          "status": "passed",
+          "gas": [
+            {
+              "block": 1,
+              "call": "balance override",
+              "gasUsed": "31182",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "approve",
+              "gasUsed": "55437",
+              "value": "0"
+            },
+            {
+              "block": 1,
+              "call": "open",
+              "gasUsed": "543450",
+              "value": "0"
+            },
+            {
+              "block": 2,
+              "call": "fill",
+              "gasUsed": "1268583",
+              "value": "1"
+            },
+            {
+              "block": 2,
+              "call": "openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 3,
+              "call": "close",
+              "gasUsed": "463616",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "close fill",
+              "gasUsed": "892876",
+              "value": "1"
+            },
+            {
+              "block": 4,
+              "call": "closed openTrades",
+              "gasUsed": "53704",
+              "value": "0"
+            },
+            {
+              "block": 4,
+              "call": "payout balance",
+              "gasUsed": "31182",
+              "value": "0"
+            }
+          ],
+          "block": 65588152,
+          "time": "2026-12-03T14:26:47.000Z"
+        }
+      ]
+    }
+  ]
+}

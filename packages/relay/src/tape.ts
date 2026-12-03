@@ -138,7 +138,7 @@ export function saleFeeds(tape: readonly TapeUpdate[], nowMs: number) {
 }
 
 /** Files an update in time order and tells the listeners (the keeper, the price stream). */
-function add(tu: TapeUpdate) {
+export function ingestTapeUpdate(tu: TapeUpdate) {
   if (updates.some((x) => x.update === tu.update)) return;
   const at = updates.findIndex((x) => x.tsMicros > tu.tsMicros);
   if (at < 0) updates.push(tu); else updates.splice(at, 0, tu);
@@ -174,7 +174,7 @@ export async function runProTape(key: string, feeds: number[], opts: { log?: (s:
       if (!data || j.evm?.encoding !== 'hex') throw new Error(`Pyth Pro sent no hex EVM update (got keys: ${Object.keys(j).join(', ')})`);
       const us = decodeUpdates(data.startsWith('0x') ? data : `0x${data}`);
       if (!us.length) throw new Error(`Pyth Pro's EVM update didn't decode (starts ${data.slice(0, 16)})`);
-      for (const u of us) add({ ...u, block: 0, tx: 'pyth-pro-api' });
+      for (const u of us) ingestTapeUpdate({ ...u, block: 0, tx: 'pyth-pro-api' });
       if (first) { log(`Pyth Pro API: signed updates flowing (${us[0]!.prices.size} feeds per update)`); first = false; }
       proAt = Date.now();
       proError = undefined;
@@ -196,7 +196,7 @@ export const tapeTime = () => replayTime ?? Date.now();
 function ingest(blk: TapeBlock) {
   for (const tx of blk.transactions) {
     if (!tx.input.includes(EVM_MAGIC)) continue;
-    for (const u of decodeUpdates(tx.input)) add({ ...u, block: Number(blk.number), tx: tx.hash });
+    for (const u of decodeUpdates(tx.input)) ingestTapeUpdate({ ...u, block: Number(blk.number), tx: tx.hash });
   }
   lastBlock = Number(blk.number);
 }
