@@ -6,6 +6,7 @@ import { chainClient, getInfo } from '@/chain/client';
 import { deskRun, playerBuild, playerBuildClose, playerRecord, sendPlayerCalls, type PlayerRun } from '@/chain/desk';
 import { useWallet } from '@/chain/wallet';
 import { TradeCard, type TradeState } from './trade-card';
+import { tradeProgress } from './trade-status';
 import type { Leg } from './trade';
 
 type PlayerTradeProps = { run: string; game: string; legs: Leg[]; usd: number; ended: boolean };
@@ -34,7 +35,9 @@ function PlayerTradeSession({ run, game, legs, usd, ended }: PlayerTradeProps) {
     AsyncStorage.getItem(storageKey).then((s) => { if (s && mounted.current) { const v = JSON.parse(s); if (v.sending) setUncertain(true); else { pending.current = v; setHasPending(true); } } }).catch(() => {});
     return () => { mounted.current = false; };
   }, [run, signer?.address, storageKey]);
-  const open = prepared?.legs.some((l) => l.openTx && !l.closeTx);
+  const progress = tradeProgress(prepared ?? undefined);
+  const open = progress.opened > progress.closed;
+  const pendingFill = !!prepared?.legs.some((l) => l.openTx && (l.venue !== 'uniswap' && !l.fillTx || l.closeTx && l.venue !== 'uniswap' && !l.closeFillTx));
   const allRefused = !!prepared && prepared.legs.every((l) => !!l.setup);
   const allOpened = !allRefused && prepared?.legs.every((l) => l.setup || l.openTx && (l.venue === 'uniswap' || l.fillTx));
   const closing = ended && !!open;
@@ -79,9 +82,9 @@ function PlayerTradeSession({ run, game, legs, usd, ended }: PlayerTradeProps) {
   let state: TradeState = !prepared ? { k: 'none', why: ended ? 'The round ended before a trade was signed.' : 'Review the trade, then press Sign the perp in your wallet.' }
     : prepared.closedAt ? { k: 'closed', run: prepared }
     : allRefused ? { k: 'failed', why: 'No trade could be built. Each leg says why.', run: prepared }
-    : open ? { k: 'open', run: prepared } : { k: 'ready', run: prepared };
+    : open ? { k: pendingFill && ended ? 'closing' : 'open', run: prepared } : { k: 'ready', run: prepared };
   if (why) state = { k: 'failed', why, run: prepared ?? undefined };
-  const complete = !!prepared?.closedAt || !!allOpened && !closing;
+  const complete = progress.settled || !!allOpened && !closing;
   const disabled = busy || uncertain || !hasPending && (complete || ended && !open);
   const label = uncertain ? 'Check the pending request in your wallet' : hasPending ? 'Verify the transaction' : !signer ? 'Connect wallet' : busy ? 'Waiting for wallet…' : !prepared ? 'Review the perp' : allRefused ? 'Retry the quote' : closing ? closeReady ? 'Sign the close' : 'Review the close' : allOpened ? 'Trade open' : 'Sign the perp';
   return <TradeCard s={state} mainnet action={{ label, onPress: () => { void act(); }, disabled, details }} />;

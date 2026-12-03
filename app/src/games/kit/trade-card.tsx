@@ -4,6 +4,7 @@ import { Linking, View } from 'react-native';
 import { Btn, Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
 import type { DeskLeg, DeskRun } from '@/chain/desk';
+import { tradeHeading, tradeProgress } from './trade-status';
 import { GS, GT } from './tokens';
 
 export type TradeState =
@@ -64,8 +65,9 @@ function LegView({ l, mainnet }: { l: DeskLeg; mainnet: boolean }) {
 
 /** The trade behind this round. `mainnet` makes each transaction a Basescan link; on the fork they're local. */
 export function TradeCard({ s, mainnet, action }: { s: TradeState; mainnet: boolean; action?: { label: string; onPress: () => void; disabled?: boolean; details?: string } }) {
-  const head = s.k === 'ready' ? 'Your trade to sign' : s.k === 'opening' ? 'Placing the trade…' : s.k === 'open' ? 'Trade open on Base' : s.k === 'closing' ? 'Closing the trade…' : s.k === 'closed' ? 'Trade settled on Base' : s.k === 'failed' ? (s.run?.legs.some((l) => l.openTx) ? 'Trade did not close' : 'Trade not placed') : 'No trade this round';
   const run = 'run' in s ? s.run : undefined;
+  const head = tradeHeading(s.k, run);
+  const progress = tradeProgress(run);
   return (
     <View style={{ marginTop: 14, backgroundColor: GT.panel, borderRadius: GS.radius.card, padding: 16, gap: 12 }} accessibilityLabel={head}>
       <Row style={{ justifyContent: 'space-between' }}>
@@ -73,6 +75,7 @@ export function TradeCard({ s, mainnet, action }: { s: TradeState; mainnet: bool
         <Txt v="small">{mainnet ? 'Base' : 'Base fork (local)'}</Txt>
       </Row>
       {s.k === 'none' || s.k === 'failed' ? <Txt v="small" color={s.k === 'failed' ? C.down : C.muted}>{s.why}</Txt> : null}
+      {run && !progress.opened && progress.submitted ? <Txt v="small">An order was submitted, but no position has been confirmed yet.</Txt> : null}
       {action ? <View style={{ gap: 8 }}>{action.details ? <Txt v="small">{action.details}</Txt> : null}<Btn title={action.label} onPress={action.onPress} disabled={action.disabled} /></View> : null}
       {run?.legs.map((l, i) => <LegView key={`${l.sym}-${i}`} l={l} mainnet={mainnet} />)}
     </View>
