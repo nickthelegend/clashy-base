@@ -12,7 +12,7 @@ export function useLayout() {
 /** Centers a page's content column on desktop; no-op on phones. */
 export function useDeskColumn(max = 760): ViewStyle {
   const { desk } = useLayout();
-  return desk ? { width: '100%', maxWidth: max, alignSelf: 'center' } : {};
+  return desk ? { width: '100%', maxWidth: max, alignSelf: 'center', marginHorizontal: 'auto' } : {};
 }
 
 /** Remembered UI prefs on web (sidebar collapsed). Storage can be blocked, so every access is guarded. */

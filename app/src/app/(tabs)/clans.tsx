@@ -116,7 +116,7 @@ export default function Squads() {
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top }}>
       <View style={[{ flex: 1, flexDirection: 'row' }, col]}>
         {/* rail: every squad I'm in, then discover and create */}
-        <View style={{ width: RAIL, backgroundColor: '#07070A', borderRightWidth: 1, borderRightColor: '#16161C' }}>
+        {!none ? <View style={{ width: RAIL, flexShrink: 0, backgroundColor: '#07070A', borderRightWidth: 1, borderRightColor: '#16161C' }}>
           <ScrollView contentContainerStyle={{ alignItems: 'center', paddingTop: 10, paddingBottom: 20 }} showsVerticalScrollIndicator={false}>
             <TourTarget id="squads-rail" style={{ alignItems: 'center', alignSelf: 'stretch' }}>
             {loading ? [0, 1].map((i) => <Bone key={i} w={48} h={48} r={24} style={{ marginVertical: 3 }} />) : null}
@@ -128,9 +128,9 @@ export default function Squads() {
             <RailButton glyph="+" label="Start a squad" onPress={() => (me ? setCreating(true) : wallet.login?.())} />
             </TourTarget>
           </ScrollView>
-        </View>
+        </View> : null}
 
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
+        <ScrollView style={{ flex: 1, minWidth: 0 }} contentContainerStyle={{ paddingHorizontal: 12, paddingTop: 10, paddingBottom: 32 }} keyboardShouldPersistTaps="handled">
           {loading ? (
             <View><Bone w="100%" h={240} r={20} /><View style={{ height: 14 }} /><SkeletonRows n={4} square /></View>
           ) : none ? (
@@ -256,7 +256,7 @@ function EmptySquads({ signedOut, onLogin, onCreate }: { signedOut: boolean; onL
   return (
     <View>
       <View style={{ borderRadius: 24, overflow: 'hidden', backgroundColor: CARD }}>
-        <ClayLoop name="clubhouse" width="100%" height={210} cover />
+        <ClayLoop name="clubhouse" width="100%" height={210} />
         <View style={{ padding: 16, paddingTop: 12 }}>
           <Txt v="title" style={{ ...FONT.display, fontSize: 26, letterSpacing: -0.4, lineHeight: 30 }}>Join your first squad</Txt>
           <Txt v="small" style={{ marginTop: 6, lineHeight: 18 }} color="#B9B9C3">A crew with a shared USDC chest you trade by vote, live chat, clashes and squad wars. Join as many as you like.</Txt>
