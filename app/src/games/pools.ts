@@ -3,13 +3,16 @@ export const GAME_ALIAS: Record<string, string> = { XAU: 'GOLD', XAG: 'SILVER', 
 export const POOLS = {
   majors: ['BTC', 'ETH', 'SOL'],
   alts: ['HYPE', 'SUI', 'XRP', 'DOGE', 'BNB', 'AVAX', 'LINK', 'NEAR', 'TAO', 'ZEC', 'AERO', 'ENA', 'LTC', 'ADA', 'AAVE', 'UNI', 'RENDER', 'ONDO'],
-  memes: [], // the live crypto catalog, including newly listed memes; never a fixed eligibility list
+  memes: [], // Veranta's live meme group (plus DOGE, CASHCAT, USELESS); never a fixed eligibility list
   stocks: ['NVDA', 'TSLA', 'AAPL', 'MSFT', 'AMZN', 'META', 'GOOGL', 'MSTR', 'SNDK', 'SPCX', 'ANT', 'AMD', 'COIN', 'HOOD', 'PLTR', 'NFLX', 'AVGO', 'MU', 'INTC'],
   indexes: ['SPY', 'QQQ'], commodities: ['GOLD', 'SILVER', 'WTIOIL', 'BRENT'], fx: ['EURUSD', 'GBPUSD', 'USDJPY'],
 } as const;
 export type PoolKey = keyof typeof POOLS;
-export type GameMarket = { sym: string; lazer?: number; assetClass?: string };
-export type CatalogPair = { from: string; to: string; isPairListed?: boolean; closeOnly?: boolean; lazerFeed?: { feedId?: number }; feed?: { attributes?: { assetType?: string } } };
+export type GameMarket = { sym: string; lazer?: number; assetClass?: string; meme?: boolean };
+/** Veranta's meme group, plus memecoins it files under other groups. Still only offered while Veranta lists them. */
+const MEME_GROUP = 4;
+const MEMES_ELSEWHERE = new Set(['DOGE', 'CASHCAT', 'USELESS']);
+export type CatalogPair = { from: string; to: string; groupIndex?: number; isPairListed?: boolean; closeOnly?: boolean; lazerFeed?: { feedId?: number }; feed?: { attributes?: { assetType?: string } } };
 export function gamePairSymbol(p: Pick<CatalogPair, 'from' | 'to' | 'feed'>): string {
   const raw = (p.feed?.attributes?.assetType === 'fx' ? `${p.from}${p.to}` : p.from).replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   return GAME_ALIAS[raw] ?? raw;
@@ -17,12 +20,13 @@ export function gamePairSymbol(p: Pick<CatalogPair, 'from' | 'to' | 'feed'>): st
 export const gameMarkets = (pairs: CatalogPair[]): GameMarket[] => pairs.flatMap((p) => {
   const cls = p.feed?.attributes?.assetType;
   if (!p.isPairListed || p.closeOnly || !p.lazerFeed?.feedId || /_UPSIDE/.test(p.from) || p.to !== 'USD' && cls !== 'fx') return [];
-  return [{ sym: gamePairSymbol(p), lazer: p.lazerFeed.feedId, assetClass: cls }];
+  const sym = gamePairSymbol(p);
+  return [{ sym, lazer: p.lazerFeed.feedId, assetClass: cls, meme: cls === 'crypto' && (p.groupIndex === MEME_GROUP || MEMES_ELSEWHERE.has(sym)) }];
 });
 export function eligiblePool(keys: string | readonly string[], markets: readonly GameMarket[]): string[] {
   const allowed = new Set(markets.filter((m) => m.lazer).map((m) => m.sym));
   return [...new Set((typeof keys === 'string' ? [keys] : keys).flatMap((key) => key === 'memes'
-    ? markets.filter((m) => m.assetClass === 'crypto').map((m) => m.sym)
+    ? markets.filter((m) => m.meme).map((m) => m.sym)
     : key in POOLS ? [...POOLS[key as PoolKey]] : [key]))].filter((s) => allowed.has(s));
 }
 export function gameLineup(g: { engine?: string; pool: string | readonly string[]; p?: Record<string, unknown> }, markets: readonly GameMarket[], quiz: readonly { symbol: string; mcap?: number; liquidity?: number; holders?: number }[] = []): string[] {

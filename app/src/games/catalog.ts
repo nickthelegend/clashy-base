@@ -133,7 +133,7 @@ const SPECS: Spec[] = [
   ['meme-mix', 'Meme Mix', 'Build the best three-coin bag.', 'draft', 'memes', 'memes', 180, T.purple, { n: 8, k: 3 }],
   ['meme-podium', 'Meme Podium', 'Gold, silver, bronze. Call all three.', 'podium', 'memes', 'memes', 120, T.gold, { n: 3 }],
   ['vol-volley', 'Vol Volley', 'Calm or wild? Call the chaos.', 'range', 'memes', 'memes', 60, T.orange, { mode: 'bell' }],
-  ['cap-clash', 'Cap Clash', 'Which meme is worth more?', 'compare', 'memes', 'memes', 0, T.pink, { metric: 'mcap', step: 1.8 }],
+  ['cap-clash', 'Cap Clash', 'Which coin is worth more?', 'compare', 'memes', 'memes', 0, T.pink, { metric: 'mcap', step: 1.8 }],
   ['liquidity-lock', 'Liquidity Lock', 'Which pool runs deeper?', 'compare', 'memes', 'memes', 0, T.aqua, { metric: 'liquidity', step: 1.8 }],
   ['holder-high', 'Holder High', 'Which coin has the bigger crowd?', 'compare', 'memes', 'memes', 0, T.violet, { metric: 'holders', step: 1.8 }],
   ['cap-or-no-cap', 'Cap or No Cap', 'Higher or lower than that market cap?', 'capguess', 'memes', 'memes', 0, T.yellow, { metric: 'mcap', step: 1.8 }],
@@ -253,7 +253,7 @@ const SPECS: Spec[] = [
   ['sky-tower', 'Sky Tower', 'Hard mode. One lane, ten floors.', 'tower', 'party', ['majors', 'alts'], 60, T.yellow, { floors: 10, floorSecs: 6, mode: 'hard' }],
   // mines on the day's 24 h change
   ['red-mines', 'Red Mines', "Sixteen coins. Today's four worst blow up.", 'mines', 'crypto', ['majors', 'alts'], 0, T.coral, { tiles: 16, mines: 'red', faceUp: true }, { badge: 'New' }],
-  ['meme-mines', 'Meme Mines', "Dodge the day's two worst memes.", 'mines', 'memes', 'memes', 0, T.mint, { tiles: 9, mines: 'red', faceUp: true }],
+  ['meme-mines', 'Meme Mines', "Memes and majors. Dodge the day's two worst.", 'mines', 'memes', ['memes', 'majors'], 0, T.mint, { tiles: 9, mines: 'red', faceUp: true }],
   ['stock-mines', 'Stock Mines', "Nine stocks. Dodge the day's two worst.", 'mines', 'stocks', ['stocks', 'indexes'], 0, T.gold, { tiles: 9, mines: 'red', faceUp: true }],
   ['blind-mines', 'Blind Mines', "Face down. The day's worst are mines.", 'mines', 'party', EVERYTHING, 0, T.violet, { tiles: 16, mines: 'red', faceUp: false }],
   // roulette on the move
