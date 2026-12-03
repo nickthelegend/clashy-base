@@ -47,6 +47,8 @@ export default function WhoChart({ g }: { g: GameApi }) {
     return order.slice(0, load).sort();
   };
   const [syms, setSyms] = useState<string[]>(() => sample(pool, load).sort());
+  // Veranta's catalog arrives after the first render: deal the first set once the pool has markets
+  useEffect(() => { if (!syms.length && pool.length) setSyms(sample(pool, load).sort()); }, [pool.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // need 1: a set where fewer than `choices` load is dealt again below (a couple of times) before it says so
   const cands = useGameCandles(syms, tf, n, 1);
   // the hook still holds the previous set's candles for one render after the set changes

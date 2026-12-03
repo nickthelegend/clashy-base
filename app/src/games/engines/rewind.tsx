@@ -79,6 +79,13 @@ function useCandidates(g: GameApi, tf: CandleTf, k: number) {
   const pool = poolList(g.def.pool, g.feed.markets);
   const [syms, setSyms] = useState<string[]>(() => candleSyms(pool, k).sort());
   const tried = useRef<Set<string>>(new Set(syms));
+  // Veranta's catalog arrives after the first render: deal the first set once the pool has markets
+  useEffect(() => {
+    if (syms.length || !pool.length) return;
+    const next = candleSyms(pool, k).sort();
+    tried.current = new Set(next);
+    setSyms(next);
+  }, [pool.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const c = useGameCandles(syms, tf, LOAD, 1);
   // the hook still holds the previous set's candles for one render after the set changes
   const data = c.data && Object.keys(c.data).every((s) => syms.includes(s)) ? c.data : null;
