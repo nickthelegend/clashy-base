@@ -19,6 +19,7 @@ import { Share as ShareIcon } from './icons';
 import { ART, ErrorLine, Row, Txt } from './kit';
 import { Sheet } from './sheet';
 import { C } from './tokens';
+import { COIN_LOGOS } from './coin-logos';
 
 export const CARD = '#111116';
 export const HAIR = '#1F1F27';
@@ -29,7 +30,8 @@ type LogoOf = Pick<Market, 'kind' | 'icon' | 'stockSym' | 'art'> & { symbol?: st
  *  else. A token
  *  whose image host refuses to be loaded from another site gets its initial on a disc, never an empty circle. */
 export function MarketLogo({ m, size = 40 }: { m: LogoOf; size?: number }) {
-  const local = m.stockSym ? STOCK_ART[m.stockSym] : m.art ? MAJOR[m.art] : undefined;
+  const sym = (m.stockSym ?? m.symbol ?? m.art ?? '').replace(/-PERP$/, '').toUpperCase();
+  const local = COIN_LOGOS[sym] ?? (m.stockSym ? STOCK_ART[m.stockSym] : m.art ? MAJOR[m.art] : undefined);
   const [broken, setBroken] = useState(false);
   useEffect(() => setBroken(false), [m.icon]);
   // stocks (and stock perps) sit on a rounded tile: their logos are wordmarks, not coins
