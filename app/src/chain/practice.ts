@@ -332,7 +332,7 @@ export async function readPrices(keys: string[]): Promise<{ prices: Record<strin
     const ch = cb?.open ? (cb.last / cb.open - 1) * 100 : undefined;
     if (mark && mark.age < PYTH_STALE_MS) prices[k] = { usdPrice: mark.price, change24h: ch, liquidity: g?.liquidity, t: now - mark.age, src: 'Pyth on Base' };
     else if (cb) prices[k] = { usdPrice: cb.last, change24h: ch, t: now, src: BOOK_VENUE.name };
-    else if (g) prices[k] = { usdPrice: g.price, change24h: PX.get(k)?.change24h, liquidity: g.liquidity, t: now, src: 'GeckoTerminal' };
+    else if (g) prices[k] = { usdPrice: g.price, change24h: PX.get(k)?.change24h, liquidity: g.liquidity, t: g.at, src: 'GeckoTerminal' };
     else if (mark) prices[k] = { usdPrice: mark.price, t: now - mark.age, src: 'Pyth on Base' };
     if (prices[k]) PX.set(k, prices[k]);
   }

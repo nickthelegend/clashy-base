@@ -39,12 +39,14 @@ export class VenueError extends Error {
   status?: number;
   constructor(msg: string, status?: number) { super(msg); this.status = status; }
 }
+const responseTimes = new WeakMap<object, number>();
+const observedAt = (value: object) => responseTimes.get(value) ?? Date.now();
 async function get<T>(path: string, what: string): Promise<T> {
   let r: Response;
   try { r = await fetch(`${MKT}${path}`, { headers: { accept: 'application/json' } }); } catch { throw new VenueError(`Can't reach ${what}. Check your connection.`); }
   if (r.status === 429) throw new VenueError(`${what} is rate limiting reads.`, 429);
   if (!r.ok) throw new VenueError(`${what} answered ${r.status}.`, r.status);
-  try { return (await r.json()) as T; } catch { throw new VenueError(`${what} sent an answer we couldn't read.`); }
+  try { const value = (await r.json()) as T; if (value && typeof value === 'object') responseTimes.set(value, Date.now() - Math.max(0, Number(r.headers.get('Age')) || 0) * 1000); return value; } catch { throw new VenueError(`${what} sent an answer we couldn't read.`); }
 }
 const num = (v: unknown) => { const n = typeof v === 'number' ? v : Number(v); return Number.isFinite(n) ? n : undefined; };
 /** A read through the relay's market cache, for modules that need an endpoint this file doesn't wrap. */
@@ -229,7 +231,7 @@ export function coinbaseNames(): Promise<Map<string, string>> {
   });
 }
 
-export type GeckoToken = { token: string; symbol: string; name: string; price: number; mcap?: number; liquidity?: number; icon?: string; topPool?: string };
+export type GeckoToken = { at: number; token: string; symbol: string; name: string; price: number; mcap?: number; liquidity?: number; icon?: string; topPool?: string };
 /** GeckoTerminal's live facts for up to 30 Base tokens per read (price from their pools, market cap, liquidity, logo),
  *  keyed by lowercase address. */
 export async function geckoTokens(tokens: string[]): Promise<Record<string, GeckoToken>> {
@@ -244,7 +246,7 @@ export async function geckoTokens(tokens: string[]): Promise<Record<string, Geck
       if (!a?.address || !price || price <= 0) continue;
       const pool = t.relationships?.top_pools?.data?.[0]?.id;
       out[a.address.toLowerCase()] = {
-        token: a.address.toLowerCase(), symbol: a.symbol ?? '', name: a.name ?? a.symbol ?? '', price,
+        at: observedAt(r), token: a.address.toLowerCase(), symbol: a.symbol ?? '', name: a.name ?? a.symbol ?? '', price,
         mcap: num(a.market_cap_usd) || num(a.fdv_usd), liquidity: num(a.total_reserve_in_usd),
         icon: a.image_url && /^https:/.test(a.image_url) ? a.image_url : undefined, topPool: pool?.startsWith('base_') ? pool.slice(5) : undefined,
       };
@@ -252,7 +254,7 @@ export async function geckoTokens(tokens: string[]): Promise<Record<string, Geck
   }
   return out;
 }
-export type GeckoPool = { pool: string; token: string; price: number; change24h?: number; liquidity?: number };
+export type GeckoPool = { at: number; pool: string; token: string; price: number; change24h?: number; liquidity?: number };
 /** Live price and 24 h change of up to 30 Base pools per read, for `token`'s side of each pool. */
 export async function geckoPools(pools: { pool: string; token: string }[]): Promise<Record<string, GeckoPool>> {
   const out: Record<string, GeckoPool> = {};
@@ -269,7 +271,7 @@ export async function geckoPools(pools: { pool: string; token: string }[]): Prom
       const isBase = p.relationships?.base_token?.data?.id?.toLowerCase() === `base_${token}`;
       const price = num(isBase ? a.base_token_price_usd : a.quote_token_price_usd);
       // the pool's 24 h change is the base token's: only meaningful when our token is the base
-      if (price && price > 0) out[token] = { pool: addr, token, price, change24h: isBase ? num(a.price_change_percentage?.h24) : undefined, liquidity: num(a.reserve_in_usd) };
+      if (price && price > 0) out[token] = { at: observedAt(r), pool: addr, token, price, change24h: isBase ? num(a.price_change_percentage?.h24) : undefined, liquidity: num(a.reserve_in_usd) };
     }
   }
   return out;

@@ -321,6 +321,8 @@ createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/history') return send(res, 200, history(url.searchParams.get('range')));
     if (req.method === 'GET' && url.pathname.startsWith('/mkt/')) {
       const r = await mkt(url.pathname.slice(4) + url.search);
+      for (const [k, v] of Object.entries(r.headers ?? {})) res.setHeader(k, v);
+      res.setHeader('Access-Control-Expose-Headers', 'Age, X-Mkt-Stale, Retry-After');
       return send(res, r.status, r.body, r.contentType);
     }
     send(res, 404, { error: 'not found' });

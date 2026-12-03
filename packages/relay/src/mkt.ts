@@ -1,8 +1,8 @@
 // The relay's read-only market cache, GET /mkt/<alias>/<upstream path>. Every player's app shares one cached stream of
 // public market reads instead of each phone hitting each upstream's anonymous rate limit. Only the GET endpoints the app
 // uses pass (a strict allowlist below); each answer is cached per URL for a short TTL, and concurrent asks for the same
-// URL share one upstream read. Upstream errors pass through with their status. Nothing is invented here: a failure is
-// passed on, and a live number (a price, a book, a trade, a candle) older than a minute is never served.
+// URL share one upstream read. On 429/5xx the last successful answer is served with Age and X-Mkt-Stale
+// headers, even beyond the normal TTL. It is historical cached data, never a fabricated fresh read.
 //
 // Aliases (all public and keyless, checked Nov 23 2026):
 //   veranta       https://tx-builder.veranta.xyz   Veranta (formerly Avantis) perps on Base: the pair catalog
@@ -18,7 +18,7 @@
 // 24 h numbers, and Veranta's data snapshot (about 700 KB) keeps the fields Practice shows. Dependency-free: fetch only.
 import { tapeMarks } from './tape.ts';
 
-export type MktAnswer = { status: number; body: string; contentType: string };
+export type MktAnswer = { status: number; body: string; contentType: string; headers?: Record<string, string> };
 
 const UPSTREAM: Record<string, string> = {
   veranta: 'https://tx-builder.veranta.xyz',
@@ -38,7 +38,7 @@ type Route = {
   re: RegExp;
   /** How long an answer is served from the cache. */
   ttl: (path: string) => number;
-  /** A live number: an answer older than a minute is never served, even through an upstream error. */
+  /** Non-Gecko live answers expire after a minute; Gecko fallbacks disclose their original age. */
   live: boolean;
   /** Cuts a big answer down (same shape as the upstream's). */
   slim?: (j: unknown) => unknown;
@@ -111,13 +111,15 @@ const ROUTES: Route[] = [
 ];
 
 /* ---------- the cache ---------- */
-type Entry = { at: number; okAt: number; status: number; body: string; contentType: string; pending?: Promise<void> };
+type Entry = { at: number; okAt: number; status: number; body: string; contentType: string; pending?: Promise<void>; retryAt?: number; failures?: number; stale?: boolean };
 const cache = new Map<string, Entry>();
 const MAX_ENTRIES = 3_000;
 const MAX_BODY = 4_000_000;
 
 /** GeckoTerminal's free API allows about 30 reads a minute for everyone behind this relay: keep under 25. */
 const geckoCalls: number[] = [];
+let geckoRetryAt = 0;
+let geckoFailures = 0;
 const geckoBudget = () => {
   const now = Date.now();
   while (geckoCalls.length && now - geckoCalls[0]! > MIN) geckoCalls.shift();
@@ -128,13 +130,24 @@ const geckoBudget = () => {
 
 const json = (status: number, data: unknown): MktAnswer => ({ status, body: JSON.stringify(data), contentType: 'application/json' });
 
+export const cacheBackoffMs = (failures: number, retryAfter: string | null, now = Date.now()) => {
+  const seconds = retryAfter === null ? NaN : Number(retryAfter);
+  const requested = Number.isFinite(seconds) ? seconds * 1000 : retryAfter ? Date.parse(retryAfter) - now : 0;
+  return Math.min(15 * MIN, Math.max(30 * SEC, 30 * SEC * 2 ** Math.min(failures - 1, 4), requested || 0));
+};
 async function read(alias: string, path: string, route: Route, entry: Entry, had: boolean) {
-  const keep = (e: Entry) => had && !!e.body && e.status === 200 && (!route.live || Date.now() - e.okAt <= MIN);
-  if (alias === 'gecko' && !geckoBudget()) {
-    // a list keeps its last good answer through the limit; a live number only while it is under a minute old
-    if (!keep(entry)) Object.assign(entry, json(429, { error: 'GeckoTerminal allows about 30 reads a minute and the relay is at its share. Try again in a minute.' }));
-    entry.at = Date.now();
-    return;
+  const good = had && entry.okAt > 0 && entry.status === 200 && (alias === 'gecko' || !route.live || Date.now() - entry.okAt <= MIN);
+  const backoff = (retryAfter: string | null = null) => {
+    entry.failures = (entry.failures ?? 0) + 1;
+    entry.retryAt = Date.now() + cacheBackoffMs(entry.failures, retryAfter);
+    if (alias === 'gecko') { geckoFailures++; geckoRetryAt = Date.now() + cacheBackoffMs(geckoFailures, retryAfter); }
+    entry.stale = good;
+  };
+  if (alias === 'gecko' && (Date.now() < geckoRetryAt || !geckoBudget())) {
+    entry.retryAt = Math.max(geckoRetryAt, Date.now() + 30 * SEC);
+    entry.stale = good;
+    if (!good) Object.assign(entry, json(429, { error: 'GeckoTerminal is backing off after its rate limit. No cached response is available for this URL.' }));
+    entry.at = Date.now(); return;
   }
   try {
     const r = await fetch(`${UPSTREAM[alias]}${path}`, {
@@ -143,17 +156,20 @@ async function read(alias: string, path: string, route: Route, entry: Entry, had
     });
     let body = await r.text();
     if (body.length > MAX_BODY) throw new Error('answer too large');
-    if (r.ok && route.slim) {
-      try { body = JSON.stringify(route.slim(JSON.parse(body))); } catch { throw new Error('sent an answer that is not JSON'); }
-    }
-    if (r.ok || !keep(entry)) {
-      entry.status = r.status;
-      entry.body = body;
+    if (r.ok) { const parsed = JSON.parse(body); if (route.slim) body = JSON.stringify(route.slim(parsed)); }
+    if (r.status === 429 || r.status >= 500) {
+      backoff(r.headers.get('retry-after'));
+      if (!good) { entry.status = r.status; entry.body = body; entry.contentType = 'application/json'; }
+    } else {
+      entry.status = r.status; entry.body = body;
       entry.contentType = r.headers.get('content-type')?.split(';')[0] || 'application/json';
+      entry.retryAt = 0; entry.failures = 0; entry.stale = false;
+      if (r.ok) { entry.okAt = Date.now(); if (alias === 'gecko' && Date.now() >= geckoRetryAt) { geckoFailures = 0; geckoRetryAt = 0; } }
+      else entry.okAt = 0;
     }
-    if (r.ok) entry.okAt = Date.now();
   } catch (e) {
-    if (!keep(entry)) Object.assign(entry, json(502, { error: `${alias} unreachable: ${(e as Error).message}` }));
+    backoff();
+    if (!good) Object.assign(entry, json(502, { error: `${alias} unreachable: ${(e as Error).message}` }));
   }
   entry.at = Date.now();
 }
@@ -185,18 +201,24 @@ export async function mkt(pathWithQuery: string): Promise<MktAnswer> {
   const hit = cache.get(key);
   if (hit?.pending) { await hit.pending; return answer(cache.get(key) ?? hit, route); }
   // an error is kept only a few seconds, so a rate limit never sticks for a list's long TTL
-  if (hit && Date.now() - hit.at < (hit.status === 200 ? route.ttl(path) : Math.min(route.ttl(path), 5 * SEC))) return answer(hit, route);
+  if (hit && (hit.retryAt ?? 0) > Date.now()) return answer(hit, route);
+  if (hit && Date.now() - hit.at < (hit.status === 200 && !hit.stale ? route.ttl(path) : Math.min(route.ttl(path), 5 * SEC))) return answer(hit, route);
 
   const entry: Entry = hit ?? { at: 0, okAt: 0, status: 502, body: '', contentType: 'application/json' };
   entry.pending = read(alias, path, route, entry, !!hit).finally(() => { entry.pending = undefined; });
   cache.set(key, entry);
-  if (cache.size > MAX_ENTRIES) cache.delete(cache.keys().next().value!);
+  if (cache.size > MAX_ENTRIES) { const old = [...cache].find(([, e]) => !e.pending); if (old) cache.delete(old[0]); }
   await entry.pending;
   return answer(entry, route);
 }
 
-/** A live number older than a minute is never served. */
-function answer(e: Entry, route: Route): MktAnswer {
-  if (e.status === 200 && route.live && Date.now() - e.okAt > MIN) return json(504, { error: 'The upstream has not answered for over a minute, so the relay has no fresh copy.' });
-  return { status: e.status, body: e.body, contentType: e.contentType };
+/** Age always describes the last successful upstream read, including stale fallback responses. */
+function answer(e: Entry, _route: Route): MktAnswer {
+  const age = e.okAt ? Math.max(0, Math.floor((Date.now() - e.okAt) / 1000)) : 0;
+  if (e.status === 200 && _route.live && _route.alias !== 'gecko' && age > 60) return json(504, { error: 'No fresh upstream response in over a minute.' });
+  return { status: e.status, body: e.body, contentType: e.contentType, headers: {
+    Age: String(age), 'X-Mkt-Stale': e.stale ? 'true' : 'false',
+    ...(e.stale ? { Warning: '110 - "Response is stale"' } : {}),
+    ...((e.retryAt ?? 0) > Date.now() ? { 'Retry-After': String(Math.ceil((e.retryAt! - Date.now()) / 1000)) } : {}),
+  } };
 }
