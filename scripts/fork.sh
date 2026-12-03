@@ -9,7 +9,7 @@ args=(--fork-url "${BASE_RPC_URL:-https://mainnet.base.org}" --chain-id 31337)
 # The base-anvil wrapper adds --base itself; the versioned binary needs the flag.
 if [[ "$(basename "$anvil_bin")" != base-anvil ]]; then args=(--base "${args[@]}"); fi
 if [[ "${CLASHY_REPLAY_FORK:-0}" == 1 ]]; then
-  args+=(--fork-block-number 61376179 --timestamp 1795465611)
+  args+=(--fork-block-number "${CLASHY_FORK_BLOCK:-61376179}" --timestamp "${CLASHY_FORK_TIMESTAMP:-1795465611}")
 fi
 exec "$anvil_bin" "${args[@]}" \
-  --port "${CLASHY_FORK_PORT:-8762}" --host "${CLASHY_FORK_HOST:-127.0.0.1}" --silent --prune-history --block-time 1 "$@"
+  --port "${CLASHY_FORK_PORT:-8762}" --host "${CLASHY_FORK_HOST:-127.0.0.1}" --silent --prune-history --block-time "${CLASHY_FORK_BLOCK_TIME:-1}" "$@"
