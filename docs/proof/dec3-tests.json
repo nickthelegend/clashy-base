@@ -1,89 +1,2471 @@
 {
+  "generatedAt": "2026-12-03T16:42:18.744100Z",
   "date": "2026-12-03",
-  "relay": {
-    "base-account.test.ts": {
-      "pass": 2,
-      "fail": 0
+  "signedMainnetTransactions": 0,
+  "suites": {
+    "contracts": {
+      "pass": 34,
+      "fail": 0,
+      "skip": 0,
+      "command": "BASE_RPC_URL=https://mainnet.base.org ~/.foundry/bin/base-forge test",
+      "cwd": "packages/contracts"
     },
-    "base.test.ts": {
-      "pass": 0,
-      "fail": 2
+    "relay": {
+      "pass": 193,
+      "fail": 26,
+      "files": {
+        "base-account.test.ts": {
+          "pass": 2,
+          "fail": 0,
+          "failures": []
+        },
+        "base.test.ts": {
+          "pass": 2,
+          "fail": 0,
+          "failures": []
+        },
+        "e2e.test.ts": {
+          "pass": 3,
+          "fail": 0,
+          "failures": []
+        },
+        "game-pools.test.ts": {
+          "pass": 2,
+          "fail": 0,
+          "failures": []
+        },
+        "geo.test.ts": {
+          "pass": 2,
+          "fail": 0,
+          "failures": []
+        },
+        "mkt.test.ts": {
+          "pass": 2,
+          "fail": 0,
+          "failures": []
+        },
+        "operator.test.ts": {
+          "pass": 2,
+          "fail": 0,
+          "failures": []
+        },
+        "play-access.test.ts": {
+          "pass": 2,
+          "fail": 0,
+          "failures": []
+        },
+        "tape-sale.test.ts": {
+          "pass": 2,
+          "fail": 0,
+          "failures": []
+        },
+        "trade-status.test.ts": {
+          "pass": 2,
+          "fail": 0,
+          "failures": []
+        },
+        "player-desk.test.ts": {
+          "pass": 4,
+          "fail": 0,
+          "failures": []
+        },
+        "mainnet-run-doc.test.ts": {
+          "pass": 2,
+          "fail": 0,
+          "failures": []
+        },
+        "simulate-mainnet.test.ts": {
+          "pass": 155,
+          "fail": 0,
+          "failures": []
+        },
+        "desk.test.ts": {
+          "pass": 11,
+          "fail": 26,
+          "tests": 37,
+          "failures": [
+            {
+              "engine": "range",
+              "game": "tightrope",
+              "reason": "at least one leg traded (No fresh signed SOL price on Base to follow)"
+            },
+            {
+              "engine": "touch",
+              "game": "moonshot",
+              "reason": "at least one leg traded (No signed DOGE price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "survive",
+              "game": "safe-zone",
+              "reason": "at least one leg traded (No signed SOL price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "streak",
+              "game": "ticker-tape",
+              "reason": "at least one leg traded (No signed MSTR price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "podium",
+              "game": "puzzle-path",
+              "reason": "at least one leg traded (No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "draft",
+              "game": "draft-duel",
+              "reason": "at least one leg traded (No signed LINK price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed NEAR price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "snipe",
+              "game": "peak-tap",
+              "reason": "at least one leg traded (No signed SEI price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "compare",
+              "game": "better-day",
+              "reason": "at least one leg traded (No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed ZEC price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "capguess",
+              "game": "cap-or-no-cap",
+              "reason": "at least one leg traded (No fresh signed AERO price on Base to follow)"
+            },
+            {
+              "engine": "ko",
+              "game": "liq-hunt",
+              "reason": "at least one leg traded (No signed RENDER price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "royale",
+              "game": "speed-royale",
+              "reason": "at least one leg traded (No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "bingo",
+              "game": "bingo-blitz",
+              "reason": "at least one leg traded (No fresh signed XRP price on Base to follow)"
+            },
+            {
+              "engine": "elim",
+              "game": "survivor",
+              "reason": "at least one leg traded (No signed OP price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "leader",
+              "game": "leader-lag",
+              "reason": "at least one leg traded (No signed TSLA price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "tapgrid",
+              "game": "meme-grid",
+              "reason": "at least one leg traded (No fresh signed LINK price on Base to follow)"
+            },
+            {
+              "engine": "picks",
+              "game": "stock-picks",
+              "reason": "at least one leg traded (No signed MSFT price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed AMZN price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "tower",
+              "game": "perp-tower",
+              "reason": "at least one leg traded (No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "mines",
+              "game": "red-mines",
+              "reason": "at least one leg traded (No fresh signed DOGE price on Base to follow)"
+            },
+            {
+              "engine": "rewind",
+              "game": "meme-rewind",
+              "reason": "at least one leg traded (No signed AAVE price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "whochart",
+              "game": "chart-detective",
+              "reason": "at least one leg traded (No fresh signed JUP price on Base to follow)"
+            },
+            {
+              "engine": "candle",
+              "game": "body-or-wick",
+              "reason": "at least one leg traded (No fresh signed SPCX price on Base to follow)"
+            },
+            {
+              "engine": "path",
+              "game": "triple-path",
+              "reason": "at least one leg traded (No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "engine": "sync",
+              "game": "chip-sync",
+              "reason": "at least one leg traded (No fresh signed NVDA price on Base to follow; No fresh signed AMD price on Base to follow)"
+            },
+            {
+              "engine": "timer",
+              "game": "time-bomb",
+              "reason": "at least one leg traded (No signed SUI price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+            },
+            {
+              "test": "every engine with a direction traded, and every game opened a real perp",
+              "reason": "all engines traded: actual 8, expected 32"
+            },
+            {
+              "name": "a stock long is Veranta's stock perp while it is open, else the B20 stock on Uniswap with the reason; a market Veranta does not list is refused",
+              "reason": "No signed AAPL price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ]
+        }
+      }
     },
-    "desk.test.ts": {
-      "pass": 0,
-      "fail": 37
+    "desk": {
+      "pass": 11,
+      "fail": 26,
+      "command": "CLASHY_REPLAY_FORK=1 npm run test:desk",
+      "cwd": "packages/relay",
+      "replay": true,
+      "engines": [
+        {
+          "engine": "updown",
+          "game": "pump-or-dump",
+          "lineup": [
+            "ETH",
+            "BTC",
+            "SOL",
+            "BNB",
+            "ARB",
+            "DOGE",
+            "AVAX",
+            "OP",
+            "POL",
+            "TIA",
+            "SEI",
+            "WIF",
+            "RENDER",
+            "WLD",
+            "PENDLE",
+            "ONDO",
+            "ENA",
+            "AERO",
+            "ETHFI",
+            "JUP",
+            "REZ",
+            "LINK",
+            "LDO",
+            "NEAR",
+            "INJ",
+            "ZRO",
+            "AAVE",
+            "SUI",
+            "TAO",
+            "EIGEN",
+            "XRP",
+            "TRUMP",
+            "FARTCOIN",
+            "HYPE",
+            "BERA",
+            "KAITO",
+            "PENGU",
+            "VIRTUAL",
+            "PUMP",
+            "AVNT",
+            "ASTER",
+            "XPL",
+            "ZEC",
+            "XMR",
+            "MON",
+            "LIT",
+            "CASHCAT",
+            "PONS",
+            "VVV",
+            "USELESS"
+          ],
+          "requested": [
+            {
+              "sym": "ETH",
+              "side": "long"
+            }
+          ],
+          "opened": true,
+          "readBack": true,
+          "closed": true,
+          "legs": [
+            {
+              "sym": "ETH",
+              "side": "long",
+              "venue": "veranta",
+              "usd": 10,
+              "collateral": 9.9505,
+              "market": "ETH/USD",
+              "lev": 11,
+              "pairIndex": 0,
+              "tradeIndex": 0,
+              "entry": 1724.90737385,
+              "openTx": "0x641c9ee6775d6a6548697c37754b8096e1d36c3f2f06415336876a127e0b6e9f",
+              "fillTx": "0x2b065eca7732d7b032cc53e6106087baab4e9bf3c8fb6a9565496c9f8facef08",
+              "closeTx": "0x581c5df8d32191c7fc927f04814149a549df75a4a16372f953959e83b7ca3121",
+              "closeFillTx": "0x257e1aa2740ed586d82a0ca4bb80d3523681931ab635e4031763468e0126a2c5",
+              "exit": 1724.520522,
+              "payout": 9.859987,
+              "pnl": -0.14001299999999972
+            }
+          ],
+          "refused": []
+        },
+        {
+          "engine": "race",
+          "game": "cap-king",
+          "lineup": [
+            "BTC",
+            "SOL",
+            "BNB",
+            "ARB",
+            "DOGE",
+            "AVAX",
+            "OP",
+            "POL",
+            "TIA",
+            "SEI",
+            "WIF",
+            "RENDER",
+            "WLD",
+            "PENDLE",
+            "ONDO",
+            "ENA",
+            "AERO",
+            "ETHFI",
+            "JUP",
+            "REZ",
+            "LINK",
+            "LDO",
+            "NEAR",
+            "INJ",
+            "ZRO",
+            "AAVE",
+            "SUI",
+            "TAO",
+            "EIGEN",
+            "XRP",
+            "TRUMP",
+            "FARTCOIN",
+            "HYPE",
+            "BERA",
+            "KAITO",
+            "PENGU",
+            "VIRTUAL",
+            "PUMP",
+            "AVNT",
+            "ASTER",
+            "XPL",
+            "ZEC",
+            "XMR",
+            "MON",
+            "LIT",
+            "CASHCAT",
+            "PONS",
+            "VVV",
+            "USELESS",
+            "ETH"
+          ],
+          "requested": [
+            {
+              "sym": "BTC",
+              "side": "long"
+            }
+          ],
+          "opened": true,
+          "readBack": true,
+          "closed": true,
+          "legs": [
+            {
+              "sym": "BTC",
+              "side": "long",
+              "venue": "veranta",
+              "usd": 10,
+              "collateral": 9.950583,
+              "market": "BTC/USD",
+              "lev": 11,
+              "pairIndex": 1,
+              "tradeIndex": 0,
+              "entry": 61263.9857339247,
+              "openTx": "0xb5fbb1fb88a7cfdc21019c44694ba1768831b79f0e7048903ba65f879ed6d35c",
+              "fillTx": "0xb9184d82cdbcfbdf5f2cd3d0cea033368d4581841d4b442f1e644a277b713424",
+              "closeTx": "0xbef6387a63f864de4fe88177cc851df89ee796bba854297c5db9b1226bfe072e",
+              "closeFillTx": "0x62974a2f94ca2162274f5691aa36e782bd477871409c0e643ffdbad2b4bca7f1",
+              "exit": 61238.755719220004,
+              "payout": 9.87282,
+              "pnl": -0.12717999999999918
+            }
+          ],
+          "refused": []
+        },
+        {
+          "engine": "range",
+          "game": "tightrope",
+          "lineup": [
+            "SOL",
+            "BTC",
+            "ETH"
+          ],
+          "requested": [
+            {
+              "sym": "SOL",
+              "side": "follow"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "SOL",
+              "side": "follow",
+              "setup": "No fresh signed SOL price on Base to follow"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "SOL",
+              "side": "follow",
+              "setup": "No fresh signed SOL price on Base to follow"
+            }
+          ],
+          "reason": "at least one leg traded (No fresh signed SOL price on Base to follow)"
+        },
+        {
+          "engine": "touch",
+          "game": "moonshot",
+          "lineup": [
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR",
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER",
+            "ONDO",
+            "HYPE",
+            "SUI",
+            "XRP"
+          ],
+          "requested": [
+            {
+              "sym": "DOGE",
+              "side": "short"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "DOGE",
+              "side": "short",
+              "setup": "No signed DOGE price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "DOGE",
+              "side": "short",
+              "setup": "No signed DOGE price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed DOGE price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "cashout",
+          "game": "rocket",
+          "lineup": [
+            "ETH",
+            "SOL",
+            "BTC"
+          ],
+          "requested": [
+            {
+              "sym": "ETH",
+              "side": "long"
+            }
+          ],
+          "opened": true,
+          "readBack": true,
+          "closed": true,
+          "legs": [
+            {
+              "sym": "ETH",
+              "side": "long",
+              "venue": "veranta",
+              "usd": 10,
+              "collateral": 9.9505,
+              "market": "ETH/USD",
+              "lev": 11,
+              "pairIndex": 0,
+              "tradeIndex": 0,
+              "entry": 1718.0775933702,
+              "openTx": "0x9ddbafb0d3c20b6c4179515658fea42dffb792ad22d83703b255c523adf338db",
+              "fillTx": "0xd4de269f65291a75fc43e2d5bfdf3c08199d8ed6afd3bf58de9ce7faa9ebd667",
+              "closeTx": "0x29ddf60bb1f155e46bfb7075c3492b91a46008e715e5f8dd110b2033e8dc873b",
+              "closeFillTx": "0x581bfba8994e590926bb4f2af81efe627e0e037f5b868058ab4f76226a0ae832",
+              "exit": 1718.4623931600001,
+              "payout": 9.980437,
+              "pnl": -0.019562999999999775
+            }
+          ],
+          "refused": []
+        },
+        {
+          "engine": "survive",
+          "game": "safe-zone",
+          "lineup": [
+            "SOL",
+            "BTC",
+            "ETH"
+          ],
+          "requested": [
+            {
+              "sym": "SOL",
+              "side": "long"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "SOL",
+              "side": "long",
+              "setup": "No signed SOL price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "SOL",
+              "side": "long",
+              "setup": "No signed SOL price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed SOL price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "guess",
+          "game": "price-is-close",
+          "lineup": [
+            "BTC",
+            "ETH",
+            "SOL"
+          ],
+          "requested": [
+            {
+              "sym": "BTC",
+              "side": "short"
+            }
+          ],
+          "opened": true,
+          "readBack": true,
+          "closed": true,
+          "legs": [
+            {
+              "sym": "BTC",
+              "side": "short",
+              "venue": "veranta",
+              "usd": 10,
+              "collateral": 9.9505,
+              "market": "BTC/USD",
+              "lev": 11,
+              "pairIndex": 1,
+              "tradeIndex": 0,
+              "entry": 61231.9495250968,
+              "openTx": "0x524dc4405908fff21fa6ba5fb91b3ebccf40968f0f92b9fc2f47e5be58e687ea",
+              "fillTx": "0x5ec83a6875893d8eafb79f7ef5fa4ba91ee2dc5c8da0fbf8d2f85d3cc6dbe429",
+              "closeTx": "0x8c60bb791622efccc4b4913e1174051fbf7168b50690693bd8d6f45d3940c316",
+              "closeFillTx": "0x76757dce3c5584e347f0100b9b16595334df6f9556aa50584e5d2cd150617e79",
+              "exit": 61232.54386728,
+              "payout": 9.950157,
+              "pnl": -0.049842999999999194
+            }
+          ],
+          "refused": []
+        },
+        {
+          "engine": "streak",
+          "game": "ticker-tape",
+          "lineup": [
+            "MSTR",
+            "SNDK",
+            "SPCX",
+            "ANT",
+            "AMD",
+            "COIN",
+            "HOOD",
+            "PLTR",
+            "NFLX",
+            "AVGO",
+            "MU",
+            "INTC",
+            "NVDA",
+            "TSLA",
+            "AAPL",
+            "MSFT",
+            "AMZN",
+            "META",
+            "GOOGL"
+          ],
+          "requested": [
+            {
+              "sym": "MSTR",
+              "side": "long"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "MSTR",
+              "side": "long",
+              "setup": "No signed MSTR price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "MSTR",
+              "side": "long",
+              "setup": "No signed MSTR price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed MSTR price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "podium",
+          "game": "puzzle-path",
+          "lineup": [
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER",
+            "ONDO",
+            "HYPE",
+            "SUI",
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR"
+          ],
+          "requested": [
+            {
+              "sym": "TAO",
+              "side": "long"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "TAO",
+              "side": "long",
+              "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "TAO",
+              "side": "long",
+              "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "draft",
+          "game": "draft-duel",
+          "lineup": [
+            "LINK",
+            "NEAR",
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER",
+            "ONDO",
+            "ARB",
+            "OP",
+            "POL",
+            "TIA",
+            "SEI",
+            "WIF",
+            "WLD",
+            "PENDLE",
+            "ETHFI",
+            "JUP",
+            "REZ",
+            "LDO",
+            "INJ",
+            "ZRO",
+            "EIGEN",
+            "TRUMP",
+            "FARTCOIN",
+            "BERA",
+            "KAITO",
+            "PENGU",
+            "VIRTUAL",
+            "PUMP",
+            "AVNT",
+            "ASTER",
+            "XPL",
+            "XMR",
+            "MON",
+            "LIT",
+            "CASHCAT",
+            "PONS",
+            "VVV",
+            "USELESS",
+            "BTC",
+            "ETH",
+            "SOL",
+            "HYPE",
+            "SUI",
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX"
+          ],
+          "requested": [
+            {
+              "sym": "LINK",
+              "side": "long"
+            },
+            {
+              "sym": "NEAR",
+              "side": "long"
+            },
+            {
+              "sym": "TAO",
+              "side": "long"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "LINK",
+              "side": "long",
+              "setup": "No signed LINK price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            },
+            {
+              "sym": "NEAR",
+              "side": "long",
+              "setup": "No signed NEAR price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            },
+            {
+              "sym": "TAO",
+              "side": "long",
+              "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "LINK",
+              "side": "long",
+              "setup": "No signed LINK price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            },
+            {
+              "sym": "NEAR",
+              "side": "long",
+              "setup": "No signed NEAR price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            },
+            {
+              "sym": "TAO",
+              "side": "long",
+              "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed LINK price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed NEAR price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "snipe",
+          "game": "peak-tap",
+          "lineup": [
+            "SEI",
+            "WIF",
+            "RENDER",
+            "WLD",
+            "PENDLE",
+            "ONDO",
+            "ENA",
+            "AERO",
+            "ETHFI",
+            "JUP",
+            "REZ",
+            "LINK",
+            "LDO",
+            "NEAR",
+            "INJ",
+            "ZRO",
+            "AAVE",
+            "SUI",
+            "TAO",
+            "EIGEN",
+            "XRP",
+            "TRUMP",
+            "FARTCOIN",
+            "HYPE",
+            "BERA",
+            "KAITO",
+            "PENGU",
+            "VIRTUAL",
+            "PUMP",
+            "AVNT",
+            "ASTER",
+            "XPL",
+            "ZEC",
+            "XMR",
+            "MON",
+            "LIT",
+            "CASHCAT",
+            "PONS",
+            "VVV",
+            "USELESS",
+            "ETH",
+            "BTC",
+            "SOL",
+            "BNB",
+            "ARB",
+            "DOGE",
+            "AVAX",
+            "OP",
+            "POL",
+            "TIA"
+          ],
+          "requested": [
+            {
+              "sym": "SEI",
+              "side": "long"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "SEI",
+              "side": "long",
+              "setup": "No signed SEI price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "SEI",
+              "side": "long",
+              "setup": "No signed SEI price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed SEI price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "compare",
+          "game": "better-day",
+          "lineup": [
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER",
+            "ONDO",
+            "ARB",
+            "OP",
+            "POL",
+            "TIA",
+            "SEI",
+            "WIF",
+            "WLD",
+            "PENDLE",
+            "ETHFI",
+            "JUP",
+            "REZ",
+            "LDO",
+            "INJ",
+            "ZRO",
+            "EIGEN",
+            "TRUMP",
+            "FARTCOIN",
+            "BERA",
+            "KAITO",
+            "PENGU",
+            "VIRTUAL",
+            "PUMP",
+            "AVNT",
+            "ASTER",
+            "XPL",
+            "XMR",
+            "MON",
+            "LIT",
+            "CASHCAT",
+            "PONS",
+            "VVV",
+            "USELESS",
+            "NVDA",
+            "TSLA",
+            "AAPL",
+            "MSFT",
+            "AMZN",
+            "META",
+            "GOOGL",
+            "MSTR",
+            "SNDK",
+            "SPCX",
+            "ANT",
+            "AMD",
+            "COIN",
+            "HOOD",
+            "PLTR",
+            "NFLX",
+            "AVGO",
+            "MU",
+            "INTC",
+            "BTC",
+            "ETH",
+            "SOL",
+            "HYPE",
+            "SUI",
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR"
+          ],
+          "requested": [
+            {
+              "sym": "TAO",
+              "side": "long"
+            },
+            {
+              "sym": "ZEC",
+              "side": "short"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "TAO",
+              "side": "long",
+              "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            },
+            {
+              "sym": "ZEC",
+              "side": "short",
+              "setup": "No signed ZEC price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "TAO",
+              "side": "long",
+              "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            },
+            {
+              "sym": "ZEC",
+              "side": "short",
+              "setup": "No signed ZEC price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed ZEC price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "capguess",
+          "game": "cap-or-no-cap",
+          "lineup": [
+            "AERO",
+            "VIRTUAL",
+            "VVV",
+            "ZRO"
+          ],
+          "requested": [
+            {
+              "sym": "AERO",
+              "side": "follow"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "AERO",
+              "side": "follow",
+              "setup": "No fresh signed AERO price on Base to follow"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "AERO",
+              "side": "follow",
+              "setup": "No fresh signed AERO price on Base to follow"
+            }
+          ],
+          "reason": "at least one leg traded (No fresh signed AERO price on Base to follow)"
+        },
+        {
+          "engine": "ko",
+          "game": "liq-hunt",
+          "lineup": [
+            "RENDER",
+            "ONDO",
+            "HYPE",
+            "SUI",
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR",
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE"
+          ],
+          "requested": [
+            {
+              "sym": "RENDER",
+              "side": "short"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "RENDER",
+              "side": "short",
+              "setup": "No signed RENDER price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "RENDER",
+              "side": "short",
+              "setup": "No signed RENDER price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed RENDER price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "royale",
+          "game": "speed-royale",
+          "lineup": [
+            "ONDO",
+            "HYPE",
+            "SUI",
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR",
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER"
+          ],
+          "requested": [
+            {
+              "sym": "ONDO",
+              "side": "long"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "ONDO",
+              "side": "long",
+              "setup": "No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "ONDO",
+              "side": "long",
+              "setup": "No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "flip",
+          "game": "flip",
+          "lineup": [
+            "BTC",
+            "ETH",
+            "SOL"
+          ],
+          "requested": [
+            {
+              "sym": "BTC",
+              "side": "long"
+            }
+          ],
+          "opened": true,
+          "readBack": true,
+          "closed": true,
+          "legs": [
+            {
+              "sym": "BTC",
+              "side": "long",
+              "venue": "veranta",
+              "usd": 10,
+              "collateral": 9.950583,
+              "market": "BTC/USD",
+              "lev": 11,
+              "pairIndex": 1,
+              "tradeIndex": 0,
+              "entry": 61229.0451488656,
+              "openTx": "0x96e88152fda2e4a1ab47d6ab92fca5d75c38b6f7e79b3ec5c3718f368262223d",
+              "fillTx": "0xc8057aa2cce7a9ed320d0c810857063b27f19d9647c5d572e9bd174f3daa5c3e",
+              "closeTx": "0x7191ab07aa11a5c3cac47c9cefccdcf7bd8199c3e7351bc4d479d5139dd17613",
+              "closeFillTx": "0x65eb213f2c8303c5797a2ce0cbc6fe6e33abedc32b5be3ca3a077ba365460977",
+              "exit": 61214.67266255,
+              "payout": 9.890551,
+              "pnl": -0.10944899999999969
+            }
+          ],
+          "refused": []
+        },
+        {
+          "engine": "addonce",
+          "game": "pyramid",
+          "lineup": [
+            "ETH",
+            "SOL",
+            "BTC"
+          ],
+          "requested": [
+            {
+              "sym": "ETH",
+              "side": "short"
+            }
+          ],
+          "opened": true,
+          "readBack": true,
+          "closed": true,
+          "legs": [
+            {
+              "sym": "ETH",
+              "side": "short",
+              "venue": "veranta",
+              "usd": 10,
+              "collateral": 9.989,
+              "market": "ETH/USD",
+              "lev": 11,
+              "pairIndex": 0,
+              "tradeIndex": 0,
+              "entry": 1719.775345806,
+              "openTx": "0x6435a054a57d9789ac1c10046b36f6f1a2ddb1e0d71219b40ce07043fed7526e",
+              "fillTx": "0x7ca6af40cbb288da6ee52846e4ebc8238c8cf0a904d5460d0d0c265cc7a47853",
+              "closeTx": "0xb3df1ca76fc9636fc82685b09e9ec14ed4b335fc56b2758ba0d5224e4005b740",
+              "closeFillTx": "0xf9939baa0342d5ef8314b9cde003780fd5b31f82e36e0f1e72ed50b99a412b4a",
+              "exit": 1719.98055358,
+              "payout": 9.939012,
+              "pnl": -0.06098800000000004
+            }
+          ],
+          "refused": []
+        },
+        {
+          "engine": "bingo",
+          "game": "bingo-blitz",
+          "lineup": [
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR",
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER",
+            "ONDO",
+            "HYPE",
+            "SUI"
+          ],
+          "requested": [
+            {
+              "sym": "XRP",
+              "side": "follow"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "XRP",
+              "side": "follow",
+              "setup": "No fresh signed XRP price on Base to follow"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "XRP",
+              "side": "follow",
+              "setup": "No fresh signed XRP price on Base to follow"
+            }
+          ],
+          "reason": "at least one leg traded (No fresh signed XRP price on Base to follow)"
+        },
+        {
+          "engine": "bracket",
+          "game": "bracket-run",
+          "lineup": [
+            "BTC",
+            "ETH",
+            "SOL",
+            "HYPE",
+            "SUI",
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR",
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER",
+            "ONDO"
+          ],
+          "requested": [
+            {
+              "sym": "BTC",
+              "side": "long"
+            }
+          ],
+          "opened": true,
+          "readBack": true,
+          "closed": true,
+          "legs": [
+            {
+              "sym": "BTC",
+              "side": "long",
+              "venue": "veranta",
+              "usd": 10,
+              "collateral": 9.950583,
+              "market": "BTC/USD",
+              "lev": 11,
+              "pairIndex": 1,
+              "tradeIndex": 0,
+              "entry": 61256.4141052676,
+              "openTx": "0x7d5e350ae4bae59822370897eac7cb076b0f6f0160e83f8a67ab1aad03400c6c",
+              "fillTx": "0xbfc5382216aeb435143102d490edf65961af3999cb3f3504e37b7b084e9cbf61",
+              "closeTx": "0xd0c64098bfab79a5187fc8b6269074b14b2a986efc4cac36ac6b796a9f1e81c1",
+              "closeFillTx": "0xb02ae0da975f8eed5ed3c091d532429a59cba32cb97ab34ebe6aba450d96bad9",
+              "exit": 61242.37726765,
+              "payout": 9.920571,
+              "pnl": -0.0794289999999993
+            }
+          ],
+          "refused": []
+        },
+        {
+          "engine": "elim",
+          "game": "survivor",
+          "lineup": [
+            "OP",
+            "POL",
+            "TIA",
+            "SEI",
+            "WIF",
+            "WLD",
+            "PENDLE",
+            "ETHFI",
+            "JUP",
+            "REZ",
+            "LDO",
+            "INJ",
+            "ZRO",
+            "EIGEN",
+            "TRUMP",
+            "FARTCOIN",
+            "BERA",
+            "KAITO",
+            "PENGU",
+            "VIRTUAL",
+            "PUMP",
+            "AVNT",
+            "ASTER",
+            "XPL",
+            "XMR",
+            "MON",
+            "LIT",
+            "CASHCAT",
+            "PONS",
+            "VVV",
+            "USELESS",
+            "BTC",
+            "ETH",
+            "SOL",
+            "HYPE",
+            "SUI",
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR",
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER",
+            "ONDO",
+            "ARB"
+          ],
+          "requested": [
+            {
+              "sym": "OP",
+              "side": "long"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "OP",
+              "side": "long",
+              "setup": "No signed OP price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "OP",
+              "side": "long",
+              "setup": "No signed OP price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed OP price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "leader",
+          "game": "leader-lag",
+          "lineup": [
+            "TSLA",
+            "AAPL",
+            "MSFT",
+            "AMZN",
+            "META",
+            "GOOGL",
+            "MSTR",
+            "SNDK",
+            "SPCX",
+            "ANT",
+            "AMD",
+            "COIN",
+            "HOOD",
+            "PLTR",
+            "NFLX",
+            "AVGO",
+            "MU",
+            "INTC",
+            "NVDA"
+          ],
+          "requested": [
+            {
+              "sym": "TSLA",
+              "side": "long"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "TSLA",
+              "side": "long",
+              "setup": "No signed TSLA price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "TSLA",
+              "side": "long",
+              "setup": "No signed TSLA price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed TSLA price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "tapgrid",
+          "game": "meme-grid",
+          "lineup": [
+            "LINK",
+            "LDO",
+            "NEAR",
+            "INJ",
+            "ZRO",
+            "AAVE",
+            "SUI",
+            "TAO",
+            "EIGEN",
+            "XRP",
+            "TRUMP",
+            "FARTCOIN",
+            "HYPE",
+            "BERA",
+            "KAITO",
+            "PENGU",
+            "VIRTUAL",
+            "PUMP",
+            "AVNT",
+            "ASTER",
+            "XPL",
+            "ZEC",
+            "XMR",
+            "MON",
+            "LIT",
+            "CASHCAT",
+            "PONS",
+            "VVV",
+            "USELESS",
+            "ETH",
+            "BTC",
+            "SOL",
+            "BNB",
+            "ARB",
+            "DOGE",
+            "AVAX",
+            "OP",
+            "POL",
+            "TIA",
+            "SEI",
+            "WIF",
+            "RENDER",
+            "WLD",
+            "PENDLE",
+            "ONDO",
+            "ENA",
+            "AERO",
+            "ETHFI",
+            "JUP",
+            "REZ"
+          ],
+          "requested": [
+            {
+              "sym": "LINK",
+              "side": "follow"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "LINK",
+              "side": "follow",
+              "setup": "No fresh signed LINK price on Base to follow"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "LINK",
+              "side": "follow",
+              "setup": "No fresh signed LINK price on Base to follow"
+            }
+          ],
+          "reason": "at least one leg traded (No fresh signed LINK price on Base to follow)"
+        },
+        {
+          "engine": "picks",
+          "game": "stock-picks",
+          "lineup": [
+            "MSFT",
+            "AMZN",
+            "META",
+            "GOOGL",
+            "MSTR",
+            "SNDK",
+            "SPCX",
+            "ANT",
+            "AMD",
+            "COIN",
+            "HOOD",
+            "PLTR",
+            "NFLX",
+            "AVGO",
+            "MU",
+            "INTC",
+            "NVDA",
+            "TSLA",
+            "AAPL"
+          ],
+          "requested": [
+            {
+              "sym": "MSFT",
+              "side": "long"
+            },
+            {
+              "sym": "AMZN",
+              "side": "short"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "MSFT",
+              "side": "long",
+              "setup": "No signed MSFT price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            },
+            {
+              "sym": "AMZN",
+              "side": "short",
+              "setup": "No signed AMZN price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "MSFT",
+              "side": "long",
+              "setup": "No signed MSFT price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            },
+            {
+              "sym": "AMZN",
+              "side": "short",
+              "setup": "No signed AMZN price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed MSFT price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed AMZN price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "tower",
+          "game": "perp-tower",
+          "lineup": [
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER",
+            "ONDO",
+            "HYPE",
+            "SUI",
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR"
+          ],
+          "requested": [
+            {
+              "sym": "TAO",
+              "side": "long"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "TAO",
+              "side": "long",
+              "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "TAO",
+              "side": "long",
+              "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "mines",
+          "game": "red-mines",
+          "lineup": [
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR",
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER",
+            "ONDO",
+            "BTC",
+            "ETH",
+            "SOL",
+            "HYPE",
+            "SUI",
+            "XRP"
+          ],
+          "requested": [
+            {
+              "sym": "DOGE",
+              "side": "follow"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "DOGE",
+              "side": "follow",
+              "setup": "No fresh signed DOGE price on Base to follow"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "DOGE",
+              "side": "follow",
+              "setup": "No fresh signed DOGE price on Base to follow"
+            }
+          ],
+          "reason": "at least one leg traded (No fresh signed DOGE price on Base to follow)"
+        },
+        {
+          "engine": "roulette",
+          "game": "move-roulette",
+          "lineup": [
+            "ETH",
+            "SOL",
+            "BTC"
+          ],
+          "requested": [
+            {
+              "sym": "ETH",
+              "side": "long"
+            }
+          ],
+          "opened": true,
+          "readBack": true,
+          "closed": true,
+          "legs": [
+            {
+              "sym": "ETH",
+              "side": "long",
+              "venue": "veranta",
+              "usd": 10,
+              "collateral": 9.9505,
+              "market": "ETH/USD",
+              "lev": 11,
+              "pairIndex": 0,
+              "tradeIndex": 0,
+              "entry": 1718.6763300279,
+              "openTx": "0x5c6367eaba55701fa3e0e36da6d4117a527092a3b60dc215e31e51ea9d7dcc68",
+              "fillTx": "0x956c14ae053cf7162ec71ab6d1be667e996261708c38fea70a9b05308089017c",
+              "closeTx": "0x76127612d101df435b781bb3faf8fa958f0d3c27bf5679aa528e900cc6a51962",
+              "closeFillTx": "0x3237b89ee5f806ccd9d0046b6a6749023c176d69ea6d1d1290cb32cfe95df965",
+              "exit": 1718.5169282900001,
+              "payout": 9.920356,
+              "pnl": -0.07964400000000005
+            }
+          ],
+          "refused": []
+        },
+        {
+          "engine": "rewind",
+          "game": "meme-rewind",
+          "lineup": [
+            "AAVE",
+            "SUI",
+            "TAO",
+            "EIGEN",
+            "XRP",
+            "TRUMP",
+            "FARTCOIN",
+            "HYPE",
+            "BERA",
+            "KAITO",
+            "PENGU",
+            "VIRTUAL",
+            "PUMP",
+            "AVNT",
+            "ASTER",
+            "XPL",
+            "ZEC",
+            "XMR",
+            "MON",
+            "LIT",
+            "CASHCAT",
+            "PONS",
+            "VVV",
+            "USELESS",
+            "ETH",
+            "BTC",
+            "SOL",
+            "BNB",
+            "ARB",
+            "DOGE",
+            "AVAX",
+            "OP",
+            "POL",
+            "TIA",
+            "SEI",
+            "WIF",
+            "RENDER",
+            "WLD",
+            "PENDLE",
+            "ONDO",
+            "ENA",
+            "AERO",
+            "ETHFI",
+            "JUP",
+            "REZ",
+            "LINK",
+            "LDO",
+            "NEAR",
+            "INJ",
+            "ZRO"
+          ],
+          "requested": [
+            {
+              "sym": "AAVE",
+              "side": "short"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "AAVE",
+              "side": "short",
+              "setup": "No signed AAVE price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "AAVE",
+              "side": "short",
+              "setup": "No signed AAVE price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed AAVE price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "whochart",
+          "game": "chart-detective",
+          "lineup": [
+            "JUP",
+            "REZ",
+            "LDO",
+            "INJ",
+            "ZRO",
+            "EIGEN",
+            "TRUMP",
+            "FARTCOIN",
+            "BERA",
+            "KAITO",
+            "PENGU",
+            "VIRTUAL",
+            "PUMP",
+            "AVNT",
+            "ASTER",
+            "XPL",
+            "XMR",
+            "MON",
+            "LIT",
+            "CASHCAT",
+            "PONS",
+            "VVV",
+            "USELESS",
+            "NVDA",
+            "TSLA",
+            "AAPL",
+            "MSFT",
+            "AMZN",
+            "META",
+            "GOOGL",
+            "MSTR",
+            "SNDK",
+            "SPCX",
+            "ANT",
+            "AMD",
+            "COIN",
+            "HOOD",
+            "PLTR",
+            "NFLX",
+            "AVGO",
+            "MU",
+            "INTC",
+            "GOLD",
+            "SILVER",
+            "WTIOIL",
+            "BRENT",
+            "EURUSD",
+            "GBPUSD",
+            "USDJPY",
+            "BTC",
+            "ETH",
+            "SOL",
+            "HYPE",
+            "SUI",
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR",
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER",
+            "ONDO",
+            "ARB",
+            "OP",
+            "POL",
+            "TIA",
+            "SEI",
+            "WIF",
+            "WLD",
+            "PENDLE",
+            "ETHFI"
+          ],
+          "requested": [
+            {
+              "sym": "JUP",
+              "side": "follow"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "JUP",
+              "side": "follow",
+              "setup": "No fresh signed JUP price on Base to follow"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "JUP",
+              "side": "follow",
+              "setup": "No fresh signed JUP price on Base to follow"
+            }
+          ],
+          "reason": "at least one leg traded (No fresh signed JUP price on Base to follow)"
+        },
+        {
+          "engine": "candle",
+          "game": "body-or-wick",
+          "lineup": [
+            "SPCX",
+            "ANT",
+            "AMD",
+            "COIN",
+            "HOOD",
+            "PLTR",
+            "NFLX",
+            "AVGO",
+            "MU",
+            "INTC",
+            "NVDA",
+            "TSLA",
+            "AAPL",
+            "MSFT",
+            "AMZN",
+            "META",
+            "GOOGL",
+            "MSTR",
+            "SNDK"
+          ],
+          "requested": [
+            {
+              "sym": "SPCX",
+              "side": "follow"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "SPCX",
+              "side": "follow",
+              "setup": "No fresh signed SPCX price on Base to follow"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "SPCX",
+              "side": "follow",
+              "setup": "No fresh signed SPCX price on Base to follow"
+            }
+          ],
+          "reason": "at least one leg traded (No fresh signed SPCX price on Base to follow)"
+        },
+        {
+          "engine": "path",
+          "game": "triple-path",
+          "lineup": [
+            "ONDO",
+            "HYPE",
+            "SUI",
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR",
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER"
+          ],
+          "requested": [
+            {
+              "sym": "ONDO",
+              "side": "short"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "ONDO",
+              "side": "short",
+              "setup": "No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "ONDO",
+              "side": "short",
+              "setup": "No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        },
+        {
+          "engine": "sync",
+          "game": "chip-sync",
+          "lineup": [
+            "NVDA",
+            "AMD"
+          ],
+          "requested": [
+            {
+              "sym": "NVDA",
+              "side": "follow"
+            },
+            {
+              "sym": "AMD",
+              "side": "follow"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "NVDA",
+              "side": "follow",
+              "setup": "No fresh signed NVDA price on Base to follow"
+            },
+            {
+              "sym": "AMD",
+              "side": "follow",
+              "setup": "No fresh signed AMD price on Base to follow"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "NVDA",
+              "side": "follow",
+              "setup": "No fresh signed NVDA price on Base to follow"
+            },
+            {
+              "sym": "AMD",
+              "side": "follow",
+              "setup": "No fresh signed AMD price on Base to follow"
+            }
+          ],
+          "reason": "at least one leg traded (No fresh signed NVDA price on Base to follow; No fresh signed AMD price on Base to follow)"
+        },
+        {
+          "engine": "timer",
+          "game": "time-bomb",
+          "lineup": [
+            "SUI",
+            "XRP",
+            "DOGE",
+            "BNB",
+            "AVAX",
+            "LINK",
+            "NEAR",
+            "TAO",
+            "ZEC",
+            "AERO",
+            "ENA",
+            "AAVE",
+            "RENDER",
+            "ONDO",
+            "HYPE"
+          ],
+          "requested": [
+            {
+              "sym": "SUI",
+              "side": "long"
+            }
+          ],
+          "opened": false,
+          "readBack": false,
+          "closed": false,
+          "legs": [
+            {
+              "sym": "SUI",
+              "side": "long",
+              "setup": "No signed SUI price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "refused": [
+            {
+              "sym": "SUI",
+              "side": "long",
+              "setup": "No signed SUI price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+            }
+          ],
+          "reason": "at least one leg traded (No signed SUI price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+        }
+      ]
     },
-    "e2e.test.ts": {
-      "pass": 0,
-      "fail": 3
+    "social": {
+      "pass": 4,
+      "fail": 0,
+      "command": "node --test --test-concurrency=1 test/api.test.ts",
+      "cwd": "server"
     },
-    "geo.test.ts": {
-      "pass": 0,
-      "fail": 2
-    },
-    "mainnet-run-doc.test.ts": {
-      "pass": 2,
-      "fail": 0
-    },
-    "operator.test.ts": {
-      "pass": 1,
-      "fail": 0
-    },
-    "play-access.test.ts": {
-      "pass": 2,
-      "fail": 0
-    },
-    "player-desk.test.ts": {
-      "pass": 3,
-      "fail": 1
-    },
-    "simulate-mainnet.test.ts": {
-      "pass": 155,
-      "fail": 0
-    },
-    "tape-sale.test.ts": {
-      "pass": 2,
-      "fail": 0
+    "dockerConfig": {
+      "pass": 4,
+      "fail": 0,
+      "command": "node --test docker/compose.test.mjs",
+      "imageBuilds": 0
     }
   },
-  "relayTotal": {
-    "pass": 167,
-    "fail": 45
+  "mainnet": {
+    "generatedAt": "2026-12-03T16:07:11.623Z",
+    "rpc": "https://mainnet.base.org",
+    "historyRpc": "https://base-rpc.publicnode.com",
+    "signed": false,
+    "totals": {
+      "games": 153,
+      "passed": 91,
+      "blocked": 62,
+      "legs": 177,
+      "perpLegsPassed": 104,
+      "stockRoundtripsPassed": 1,
+      "simulatedPayoutUsdc": 502.7310730000005
+    },
+    "perEngine": {
+      "race": {
+        "pass": 12,
+        "total": 13
+      },
+      "cashout": {
+        "pass": 6,
+        "total": 6
+      },
+      "snipe": {
+        "pass": 3,
+        "total": 5
+      },
+      "draft": {
+        "pass": 2,
+        "total": 5
+      },
+      "podium": {
+        "pass": 5,
+        "total": 5
+      },
+      "range": {
+        "pass": 0,
+        "total": 6
+      },
+      "compare": {
+        "pass": 0,
+        "total": 4
+      },
+      "capguess": {
+        "pass": 0,
+        "total": 2
+      },
+      "updown": {
+        "pass": 8,
+        "total": 9
+      },
+      "touch": {
+        "pass": 3,
+        "total": 4
+      },
+      "survive": {
+        "pass": 3,
+        "total": 4
+      },
+      "bracket": {
+        "pass": 2,
+        "total": 4
+      },
+      "elim": {
+        "pass": 2,
+        "total": 4
+      },
+      "guess": {
+        "pass": 4,
+        "total": 4
+      },
+      "ko": {
+        "pass": 3,
+        "total": 3
+      },
+      "addonce": {
+        "pass": 2,
+        "total": 2
+      },
+      "flip": {
+        "pass": 2,
+        "total": 3
+      },
+      "leader": {
+        "pass": 2,
+        "total": 2
+      },
+      "streak": {
+        "pass": 5,
+        "total": 7
+      },
+      "royale": {
+        "pass": 2,
+        "total": 4
+      },
+      "bingo": {
+        "pass": 1,
+        "total": 4
+      },
+      "tapgrid": {
+        "pass": 2,
+        "total": 5
+      },
+      "picks": {
+        "pass": 2,
+        "total": 5
+      },
+      "tower": {
+        "pass": 4,
+        "total": 5
+      },
+      "mines": {
+        "pass": 0,
+        "total": 4
+      },
+      "roulette": {
+        "pass": 4,
+        "total": 5
+      },
+      "rewind": {
+        "pass": 4,
+        "total": 5
+      },
+      "whochart": {
+        "pass": 0,
+        "total": 4
+      },
+      "candle": {
+        "pass": 0,
+        "total": 5
+      },
+      "path": {
+        "pass": 3,
+        "total": 4
+      },
+      "sync": {
+        "pass": 0,
+        "total": 4
+      },
+      "timer": {
+        "pass": 2,
+        "total": 4
+      },
+      "mirror-duel": {
+        "pass": 1,
+        "total": 1
+      },
+      "mirror-royale": {
+        "pass": 1,
+        "total": 1
+      },
+      "mirror-squad": {
+        "pass": 1,
+        "total": 1
+      }
+    },
+    "blockerCategories": {
+      "budget": 31,
+      "followHistory": 31,
+      "other": 0
+    },
+    "priceMetadata": "entries[].legs[].priceUpdate and closePriceUpdate",
+    "timeOverrides": true,
+    "state": "Archive parent immediately before signed timestamp. Latest-parent historical timestamps are rejected by Base RPC (-38021)."
   },
-  "social": {
-    "pass": 4,
-    "fail": 0
+  "verification": {
+    "appTypecheck": true,
+    "changedRelayTypecheck": true,
+    "productionExport": true,
+    "lint": {
+      "current": {
+        "errors": 286,
+        "warnings": 122
+      },
+      "baseline": {
+        "errors": 286,
+        "warnings": 122
+      },
+      "normalExpoLint": "BLOCKED: read-only ~/.expo native-modules cache; ran existing temporary ESLint toolchain against current and HEAD baseline instead"
+    },
+    "mechanicalUiScan": [],
+    "renderedUi": "BLOCKED: browser host unavailable; Computer Use denied Google Chrome access",
+    "bundledAssets": 81
   },
-  "dockerCompose": {
-    "pass": 4,
-    "fail": 0
+  "testConfiguration": {
+    "forkBlock": 61376179,
+    "chainId": 31337,
+    "builderCode": "bc_clashyfork (fork placeholder)",
+    "playerVenueCoverage": "Final player test uses a relay capped at $4 to force the real AAPL B20 route while ETH still clears its perp minimum. The direct daily-cap/restart checks use the unchanged $10 default. The default $10 relay attempt correctly refused the current AAPL perp feed, absent from the November archive. No mainnet cap was changed. Before the last mirror rerun, the previous fork journal was preserved under the cleanup.journalBackup path and the relay started with a clean trade journal.",
+    "relayOtherSuites": "Final full rerun excluding desk/player/proof files; player, desk and proof are separately recorded.",
+    "simulation": "Clean full run: no retained prior lifecycle results. CLASHY_SIM_MARKET_RELAY=http://127.0.0.1:8797 CLASHY_HISTORY_RPC=https://base-rpc.publicnode.com node packages/relay/src/simulate-mainnet.ts",
+    "runSheet": "CLASHY_SIM_RPC=https://base-rpc.publicnode.com node packages/relay/src/mainnet-run-doc.ts"
   },
-  "contracts": {
-    "pass": 0,
-    "fail": 0,
-    "notRun": 34,
-    "reason": "The exclusive chain lock was held by orak-v4-solfork during test attempts, then transferred to clashy-base-judge 2026-12-03T14:35:40Z stills (native fork stack). No fork was started for this task."
+  "additionalFxProof": {
+    "generatedAt": "2026-12-03T16:31:40.577Z",
+    "chainId": 8453,
+    "signed": false,
+    "entries": [
+      {
+        "sym": "EURUSD",
+        "side": "long",
+        "priceUpdate": {
+          "txHash": "0xe05713360e121dc0ff4d473c6a592e7bc92dfc504599cd7653bce6e9f773e9bb",
+          "block": 65625252,
+          "publishTime": 1796315423,
+          "ageSecAtRun": 73.199
+        },
+        "closePriceUpdate": {
+          "txHash": "0xe05713360e121dc0ff4d473c6a592e7bc92dfc504599cd7653bce6e9f773e9bb",
+          "block": 65625252,
+          "publishTime": 1796315423,
+          "ageSecAtRun": 73.199
+        },
+        "timeOverride": true,
+        "stateBlock": 65625241,
+        "venue": "veranta",
+        "market": "EUR/USD",
+        "usd": 5,
+        "lev": 62,
+        "collateral": 5,
+        "entry": 1.081768166,
+        "payout": 4.938006,
+        "pass": true,
+        "status": "passed",
+        "gas": [
+          {
+            "block": 1,
+            "call": "balance override",
+            "gasUsed": "30990",
+            "value": "0"
+          },
+          {
+            "block": 1,
+            "call": "approve",
+            "gasUsed": "55437",
+            "value": "0"
+          },
+          {
+            "block": 1,
+            "call": "open",
+            "gasUsed": "583058",
+            "value": "0"
+          },
+          {
+            "block": 2,
+            "call": "fill",
+            "gasUsed": "1270431",
+            "value": "1"
+          },
+          {
+            "block": 2,
+            "call": "openTrades",
+            "gasUsed": "53524",
+            "value": "0"
+          },
+          {
+            "block": 3,
+            "call": "close",
+            "gasUsed": "503416",
+            "value": "0"
+          },
+          {
+            "block": 4,
+            "call": "close fill",
+            "gasUsed": "894139",
+            "value": "1"
+          },
+          {
+            "block": 4,
+            "call": "closed openTrades",
+            "gasUsed": "53524",
+            "value": "0"
+          },
+          {
+            "block": 4,
+            "call": "payout balance",
+            "gasUsed": "30990",
+            "value": "0"
+          }
+        ],
+        "block": 65625241,
+        "time": "2026-12-03T16:30:24.000Z"
+      },
+      {
+        "sym": "GBPUSD",
+        "side": "long",
+        "priceUpdate": {
+          "txHash": "0xe05713360e121dc0ff4d473c6a592e7bc92dfc504599cd7653bce6e9f773e9bb",
+          "block": 65625252,
+          "publishTime": 1796315423,
+          "ageSecAtRun": 77.577
+        },
+        "closePriceUpdate": {
+          "txHash": "0xe05713360e121dc0ff4d473c6a592e7bc92dfc504599cd7653bce6e9f773e9bb",
+          "block": 65625252,
+          "publishTime": 1796315423,
+          "ageSecAtRun": 77.577
+        },
+        "timeOverride": true,
+        "stateBlock": 65625241,
+        "venue": "veranta",
+        "market": "GBP/USD",
+        "usd": 5,
+        "lev": 62,
+        "collateral": 5,
+        "entry": 1.296739661,
+        "payout": 4.938006,
+        "pass": true,
+        "status": "passed",
+        "gas": [
+          {
+            "block": 1,
+            "call": "balance override",
+            "gasUsed": "30990",
+            "value": "0"
+          },
+          {
+            "block": 1,
+            "call": "approve",
+            "gasUsed": "55437",
+            "value": "0"
+          },
+          {
+            "block": 1,
+            "call": "open",
+            "gasUsed": "583058",
+            "value": "0"
+          },
+          {
+            "block": 2,
+            "call": "fill",
+            "gasUsed": "1270399",
+            "value": "1"
+          },
+          {
+            "block": 2,
+            "call": "openTrades",
+            "gasUsed": "53524",
+            "value": "0"
+          },
+          {
+            "block": 3,
+            "call": "close",
+            "gasUsed": "503416",
+            "value": "0"
+          },
+          {
+            "block": 4,
+            "call": "close fill",
+            "gasUsed": "894139",
+            "value": "1"
+          },
+          {
+            "block": 4,
+            "call": "closed openTrades",
+            "gasUsed": "53524",
+            "value": "0"
+          },
+          {
+            "block": 4,
+            "call": "payout balance",
+            "gasUsed": "30990",
+            "value": "0"
+          }
+        ],
+        "block": 65625241,
+        "time": "2026-12-03T16:30:24.000Z"
+      }
+    ]
   },
-  "appTypecheck": "pass",
-  "newRelayAndIndexTypecheck": "pass",
-  "webExport": "pass",
-  "lint": {
-    "errors": 31,
-    "warnings": 10,
-    "newFindings": 0,
-    "reason": "Existing screen findings, reproduced against HEAD; temporary Expo-compatible lint tools were used because npm run lint cannot install into the existing pnpm setup."
-  },
-  "mainnetSimulation": {
-    "games": 153,
-    "passed": 9,
-    "blocked": 144,
-    "legs": 177,
-    "simulatedPayoutUsdc": 47.47371400000001
-  },
-  "signedMainnetTransactions": 0,
-  "gitCommits": {
-    "created": 0,
-    "reason": ".git is read-only; git add cannot create .git/index.lock"
-  },
-  "lockOwnerAtHandover": "clashy-base-judge 2026-12-03T14:35:40Z stills (native fork stack)"
+  "cleanup": {
+    "releasedAt": "2026-12-03T16:32:17.820Z",
+    "owner": "clashy-base-codex-r2 2026-12-03T15:06:21Z",
+    "processes": {
+      "fork": {
+        "pid": 69759,
+        "status": "stopped"
+      },
+      "relay": {
+        "pid": 60930,
+        "status": "stopped"
+      },
+      "web": {
+        "pid": 83423,
+        "status": "stopped"
+      }
+    },
+    "chainLockReleased": true,
+    "journalBackup": "packages/relay/.fork/desk-r2-before-final-20261203T162144Z.jsonl"
+  }
 }

@@ -1,0 +1,177 @@
+{
+  "generatedAt": "2026-12-03T16:31:40.577Z",
+  "chainId": 8453,
+  "signed": false,
+  "entries": [
+    {
+      "sym": "EURUSD",
+      "side": "long",
+      "priceUpdate": {
+        "txHash": "0xe05713360e121dc0ff4d473c6a592e7bc92dfc504599cd7653bce6e9f773e9bb",
+        "block": 65625252,
+        "publishTime": 1796315423,
+        "ageSecAtRun": 73.199
+      },
+      "closePriceUpdate": {
+        "txHash": "0xe05713360e121dc0ff4d473c6a592e7bc92dfc504599cd7653bce6e9f773e9bb",
+        "block": 65625252,
+        "publishTime": 1796315423,
+        "ageSecAtRun": 73.199
+      },
+      "timeOverride": true,
+      "stateBlock": 65625241,
+      "venue": "veranta",
+      "market": "EUR/USD",
+      "usd": 5,
+      "lev": 62,
+      "collateral": 5,
+      "entry": 1.081768166,
+      "payout": 4.938006,
+      "pass": true,
+      "status": "passed",
+      "gas": [
+        {
+          "block": 1,
+          "call": "balance override",
+          "gasUsed": "30990",
+          "value": "0"
+        },
+        {
+          "block": 1,
+          "call": "approve",
+          "gasUsed": "55437",
+          "value": "0"
+        },
+        {
+          "block": 1,
+          "call": "open",
+          "gasUsed": "583058",
+          "value": "0"
+        },
+        {
+          "block": 2,
+          "call": "fill",
+          "gasUsed": "1270431",
+          "value": "1"
+        },
+        {
+          "block": 2,
+          "call": "openTrades",
+          "gasUsed": "53524",
+          "value": "0"
+        },
+        {
+          "block": 3,
+          "call": "close",
+          "gasUsed": "503416",
+          "value": "0"
+        },
+        {
+          "block": 4,
+          "call": "close fill",
+          "gasUsed": "894139",
+          "value": "1"
+        },
+        {
+          "block": 4,
+          "call": "closed openTrades",
+          "gasUsed": "53524",
+          "value": "0"
+        },
+        {
+          "block": 4,
+          "call": "payout balance",
+          "gasUsed": "30990",
+          "value": "0"
+        }
+      ],
+      "block": 65625241,
+      "time": "2026-12-03T16:30:24.000Z"
+    },
+    {
+      "sym": "GBPUSD",
+      "side": "long",
+      "priceUpdate": {
+        "txHash": "0xe05713360e121dc0ff4d473c6a592e7bc92dfc504599cd7653bce6e9f773e9bb",
+        "block": 65625252,
+        "publishTime": 1796315423,
+        "ageSecAtRun": 77.577
+      },
+      "closePriceUpdate": {
+        "txHash": "0xe05713360e121dc0ff4d473c6a592e7bc92dfc504599cd7653bce6e9f773e9bb",
+        "block": 65625252,
+        "publishTime": 1796315423,
+        "ageSecAtRun": 77.577
+      },
+      "timeOverride": true,
+      "stateBlock": 65625241,
+      "venue": "veranta",
+      "market": "GBP/USD",
+      "usd": 5,
+      "lev": 62,
+      "collateral": 5,
+      "entry": 1.296739661,
+      "payout": 4.938006,
+      "pass": true,
+      "status": "passed",
+      "gas": [
+        {
+          "block": 1,
+          "call": "balance override",
+          "gasUsed": "30990",
+          "value": "0"
+        },
+        {
+          "block": 1,
+          "call": "approve",
+          "gasUsed": "55437",
+          "value": "0"
+        },
+        {
+          "block": 1,
+          "call": "open",
+          "gasUsed": "583058",
+          "value": "0"
+        },
+        {
+          "block": 2,
+          "call": "fill",
+          "gasUsed": "1270399",
+          "value": "1"
+        },
+        {
+          "block": 2,
+          "call": "openTrades",
+          "gasUsed": "53524",
+          "value": "0"
+        },
+        {
+          "block": 3,
+          "call": "close",
+          "gasUsed": "503416",
+          "value": "0"
+        },
+        {
+          "block": 4,
+          "call": "close fill",
+          "gasUsed": "894139",
+          "value": "1"
+        },
+        {
+          "block": 4,
+          "call": "closed openTrades",
+          "gasUsed": "53524",
+          "value": "0"
+        },
+        {
+          "block": 4,
+          "call": "payout balance",
+          "gasUsed": "30990",
+          "value": "0"
+        }
+      ],
+      "block": 65625241,
+      "time": "2026-12-03T16:30:24.000Z"
+    }
+  ]
+}

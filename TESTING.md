@@ -7,6 +7,45 @@ clients, stub RPCs or fake prices:
 - **Randomness:** the real Pyth Entropy `0x6E7D…81bb`.
 - **Stocks:** Coinbase's B20 stock tokens, traded in their live Uniswap v3 pools.
 
+## Dec 3 2026 · round 2 (final)
+
+Unsigned mainnet proof: **91/153 games passed**, **62 blocked**, 177 legs; 104 successful perp lifecycles and 1 successful stock-token roundtrip. No mainnet transaction was signed or sent. Every passed game opened at least one real Veranta perp.
+
+Desk replay: **8/32 engines opened a perp, 8/32 read it back, 8/32 closed successfully**. Exact requested markets, transaction hashes and refusal/error strings are in `docs/proof/desk-e2e.json` and `docs/proof/dec3-tests.json`. Unsupported archive feeds remain failed tests, not skips.
+
+| Suite | Pass | Fail |
+|---|---:|---:|
+| Contracts | 34 | 0 |
+| Relay, all files (desk included) | 193 | 26 |
+| Desk alone (included above) | 11 | 26 |
+| Social | 4 | 0 |
+| Docker config | 4 | 0 |
+
+| Relay file | Pass | Fail |
+|---|---:|---:|
+| `base-account.test.ts` | 2 | 0 |
+| `base.test.ts` | 2 | 0 |
+| `desk.test.ts` | 11 | 26 |
+| `e2e.test.ts` | 3 | 0 |
+| `game-pools.test.ts` | 2 | 0 |
+| `geo.test.ts` | 2 | 0 |
+| `mainnet-run-doc.test.ts` | 2 | 0 |
+| `mkt.test.ts` | 2 | 0 |
+| `operator.test.ts` | 2 | 0 |
+| `play-access.test.ts` | 2 | 0 |
+| `player-desk.test.ts` | 4 | 0 |
+| `simulate-mainnet.test.ts` | 155 | 0 |
+| `tape-sale.test.ts` | 2 | 0 |
+| `trade-status.test.ts` | 2 | 0 |
+
+Final player test uses a relay capped at $4 to force the real AAPL B20 route while ETH still clears its perp minimum. The direct daily-cap/restart checks use the unchanged $10 default. The default $10 relay attempt correctly refused the current AAPL perp feed, absent from the November archive. No mainnet cap was changed. Before the last mirror rerun, the previous fork journal was preserved under the cleanup.journalBackup path and the relay started with a clean trade journal.
+
+App and changed relay TypeScript checks pass; production web export passes. ESLint current and HEAD baseline: {'errors': 286, 'warnings': 122}. Normal Expo lint hit a read-only home cache; the same existing temporary ESLint configuration was used for both trees. Mechanical UI scan returned no findings. Rendered browser checks remain blocked by denied browser access.
+
+The clean simulation scanned every transaction in sampled archive blocks and caught up every intervening forward block. Each successful perp has genuine price-update provenance, time overrides, its archive state parent, positions, gas and payout. Follow legs use the same 45–90-second lookback as the desk; missing history is refused. Base disallows past timestamp overrides against latest (-38021), so this is explicitly an archive-state proof. The run sheet was regenerated with live Base gas and Coinbase ETH spot. Budget and follow-history refusals remain blocked.
+
+Machine-readable suite counts, per-engine totals, commands, configuration and cleanup: `docs/proof/dec3-tests.json`. Full 32-engine fork results: `docs/proof/desk-e2e.json`. Fork/relay/web processes are stopped and the chain lock is released. No mainnet signature, no Docker build, no commits or push.
+
 ## December verification
 
 The read-only mainnet preflight at Base block 64,421,148 returned **8 pass, 3 warnings, 7 blocked, 0 failures**. Veranta listed 221 pairs with BTC and ETH open. No signed updates appeared in the 60 Base blocks sampled. The missing role keys, funding and treasury block deployment. Public launch also needs Nick’s go, the Pyth Pro key, Privy app ID and Cloudflare-protected hosting. [Preflight output](docs/proof/mainnet-preflight-2026-12-01.txt)
