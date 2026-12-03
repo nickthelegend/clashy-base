@@ -45,7 +45,7 @@ function PlayerTradeSession({ run, game, legs, usd, ended }: PlayerTradeProps) {
   const collateral = prepared?.legs.reduce((n, l) => n + (l.setup ? 0 : l.usd ?? 0), 0);
   const gas = txs.reduce((n, t) => n + BigInt(t.gasUsed), 0n);
   const fee = txs.reduce((n, t) => n + BigInt(t.value), 0n);
-  const details = prepared ? `Collateral $${collateral?.toFixed(2)} · gas ${gas.toLocaleString()}${gasPrice ? ` (≈${Number(formatEther(gas * gasPrice)).toPrecision(3)} ETH)` : ''} · execution fee ${formatEther(fee)} ETH` : 'Your own wallet holds this trade. Review collateral, gas and fees before signing.';
+  const details = prepared ? `Collateral $${collateral?.toFixed(2)} · gas ${gas.toLocaleString()}${gasPrice ? ` (≈${Number(formatEther(gas * gasPrice)).toPrecision(3)} ETH)` : ''} · execution fee ${formatEther(fee)} ETH. Collateral is returned at close with P&L and fees applied.` : 'Your own wallet holds this trade. Review collateral, gas and fees before signing.';
   const act = async () => {
     if (!signer) { login?.(); return; }
     if (inflight.current || uncertain) return;

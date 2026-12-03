@@ -48,14 +48,14 @@ On chain (Base): `ClashyForwarder`, `ClashyProfiles`, `ClashyArena` (duels), `Cl
    - a long or short on a Veranta pair becomes a Veranta perp, built with Veranta's tx-builder API and sent to its
      router. Stocks become Veranta stock perps while US markets are open;
    - a stock long while that market is closed buys the B20 stock on Uniswap v3;
-   - a call with no direction becomes a `follow` leg: the market's last-minute move, read from signed prices, picks
+   - a call with no direction becomes a `follow` leg: the move between the newest signed quote and the newest quote 45–900 seconds older picks
      the side.
 
    In mainnet player mode, `/desk/build` and `/desk/build-close` require a wallet ownership signature bound to the action, chain and full request. They return unsigned calls and simulated gas; the app asks for transaction signatures only through the trade-card buttons. `/desk/record` and `/desk/record-close` verify receipts, order ownership, operator fills and the position. Reservations in the persisted player log enforce a per-wallet UTC daily cap. The four verified hashes go to `docs/proof/mainnet-run.json` (`runs[].legs[]`).
 
    The legacy desk closes at the bell. On chain, the keeper mirrors duels (each player's side), Royale tables (follow) and
    squad-war positions the same way. The desk trades from its own wallet, never with players' stakes. On mainnet it
-   is capped at $10 a round and $100 a day, and stays off until `CLASHY_DESK_LIVE=1`.
+   uses a $10 base share, raises legs to their market minimums within a $25 hard round maximum (`CLASHY_DESK_MAX_USD`), and retains the $100 daily cap, and stays off until `CLASHY_DESK_LIVE=1`.
 4. **x402.** `GET /x402/tape` answers 402 with the requirements: the USDC price, the payTo address and the EIP-3009
    domain.
    - The client signs `TransferWithAuthorization` and retries with `X-PAYMENT`.

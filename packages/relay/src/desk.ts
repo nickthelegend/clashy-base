@@ -23,7 +23,7 @@
 //   - fork (chain 31337): a generated key in .fork/desk-key.json, given test USDC by setting its balance;
 //   - Base mainnet (chain 8453): CLASHY_DESK_KEY, funded by `golive.ts deploy` from the one funding wallet, and switched
 //     on only by CLASHY_DESK_LIVE=1 (Nick's go). Veranta's own operator fills the orders; the desk waits for the fill.
-//     Every round is capped at CLASHY_DESK_USD (default $10) and every UTC day at CLASHY_DESK_DAILY_USD (default $100 of
+//     Every round uses CLASHY_DESK_USD (default $10) as its base share, capped at CLASHY_DESK_MAX_USD (default $25) and every UTC day at CLASHY_DESK_DAILY_USD (default $100 of
 //     stake opened), so practice play can never drain the desk;
 //   - the mainnet dry run (chain 8453 on a local fork, rehearse.ts) takes the mainnet path, except that nobody fills
 //     Veranta orders on a fork, so there the desk sends the operator's fill itself, as on the fork.
@@ -32,7 +32,7 @@ import { dirname } from 'node:path';
 import { createWalletClient, encodeAbiParameters, encodeFunctionData, formatUnits, http, keccak256, maxUint256, pad, parseAbi, parseEventLogs, toHex, type Address, type Chain, type Hex, type PublicClient } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { ADDR, STOCKS } from './config.ts';
-import { newest, firstAfter, tapeTime } from './tape.ts';
+import { newest, tapeTime, tapeUpdates, signedMove, signedPriceProof, type FollowProof } from './tape.ts';
 import { attributed } from './attribution.ts';
 import { gamePairSymbol } from '../../../app/src/games/pools.ts';
 
@@ -49,7 +49,7 @@ export type OpenLeg = {
   lev?: number; pairIndex?: number; tradeIndex?: number; token?: Address; fee?: number; units?: string;
   entry: number;
   /** how the desk chose this leg: the followed move, or why a stock long isn't a perp */
-  note?: string;
+  note?: string; follow?: FollowProof; priceUpdate?: ReturnType<typeof signedPriceProof>; closePriceUpdate?: ReturnType<typeof signedPriceProof>;
   openTx: Hex; fillTx?: Hex;
   closeTx?: Hex; closeFillTx?: Hex; exit?: number; payout?: number; pnl?: number;
   error?: string;
@@ -101,11 +101,12 @@ const isLocal = (rpc: string) => /^https?:\/\/(127\.0\.0\.1|localhost)(:|\/|$)/.
 /** Mainnet limits (env, USD): the most one round puts in, and the most the desk opens in a UTC day. */
 export function deskLimits() {
   const round = Number(process.env.CLASHY_DESK_USD ?? 10);
+  const max = Number(process.env.CLASHY_DESK_MAX_USD ?? 25);
   const day = Number(process.env.CLASHY_DESK_DAILY_USD ?? 100);
-  if (![round, day].every((v) => Number.isFinite(v) && v >= 0.01 && Number.isSafeInteger(Math.round(v * 100)))) {
-    throw new DeskRefused('Setup required: CLASHY_DESK_USD and CLASHY_DESK_DAILY_USD must be finite positive dollar limits of at least one cent');
+  if (![round, max, day].every((v) => Number.isFinite(v) && v >= 0.01 && Number.isSafeInteger(Math.round(v * 100)))) {
+    throw new DeskRefused('Setup required: CLASHY_DESK_USD, CLASHY_DESK_MAX_USD and CLASHY_DESK_DAILY_USD must be finite positive dollar limits of at least one cent');
   }
-  return { round, day };
+  return { round, max, day };
 }
 
 export function usesForkOperator(chainId: number, rpc: string, rehearsal = false) {
@@ -202,7 +203,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     for (let waited = 0; ; waited += 500) {
       const u = newest(feedId);
       const age = u ? tapeTime() - u.tsMicros / 1000 : Infinity;
-      if (u && age >= 0 && age <= 10_000) return { update: u.update, price: u.prices.get(feedId)! };
+      if (u && age >= 0 && age <= 10_000) return { update: u.update, price: u.prices.get(feedId)!, priceUpdate: signedPriceProof(u) };
       if (waited >= 20_000) throw new DeskRefused(`No signed ${sym} price on Base in the last 10 s (waited 20 s), so Veranta can't fill`);
       await new Promise((r) => setTimeout(r, 500));
     }
@@ -259,21 +260,13 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
   /** Where a leg trades, or why it can't. */
   /**
    * A `follow` leg's side: the market's move over the last minute of signed Pyth Pro prices on Base (newest update vs
-   * the first one 45 to 90 s earlier). Up or flat is a long, down a short.
+   * the newest one at least 45 s older, up to 15 minutes). Up or flat is a long, down a short.
    */
-  const follow = async (sym: string): Promise<{ side: Side; note: string } | { why: string }> => {
+  const follow = async (sym: string) => {
     const p = pairForSymbol(await loadPairs(), sym);
     if (!p?.lazerFeed) return { why: `No signed ${sym} price on Base to follow (Veranta doesn't list it)` };
-    const now = newest(p.lazerFeed.feedId);
-    if (!now || tapeTime() - now.tsMicros / 1000 > 15_000) return { why: `No fresh signed ${sym} price on Base to follow` };
-    const t = now.tsMicros / 1e6;
-    const then = firstAfter(p.lazerFeed.feedId, Math.floor(t - 90), Math.floor(t - 45));
-    if (!then) return { why: `The tape has no ${sym} price from a minute ago yet, so there is no move to follow` };
-    const a = then.prices.get(p.lazerFeed.feedId)!, b = now.prices.get(p.lazerFeed.feedId)!;
-    const pct = ((b - a) / a) * 100;
-    const secs = Math.round(t - then.tsMicros / 1e6);
-    const side: Side = b >= a ? 'long' : 'short';
-    return { side, note: `No direction in the call: ${sym} ${pct >= 0 ? 'rose' : 'fell'} ${Math.abs(pct).toFixed(3)}% in the last ${secs} s of signed Pyth prices, so a ${side}` };
+    const move = signedMove(tapeUpdates(), p.lazerFeed.feedId);
+    return move ?? { why: `No signed ${sym} update at least 45 s and at most 15 minutes before its newest signed update` };
   };
 
   const route = async (leg: { sym: string; side: Side }): Promise<{ venue: 'uniswap'; stock: (typeof STOCKS)[number]; note: string } | { venue: 'veranta'; pair: Pair } | { why: string }> => {
@@ -289,7 +282,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
 
   const openVeranta = async (leg: { sym: string; side: Side }, pair: Pair, usd: number): Promise<OpenLeg> => {
     const me = account!.address;
-    const { price } = await freshUpdate(pair.lazerFeed!.feedId, leg.sym);
+    const { price, priceUpdate } = await freshUpdate(pair.lazerFeed!.feedId, leg.sym);
     const lev = Math.min(pair.leverages.maxLeverage, Math.max(pair.leverages.minLeverage, 2, Math.ceil((pair.pairMinLevPosUSDC * 1.02) / usd)));
     const tradeIndex = Number(await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'firstEmptyTradeIndex', args: [me, BigInt(pair.index)] }));
     const tx = await vget<{ to: Address; data: Hex; value: string }>(`/v2/trade/open?pairIndex=${pair.index}&trader=${me}&side=${leg.side}&orderType=market&collateralUsdc=${usd}&leverage=${lev}&openPrice=${price}&slippagePercent=1&skipValidation=true`);
@@ -298,10 +291,11 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const rc = await wait(openTx);
     const orderId = orderIdOf(rc.logs as never);
     const isOpen = async () => (await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(pair.index), BigInt(tradeIndex)] }))[0].toLowerCase() === me.toLowerCase();
-    const fillTx = playOperator ? await fillOrder(orderId, (await freshUpdate(pair.lazerFeed!.feedId, leg.sym)).update) : await awaitOperator(orderId, rc.blockNumber, isOpen);
+    const fillQuote = playOperator ? await freshUpdate(pair.lazerFeed!.feedId, leg.sym) : undefined;
+    const fillTx = fillQuote ? await fillOrder(orderId, fillQuote.update) : await awaitOperator(orderId, rc.blockNumber, isOpen);
     const t = await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(pair.index), BigInt(tradeIndex)] });
     if (t[0].toLowerCase() !== me.toLowerCase()) throw new DeskRefused(`Veranta filled order ${orderId} but no ${pair.symbol} position is open at index ${tradeIndex}`);
-    return { sym: leg.sym, side: leg.side, venue: 'veranta', usd, collateral: Number(formatUnits(t[3], 6)), market: pair.symbol, lev: Number(t[7]) / 1e10, pairIndex: pair.index, tradeIndex, entry: Number(t[5]) / 1e10, openTx, fillTx };
+    return { sym: leg.sym, side: leg.side, venue: 'veranta', usd, collateral: Number(formatUnits(t[3], 6)), market: pair.symbol, lev: Number(t[7]) / 1e10, pairIndex: pair.index, tradeIndex, entry: Number(t[5]) / 1e10, openTx, fillTx, priceUpdate: fillQuote?.priceUpdate ?? priceUpdate };
   };
 
   const closeVeranta = async (l: OpenLeg) => {
@@ -309,7 +303,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const t = await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(l.pairIndex!), BigInt(l.tradeIndex!)] });
     if (t[0].toLowerCase() !== me.toLowerCase()) throw new DeskRefused(`The ${l.market} position is no longer open (liquidated or closed)`);
     const pair = (await loadPairs()).find((x) => x.index === l.pairIndex)!;
-    const { price } = await freshUpdate(pair.lazerFeed!.feedId, l.sym);
+    const { price, priceUpdate: closePriceUpdate } = await freshUpdate(pair.lazerFeed!.feedId, l.sym);
     const tx = await vget<{ to: Address; data: Hex; value: string }>(`/v2/trade/close?pairIndex=${l.pairIndex}&trader=${me}&tradeIndex=${l.tradeIndex}&collateralToCloseUsdc=${formatUnits(t[3], 6)}&expectedPrice=${price}&skipValidation=true`);
     if (tx.to.toLowerCase() !== VRT.router.toLowerCase()) throw new DeskRefused(`Veranta's API sent a transaction to ${tx.to}, not its router`);
     const before = await pub.readContract({ address: ADDR.usdc, abi: erc20, functionName: 'balanceOf', args: [me] });
@@ -317,12 +311,13 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const rc = await wait(closeTx);
     const orderId = orderIdOf(rc.logs as never);
     const isClosed = async () => (await pub.readContract({ address: VRT.storage, abi: vrtAbi, functionName: 'openTrades', args: [me, BigInt(l.pairIndex!), BigInt(l.tradeIndex!)] }))[0].toLowerCase() !== me.toLowerCase();
-    const closeFillTx = playOperator ? await fillOrder(orderId, (await freshUpdate(pair.lazerFeed!.feedId, l.sym)).update) : await awaitOperator(orderId, rc.blockNumber, isClosed);
+    const fillQuote = playOperator ? await freshUpdate(pair.lazerFeed!.feedId, l.sym) : undefined;
+    const closeFillTx = fillQuote ? await fillOrder(orderId, fillQuote.update) : await awaitOperator(orderId, rc.blockNumber, isClosed);
     // the payout: USDC Veranta paid the desk in its fill (or, when the fill tx wasn't found, the desk's balance change)
     const got = closeFillTx ? usdcIn((await pub.getTransactionReceipt({ hash: closeFillTx })).logs as never)
       : (await pub.readContract({ address: ADDR.usdc, abi: erc20, functionName: 'balanceOf', args: [me] })) - before;
     const payout = Number(formatUnits(got, 6));
-    return { closeTx, closeFillTx, exit: price, payout, pnl: payout - l.usd };
+    return { closeTx, closeFillTx, closePriceUpdate: fillQuote?.priceUpdate ?? closePriceUpdate, exit: price, payout, pnl: payout - l.usd };
   };
 
   const quote = async (tokenIn: Address, tokenOut: Address, amountIn: bigint, fee: number) => {
@@ -354,39 +349,24 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     return { closeTx: hash, exit: payout / Number(formatUnits(units, 8)), payout, pnl: payout - l.usd };
   };
 
-  async function plan(legs: Leg[], usd: number, remainingCents = Math.floor(deskLimits().round * 100)) {
+  async function plan(legs: Leg[], usd: number, remainingCents = Math.floor(deskLimits().max * 100)) {
       // follow legs take the market's last minute; then every leg is routed (a perp first)
       const sided = await Promise.all(legs.map(async (leg) => (leg.side === 'follow' ? follow(leg.sym).catch((e: Error) => ({ why: e.message })) : { side: leg.side, note: undefined })));
       const routed = await Promise.all(legs.map((leg, i) => { const s = sided[i]!; return 'why' in s ? Promise.resolve(s) : route({ sym: leg.sym, side: s.side }).catch((e: Error) => ({ why: e.message })); }));
-      const live = routed.filter((r) => !('why' in r)).length;
-      // the stake is split across the legs that can trade
-      const each = live ? Math.floor((usd / live) * 100) / 100 : 0;
-      // Veranta's smallest position is pairMinLevPosUSDC (about $100) at up to the pair's max leverage, so a leg is
-      // raised to that pair's minimum collateral (VVV at 10x: $10.20; a stock at 5x: $20.40). On mainnet the round cap
-      // still holds: a stock long too small for its perp buys the B20 stock instead; anything else is refused.
+      const { round, max } = deskLimits();
+      const maximum = Math.floor(max * 100);
+      remainingCents = Math.min(maximum, remainingCents);
+      const dailyLimited = remainingCents < maximum;
+      const each = Math.floor(Math.min(usd, round) / legs.length * 100);
       const sizes: number[] = [];
-      for (const [i, leg] of legs.entries()) {
-        const side = sided[i]!;
-        const route = routed[i]!;
-        if ('why' in route) continue;
-        const share = Math.min(Math.round(each * 100), remainingCents);
-        let cents = share;
-        if (route.venue === 'veranta') {
-          const minimum = Math.round(minCollateral(route.pair) * 100);
-          if (minimum <= remainingCents) {
-            cents = Math.max(share, minimum);
-          } else {
-            const why = `Veranta's ${route.pair.symbol} needs $${(minimum / 100).toFixed(2)}, over the remaining desk budget of $${(remainingCents / 100).toFixed(2)}`;
-            const stock = STOCKS.find((x) => x.symbol === leg.sym);
-            if (!share || !stock || 'why' in side || side.side !== 'long') {
-              routed[i] = { why };
-              continue;
-            }
-            routed[i] = { venue: 'uniswap', stock, note: `${why}, so the desk bought the Coinbase stock token instead of a perp` };
-          }
-        }
-        if (!cents) {
-          routed[i] = { why: 'No collateral left in the desk budget for this leg' };
+      let exhausted = false;
+      for (const [i] of legs.entries()) {
+        const r = routed[i]!;
+        if ('why' in r) continue;
+        const cents = Math.max(each, r.venue === 'veranta' ? Math.round(minCollateral(r.pair) * 100) : 1);
+        if (exhausted || cents > remainingCents) {
+          exhausted = true;
+          routed[i] = { why: dailyLimited ? 'Not traded: remaining desk budget for the daily cap reached' : `Not traded: round maximum $${max} reached` };
           continue;
         }
         sizes[i] = cents / 100;
@@ -411,11 +391,11 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
     const usd = isFork ? asked : Math.min(asked, deskLimits().round);
     return serial(async () => {
       if (runs.has(id)) throw new DeskRefused('That run already traded');
-      let budgetCents = Infinity;
+      let budgetCents = Math.floor(deskLimits().max * 100);
       if (!isFork) {
-        const { round, day } = deskLimits();
+        const { max, day } = deskLimits();
         const leftCents = Math.floor(day * 100 + 1e-9) - Math.round(spentToday() * 100);
-        budgetCents = Math.min(Math.floor(round * 100 + 1e-9), leftCents);
+        budgetCents = Math.min(Math.floor(max * 100 + 1e-9), leftCents);
         if (leftCents < Math.round(usd * 100)) throw new DeskRefused(`Today's background-trade budget is used up ($${deskLimits().day} a day); trades resume at 00:00 UTC`);
       }
       await fund();
@@ -429,7 +409,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
         const note = [(s as { note?: string }).note, r.venue === 'uniswap' ? r.note : undefined].filter(Boolean).join('. ') || undefined;
         try {
           const o = r.venue === 'uniswap' ? await openStock(sidedLeg, r.stock, sizes[i]!) : await openVeranta(sidedLeg, r.pair, sizes[i]!);
-          run.legs.push(note ? { ...o, note } : o);
+          run.legs.push({ ...o, ...(note ? { note } : {}), ...('follow' in s ? { follow: s.follow } : {}) });
         } catch (e) { run.legs.push({ ...sidedLeg, setup: (e as Error).message }); }
       }
       save(run);

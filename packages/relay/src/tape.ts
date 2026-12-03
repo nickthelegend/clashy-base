@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 // The Pyth-on-Base tape: every signed Pyth Pro price update that other apps post in Base mainnet transactions (Veranta's
 // keepers post one about every 0.4 s), read block by block from a Base mainnet RPC and decoded here. Each update is
 // signed by Pyth; ClashyArena checks the signature with Pyth Pro's verifier on Base before it uses a price, so the relay
@@ -10,7 +11,8 @@
 
 const EVM_MAGIC = '2a22999a';
 const PAYLOAD_MAGIC = '93c7d375';
-const KEEP_MS = 5 * 60_000;
+const KEEP_MS = 15 * 60_000;
+const SALE_KEEP_MS = 5 * 60_000;
 
 /** Pyth Pro feed ids we know by name (Pyth's public symbol list); anything else on the tape is kept by id. */
 export const FEEDS: Record<number, string> = {
@@ -72,35 +74,81 @@ export function decodeUpdates(input: string): { update: `0x${string}`; tsMicros:
   return out;
 }
 
+export type SignedPriceProof = { txHash: string; block: number; publishTime: number };
+export type FollowProof = { newest: SignedPriceProof; older: SignedPriceProof; gapSec: number };
+export const signedPriceProof = (u: TapeUpdate): SignedPriceProof => ({ txHash: u.tx, block: u.block, publishTime: u.tsMicros / 1e6 });
+/** Newest eligible older quote, never an arbitrary first quote or a narrow sampling window. */
+export function signedMove(history: readonly TapeUpdate[], feed: number) {
+  const quotes = history.filter((u) => u.prices.has(feed)).sort((a, b) => a.tsMicros - b.tsMicros);
+  const now = quotes.at(-1);
+  const then = now && quotes.findLast((u) => now.tsMicros - u.tsMicros >= 45e6 && now.tsMicros - u.tsMicros <= 900e6);
+  if (!now || !then) return undefined;
+  const a = then.prices.get(feed)!, b = now.prices.get(feed)!;
+  const follow: FollowProof = { newest: signedPriceProof(now), older: signedPriceProof(then), gapSec: (now.tsMicros - then.tsMicros) / 1e6 };
+  const side = b >= a ? 'long' as const : 'short' as const;
+  return { side, follow, note: `follows the last signed move (${Math.round(follow.gapSec)} s): ${b >= a ? 'rose' : 'fell'} ${Math.abs((b / a - 1) * 100).toFixed(3)}%, so a ${side}` };
+}
+
 type Rpc = (method: string, params: unknown[]) => Promise<unknown>;
+const rpcQueues = new Map<string, { tail: Promise<unknown>; next: number }>();
+async function paced<T>(url: string, count: number, f: () => Promise<T>): Promise<T> {
+  let q = rpcQueues.get(url);
+  if (!q) { q = { tail: Promise.resolve(), next: 0 }; rpcQueues.set(url, q); }
+  const p = q.tail.then(async () => {
+    const delay = q!.next - Date.now();
+    if (delay > 0) await new Promise((r) => setTimeout(r, delay));
+    q!.next = Date.now() + Math.ceil(count / 18 * 1000);
+    return f();
+  });
+  q.tail = p.catch(() => undefined);
+  return p;
+}
+const transientRpc = (why: string) => /limit|429|5\d\d|timeout|aborted|fetch failed|too many|temporar/i.test(why);
 export function rpcClient(url: string, timeoutMs = 15_000): Rpc {
   let id = 0;
   return async (method, params) => {
-    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }), signal: AbortSignal.timeout(timeoutMs) });
-    if (!r.ok) throw new Error(`${url} answered HTTP ${r.status}`);
-    const j = (await r.json()) as { result?: unknown; error?: { message: string } };
-    if (j.error) throw new Error(j.error.message);
-    return j.result;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await paced(url, 1, async () => {
+          const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }), signal: AbortSignal.timeout(timeoutMs) });
+          if (!r.ok) throw new Error(`${url} answered HTTP ${r.status}`);
+          const j = (await r.json()) as { result?: unknown; error?: { message: string } };
+          if (j.error) throw new Error(j.error.message);
+          return j.result;
+        });
+      } catch (e) {
+        if (attempt >= 4 || !transientRpc((e as Error).message)) throw e;
+        await new Promise((r) => setTimeout(r, Math.min(8000, 1000 * 2 ** attempt)));
+      }
+    }
   };
 }
 
 /** One bounded JSON-RPC batch avoids a request per 200 ms Base block while replaying the archive. */
 export async function rpcBatch(url: string, calls: { method: string; params: unknown[] }[]): Promise<unknown[]> {
   if (!calls.length) return [];
-  const body = JSON.stringify(calls.map((c, id) => ({ jsonrpc: '2.0', id, ...c })));
-  let r: Response | undefined;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(30_000) });
-      if (r.ok || r.status !== 429 && r.status < 500) break;
-      if (attempt === 2) break;
-    } catch (e) { if (attempt === 2) throw new Error(`${url} batch: ${(e as Error).message}`); }
-    await new Promise((res) => setTimeout(res, 1000 * 2 ** attempt));
+  if (calls.length > 24) {
+    const out: unknown[] = [];
+    for (let i = 0; i < calls.length; i += 24) out.push(...await rpcBatch(url, calls.slice(i, i + 24)));
+    return out;
   }
-  if (!r?.ok) throw new Error(`${url} batch answered HTTP ${r?.status ?? 'unavailable'}`);
-  const result = await r.json() as { id: number; result?: unknown; error?: { message: string } }[];
-  if (!Array.isArray(result) || result.length !== calls.length) throw new Error('RPC batch returned an incomplete response');
-  return calls.map((_, id) => { const item = result.find((x) => x.id === id); if (!item || item.error) throw new Error(item?.error?.message ?? 'RPC batch missing response'); return item.result; });
+  // Keep public endpoints inside their per-second allowance even when the response arrives immediately.
+  const body = JSON.stringify(calls.map((c, id) => ({ jsonrpc: '2.0', id, ...c })));
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await paced(url, calls.length, async () => {
+        const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(30_000) });
+        if (!r.ok) throw new Error(`${url} batch answered HTTP ${r.status}`);
+        const result = await r.json() as { id: number; result?: unknown; error?: { message: string } }[];
+        if (!Array.isArray(result)) throw new Error(`RPC batch: ${JSON.stringify(result)}`);
+        if (result.length !== calls.length) throw new Error('RPC batch returned an incomplete response');
+        return calls.map((_, id) => { const item = result.find((x) => x.id === id); if (!item || item.error) throw new Error(item?.error?.message ?? 'RPC batch missing response'); return item.result; });
+      });
+    } catch (e) {
+      if (attempt >= 4 || !transientRpc((e as Error).message)) throw e;
+      await new Promise((r) => setTimeout(r, Math.min(8000, 1000 * 2 ** attempt)));
+    }
+  }
 }
 
 const updates: TapeUpdate[] = [];
@@ -146,7 +194,7 @@ export function saleFeeds(tape: readonly TapeUpdate[], nowMs: number) {
   const feeds: Record<string, { symbol: string; price: number; publishTimeUs: number; update: string }> = {};
   for (const u of tape) {
     const age = nowMs - u.tsMicros / 1000;
-    if (age < 0 || age >= KEEP_MS) continue;
+    if (age < 0 || age >= SALE_KEEP_MS) continue;
     for (const [id, price] of u.prices) {
       if (!feeds[id] || feeds[id]!.publishTimeUs < u.tsMicros) {
         feeds[id] = { symbol: FEEDS[id] ?? `pyth-pro:${id}`, price, publishTimeUs: u.tsMicros, update: u.update };
@@ -231,6 +279,30 @@ export async function runTape(upstreamRpc: string, opts: { log?: (s: string) => 
   const rpc = rpcClient(upstreamRpc);
   const log = opts.log ?? (() => {});
   const replay = opts.forkRpc && process.env.CLASHY_REPLAY_FORK === '1' ? rpcClient(opts.forkRpc) : null;
+  // A bounded, genuine archive manifest lets per-engine proofs hold the fork clock still during deployment.
+  // Always re-read public transaction calldata; the manifest supplies hashes only, never prices or signatures.
+  if (replay && process.env.CLASHY_REPLAY_TRANSACTIONS) {
+    if (Number(await replay('eth_chainId', [])) !== 31337) throw new Error('Pinned tape requires a chain-31337 fork');
+    const hashes = JSON.parse(readFileSync(process.env.CLASHY_REPLAY_TRANSACTIONS, 'utf8')) as string[];
+    const recorded: TapeUpdate[] = [];
+    for (let i = 0; i < hashes.length; i += 12) {
+      const txs = await rpcBatch(upstreamRpc, hashes.slice(i, i + 12).map((hash) => ({ method: 'eth_getTransactionByHash', params: [hash] }))) as { input: string; hash: string; blockNumber: string }[];
+      for (const tx of txs) {
+        if (!tx?.blockNumber) throw new Error('Pinned tape transaction is unavailable in Base archive');
+        for (const u of decodeUpdates(tx.input)) recorded.push({ ...u, block: Number(tx.blockNumber), tx: tx.hash });
+      }
+    }
+    recorded.sort((a, b) => a.tsMicros - b.tsMicros);
+    log(`Pinned fork: decoded ${recorded.length} genuine archive updates from ${hashes.length} Base transactions`);
+    for (;;) {
+      const block = await replay('eth_getBlockByNumber', ['latest', false]) as { timestamp: string };
+      replayTime = Number(block.timestamp) * 1000;
+      for (const u of recorded) if (replayPriceReady(u, replayTime) && u.tsMicros / 1000 >= replayTime - KEEP_MS) ingestTapeUpdate(u);
+      lastReadAt = Date.now();
+      lastBlock = Number(await replay('eth_blockNumber', []));
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
   let pending: TapeBlock[] = [];
   const deferred: TapeUpdate[] = [];
   if (replay) {
@@ -238,24 +310,20 @@ export async function runTape(upstreamRpc: string, opts: { log?: (s: string) => 
     const node = await replay('anvil_nodeInfo', []) as { forkConfig: { forkBlockNumber: number } };
     lastBlock = Number(node.forkConfig.forkBlockNumber);
     if (!Number.isSafeInteger(lastBlock) || lastBlock <= 0) throw new Error('Archive replay needs a pinned Base fork block');
-    // Start with two minutes of history for follow legs, including when a test reader joins a running fork.
+    // Read the preceding 15 minutes for follow legs, including when a reader joins a running fork.
     const local = await replay('eth_getBlockByNumber', ['latest', false]) as { timestamp: string };
     replayTime = Number(local.timestamp) * 1000;
-    const cutoff = Number(local.timestamp) - 120;
+    const cutoff = Number(local.timestamp) - 900;
     const beforeCutoff = async (n: number) => {
       const b = await rpc('eth_getBlockByNumber', [`0x${n.toString(16)}`, false]) as { timestamp: string } | null;
       return b && Number(b.timestamp) < cutoff;
     };
-    if (await beforeCutoff(lastBlock)) {
-      let step = 256;
-      while (await beforeCutoff(lastBlock + step)) step *= 2;
-      let hi = lastBlock + step;
-      while (hi - lastBlock > 1) {
-        const mid = Math.floor((hi + lastBlock) / 2);
-        if (await beforeCutoff(mid)) lastBlock = mid;
-        else hi = mid;
-      }
+    let lo = Math.max(0, lastBlock - 5000), hi = lastBlock;
+    while (hi - lo > 1) {
+      const mid = Math.floor((hi + lo) / 2);
+      if (await beforeCutoff(mid)) lo = mid; else hi = mid;
     }
+    lastBlock = lo;
     log(`Replaying Base archive transactions from block ${lastBlock} on the fork clock`);
   }
   for (;;) {

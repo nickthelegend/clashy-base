@@ -61,8 +61,8 @@ Each game sends its call to Clashy's trade router. On Base mainnet with `CLASHY_
 | The game's call | The trade on Base |
 |---|---|
 | A long or short on a market Veranta lists: crypto, and stocks while US markets are open | A **Veranta** (formerly Avantis) perp, from the transaction Veranta's tx-builder API returns. Each leg is sized to at least the pair's minimum (a $100 position at up to its max leverage: $2.04 on ETH at 50x, $10.20 on VVV at 10x, $20.40 on a stock at 5x) |
-| A stock long while Veranta's stock perp is closed, or too big for the mainnet round cap | The **Coinbase B20 stock itself**, bought on **Uniswap v3** and sold back at the bell. The note says why it isn't a perp |
-| A call with no direction (range, bingo, sync, candle shapes, Tap Grid, the quizzes, Who's that chart, both-ways and flat picks) | A `follow` perp: the market's last minute of signed Pyth prices on Base picks the side, and the note says which ("ETH rose 0.041% in the last 61 s, so a long") |
+| A stock long while Veranta's stock perp is closed | The **Coinbase B20 stock itself**, bought on **Uniswap v3** and sold back at the bell. The note says why it isn't a perp |
+| A call with no direction (range, bingo, sync, candle shapes, Tap Grid, the quizzes, Who's that chart, both-ways and flat picks) | A `follow` perp: the newest signed Pyth price and the newest quote 45–900 seconds older pick the side. The card shows "follows the last signed move (61 s)" and records both source transactions |
 | Rewind (past candles) | Your higher/lower call, put on the live market |
 | **1v1 clashes, Royale tables, squad-war positions** (on chain) | The keeper mirrors each from Clashy's desk wallet: both duel players' sides, the Royale coin (follow), each squad position. Opened when the game goes live, closed when it settles. Clashy's own money, never the players' stakes |
 | No working venue (a meme token Veranta doesn't list, no fresh signed price) | No fake fill: the leg says **Setup required** and why |
@@ -73,8 +73,7 @@ Each game sends its call to Clashy's trade router. On Base mainnet with `CLASHY_
   a Royale mirrored by real Veranta perps ([TESTING.md](TESTING.md)).
 - **On the fork:** Veranta's operator doesn't fill orders on a fork, so the desk sends the operator's own fill with a
   real signed Pyth price posted on Base seconds earlier. On mainnet it waits for Veranta's operator.
-- **Mainnet player mode:** no desk key is needed. Contracts must be deployed and Nick must connect a funded Base wallet; every open and close needs his signature. See [the generated run sheet](docs/MAINNET-RUN.md) and [unsigned live proof](docs/proof/mainnet-sim.json). The legacy live desk remains BLOCKED on its funded wallet and Nick's go. Capped at $10 a round and $100 a day; stock perps need
-  `CLASHY_DESK_USD=21` or more (a $100 position at 5x), otherwise stock longs buy the B20 stock.
+- **Mainnet player mode:** no desk key is needed. Contracts must be deployed and Nick must connect a funded Base wallet; every open and close needs his signature. See [the generated run sheet](docs/MAINNET-RUN.md) and [unsigned live proof](docs/proof/mainnet-sim.json). The legacy live desk remains BLOCKED on its funded wallet and Nick's go. Each leg takes its even share of the $10 base budget or its market minimum, whichever is larger, within `CLASHY_DESK_MAX_USD` (default $25) per round and $100 per wallet per day. Legs beyond the hard maximum are explicitly not traded. Collateral returns at close with P&L and fees applied.
 - **Not used: Limitless.** Its questions run for hours or days, so none settles with a round.
 
 ## Built on Base (Nov 29)

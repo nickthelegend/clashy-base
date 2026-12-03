@@ -52,7 +52,7 @@ function LegView({ l, mainnet }: { l: DeskLeg; mainnet: boolean }) {
         <Txt v="small" color={color} style={{ ...FONT.bold }}>{side} {l.sym}</Txt>
         {l.pnl !== undefined ? <Txt v="small" color={l.pnl >= 0 ? C.up : C.down} style={{ ...FONT.bold, fontVariant: ['tabular-nums'] }}>{l.pnl >= 0 ? '+' : ''}{money(l.pnl)}</Txt> : null}
       </Row>
-      <Txt v="small">{what} · {money(l.usd ?? 0)} in · entry {px(l.entry ?? 0)}{l.exit !== undefined ? ` · exit ${px(l.exit)}` : ''}</Txt>
+      <Txt v="small">{what} · {money(l.usd ?? 0)} collateral · entry {px(l.entry ?? 0)}{l.exit !== undefined ? ` · exit ${px(l.exit)}` : ''}</Txt>
       {l.note ? <Txt v="small">{l.note}</Txt> : null}
       <Tx label={l.venue === 'uniswap' ? 'Buy' : 'Order'} hash={l.openTx} mainnet={mainnet} />
       <Tx label="Fill" hash={l.fillTx} mainnet={mainnet} />
@@ -77,6 +77,7 @@ export function TradeCard({ s, mainnet, action }: { s: TradeState; mainnet: bool
       {s.k === 'none' || s.k === 'failed' ? <Txt v="small" color={s.k === 'failed' ? C.down : C.muted}>{s.why}</Txt> : null}
       {run && !progress.opened && progress.submitted ? <Txt v="small">An order was submitted, but no position has been confirmed yet.</Txt> : null}
       {action ? <View style={{ gap: 8 }}>{action.details ? <Txt v="small">{action.details}</Txt> : null}<Btn title={action.label} onPress={action.onPress} disabled={action.disabled} /></View> : null}
+      {run ? <Txt v="small">Total collateral {money(run.legs.reduce((n, l) => n + (l.setup ? 0 : l.usd ?? 0), 0))}. Returned at close with P&L and fees applied.</Txt> : null}
       {run?.legs.map((l, i) => <LegView key={`${l.sym}-${i}`} l={l} mainnet={mainnet} />)}
     </View>
   );

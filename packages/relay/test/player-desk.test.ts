@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPublicClient, createWalletClient, encodeAbiParameters, http, keccak256, pad, toHex, type Address, type Hex } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
+import { vget, pairForSymbol, type Pair } from '../src/desk.ts';
 import { createPlayerDesk } from '../src/player-desk.ts';
 import { ADDR, chainFor } from '../src/config.ts';
 import { deskAuthMessage } from '../../../app/src/chain/desk-auth.ts';
@@ -35,7 +36,7 @@ test('expired proofs cannot reserve a wallet’s cap or record a trade', async (
   assert.equal(desk.get(body.run), null);
 });
 
-test('player signs unsigned endpoint opens and closes on each venue; foreign recording and caps are refused', { timeout: 360_000 }, async () => {
+test('player signs unsigned endpoint opens and closes on each live route; foreign recording and caps are refused', { timeout: 360_000 }, async () => {
   assert.equal(await pub.getChainId().catch(() => { throw new Error('Setup required: exclusive chain lock and local Base fork on chain 31337 at ' + rpc); }), 31337);
   // A signing key is generated only after the fork's chain id has been checked. It is never written or printed.
   const player = privateKeyToAccount(generatePrivateKey());
@@ -71,12 +72,13 @@ test('player signs unsigned endpoint opens and closes on each venue; foreign rec
     assert.equal(response.status, 200, result.error);
     return result;
   };
+  const pairs = await vget<Pair[]>('/v2/pairs');
   for (const sym of ['ETH', 'AAPL']) {
     const run = `player-${sym}-${Date.now()}`;
     const built = await request('build', { run, game: 'player-test', legs: [{ sym, side: 'long' }], usd: 10 });
     const leg = built.legs[0];
     assert.ok(!leg.setup, leg.setup);
-    assert.equal(leg.venue, sym === 'ETH' ? 'veranta' : 'uniswap');
+    assert.equal(leg.venue, sym === 'ETH' || pairForSymbol(pairs, sym)?.schedule?.isOpen !== false ? 'veranta' : 'uniswap', 'stocks use perps while open; B20 only when closed');
     const send = async (txs: any[]) => {
       let hash: Hex | undefined;
       for (const tx of txs) {
@@ -91,7 +93,7 @@ test('player signs unsigned endpoint opens and closes on each venue; foreign rec
     const hash = await send(leg.transactions);
     const opened = await request('record', { run, leg: 0, hash });
     assert.ok(opened.legs[0].openTx);
-    if (sym === 'ETH') assert.ok(opened.legs[0].fillTx);
+    if (leg.venue === 'veranta') assert.ok(opened.legs[0].fillTx);
     const close = await request('build-close', { run });
     const closeHash = await send(close.legs[0].closeTransactions);
     const closed = await request('record-close', { run, leg: 0, hash: closeHash });

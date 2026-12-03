@@ -70,8 +70,8 @@ export function createPlayerDesk(o: { pub: PublicClient; rpc: string; chainId: n
       if (previous) { own(b); if (previous.reservedUsd || !previous.legs.every((l) => l.setup && !l.openTx)) return previous; }
       if (!Array.isArray(b.legs) || b.legs.length < 1 || b.legs.length > 8 || b.legs.some((l) => !/^[A-Za-z0-9.]{1,16}$/.test(l.sym) || !['long', 'short', 'follow'].includes(l.side))) throw new DeskRefused('legs: 1–8 valid { sym, side: long | short | follow }');
       if (!Number.isFinite(b.usd) || b.usd! < 1 || b.usd! > 1000) throw new DeskRefused('usd must be between 1 and 1000');
-      const { round } = deskLimits();
-      const budget = Math.min(Math.floor(round * 100), remaining(trader));
+      const { round, max } = deskLimits();
+      const budget = Math.min(Math.floor(max * 100), remaining(trader));
       if (budget < Math.round(Math.min(b.usd!, round) * 100)) throw new DeskRefused('This wallet’s daily trade budget is used up; resumes at 00:00 UTC');
       const plan = await planner.plan(b.legs, Math.min(b.usd!, round), budget);
       const run: PlayerRun = { id: b.run!, game: String(b.game ?? '').slice(0, 80), at: Date.now(), trader, chain: chainId, legs: [] };
@@ -80,7 +80,7 @@ export function createPlayerDesk(o: { pub: PublicClient; rpc: string; chainId: n
         const r = plan.routed[i]!, s = plan.sided[i]!;
         const usd = plan.sizes[i] ?? 0;
         if ('why' in r || 'why' in s) { run.legs.push({ ...l, usd: 0, transactions: [], setup: 'why' in r ? r.why : 'why' in s ? s.why : '' }); continue; }
-        const leg: PlayerLeg = { sym: l.sym, side: s.side, usd, transactions: [], venue: r.venue, note: [s.note, r.venue === 'uniswap' ? r.note : undefined].filter(Boolean).join('. ') || undefined };
+        const leg: PlayerLeg = { sym: l.sym, side: s.side, usd, transactions: [], venue: r.venue, ...('follow' in s ? { follow: s.follow } : {}), note: [s.note, r.venue === 'uniswap' ? r.note : undefined].filter(Boolean).join('. ') || undefined };
         try {
           const amount = BigInt(Math.round(usd * 1e6));
           if (r.venue === 'veranta') {

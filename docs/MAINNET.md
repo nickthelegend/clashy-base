@@ -196,7 +196,7 @@ Expected results:
 ## 9. Open the doors (Nick's go)
 
 Background trades: set `CLASHY_DESK_LIVE=1` in the server's `.env` and restart the relay. Every practice round with a
-direction then opens a real position from the desk wallet. Each round is capped at `CLASHY_DESK_USD` (default $10),
+direction then opens a real position from the desk wallet. Each round uses `CLASHY_DESK_USD` (default $10) as its base share; market minima can raise the total up to `CLASHY_DESK_MAX_USD` (default $25),
 and each UTC day at `CLASHY_DESK_DAILY_USD` (default $100 of stake). `/info` shows the desk's address, its state and
 today's use. Top the desk up when its USDC runs low; it refuses a round it can't pay for, with the reason.
 

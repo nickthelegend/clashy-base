@@ -32,6 +32,13 @@ for (const c of cases(proof.marketCatalog, proof.quizCatalog)) test(`${c.game}: 
         assert.equal(Date.parse(l.time!) / 1000, Math.floor(l.priceUpdate!.publishTime) + 1);
         assert.ok(l.closePriceUpdate!.publishTime >= l.priceUpdate!.publishTime);
         assert.ok(l.stateBlock! > 0);
+        if (c.legs[e.legs.indexOf(l)]?.side === 'follow') {
+          assert.ok(l.follow, 'follow legs record both genuine updates');
+          assert.ok(l.follow.gapSec >= 45 && l.follow.gapSec <= 900);
+          for (const u of [l.follow.newest, l.follow.older]) { assert.match(u.txHash, /^0x[0-9a-f]{64}$/i); assert.ok(u.block > 0 && u.publishTime > 0); }
+          assert.ok(Math.abs(l.follow.newest.publishTime - l.follow.older.publishTime - l.follow.gapSec) < 1e-5);
+          assert.match(l.note!, /follows the last signed move \(\d+ s\)/);
+        }
       }
     } else {
       assert.ok(l.status === 'closed' || l.status === 'refused', l.reason ?? 'Unexpected simulation failure');
