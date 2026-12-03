@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { usePractice, type GameRun } from '@/chain/practice';
 import { errText } from '@/chain/useChain';
 import { getInfo } from '@/chain/client';
+import { PlayerTradeCard } from '@/games/kit/player-trade-card';
 import { deskClose, deskOpen, type DeskRun } from '@/chain/desk';
 import { GAMES } from '@/games/catalog';
 import { ENGINES } from '@/games/engines';
@@ -47,7 +48,9 @@ export default function GameScreen() {
   const [trade, setTrade] = useState<TradeState | null>(null);
   const deskP = useRef<Promise<DeskRun | null> | null>(null);
   const [mainnet, setMainnet] = useState(false);
-  useEffect(() => { getInfo().then((x) => setMainnet(x.chainId === 8453)).catch(() => {}); }, []);
+  const [playerMode, setPlayerMode] = useState<boolean | null>(null);
+  const [playerTrades, setPlayerTrades] = useState<{ run: string; legs: Leg[]; usd: number; ended: boolean }[]>([]);
+  useEffect(() => { getInfo().then((x) => { setMainnet(x.chainId === 8453); setPlayerMode(x.chainId === 8453 && x.desk?.mode === 'player'); }).catch(() => {}); }, []);
   const ts = useTourScroll<React.ComponentRef<typeof ScrollView>>();
   const balance = pr.book?.balance ?? 0;
   useScreenTour(def ? `game:${def.id}` : 'game:none', !!def && pr.ready);
@@ -58,7 +61,10 @@ export default function GameScreen() {
     try {
       const run = await pr.startGame({ gameId: def.id, name: def.name, stake, endsAt });
       runId.current = run.id;
-      if (legs?.length) {
+      if (legs?.length && playerMode !== false) {
+        setPlayerTrades((xs) => [...xs, { run: run.id, legs, usd: stake, ended: false }]);
+        deskP.current = null;
+      } else if (legs?.length) {
         setTrade({ k: 'opening' });
         deskP.current = deskOpen(run.id, def.id, legs, stake)
           .then((r) => { setTrade({ k: 'open', run: r }); return r; })
@@ -71,10 +77,11 @@ export default function GameScreen() {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       return true;
     } catch (e) { setErr(errText(e)); return false; } finally { setBusy(false); }
-  }, [def, pr, stake]);
+  }, [def, pr, stake, playerMode]);
 
   /** Closes the round's trade (after it finished opening). */
   const closeTrade = useCallback(() => {
+    setPlayerTrades((xs) => xs.map((x) => ({ ...x, ended: true })));
     const p = deskP.current;
     deskP.current = null;
     p?.then((r) => {
@@ -159,6 +166,7 @@ export default function GameScreen() {
         {err ? <View style={{ marginTop: 12 }}><ErrorLine msg={err} /></View> : null}
 
         {result ? <ResultCard run={result.run} verdict={result.verdict} tint={def.tint} onAgain={again} /> : null}
+        {playerTrades.map((t) => <PlayerTradeCard key={t.run} run={t.run} game={def.id} legs={t.legs} usd={t.usd} ended={t.ended} />)}
         {trade ? <TradeCard s={trade} mainnet={mainnet} /> : null}
       </TourScroll>
 

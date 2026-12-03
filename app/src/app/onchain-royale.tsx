@@ -2,6 +2,7 @@
 // player calls up or down, wrong or missing calls cost a life, and the survivors split the pot. Rounds start and end on
 // signed Pyth Pro prices; Clashy's keeper resolves each round and settles (anyone could: resolveRound is permissionless).
 // The look lives in ui/royale.tsx; wallet and transaction proof live in the bottom drawer.
+import { MirrorTradeCard } from '@/games/kit/player-trade-card';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
@@ -377,6 +378,7 @@ export default function OnchainRoyale() {
           Every step of a Royale is a real transaction on {NET.label}: entries in a USDC escrow, the coin rolled by Pyth Entropy, every round called on chain and resolved on signed Pyth Pro prices, the survivors paid in the same contract.
           {active ? ` This Royale: #${active}.` : ''}
         </Txt>
+        {tour && me >= 0 && tour.status >= 1 && tour.coin !== 255 ? <MirrorTradeCard run={`royale-8453-${tour.id}`} game="mirror-royale" legs={[{ sym: COIN_SYMBOLS[tour.coin]!, side: 'follow' }]} usd={Math.min(1000, Math.max(5, tour.entry * tour.count / 1e6 * 2))} ended={tour.status >= 2} /> : null}
         <TxStrip txs={chain.txs} />
       </Sheet>
     </View>

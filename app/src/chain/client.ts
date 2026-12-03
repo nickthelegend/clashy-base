@@ -53,6 +53,7 @@ export const STOCK_MASK = 0b1111_1000;
 export type Deployment = {
   chainId: number; fork: boolean; faucet: boolean; deploymentBlock: number; rpc: string;
   usdc: Address; pythPro: Address; entropy: Address; forwarder: Address; profiles: Address; arena: Address; royale: Address; clans: Address; social: Address; stash: Address; squadPot: Address;
+  desk?: { mode: 'player' | 'desk' };
   treasury: Address; relayer: Address; rollFee: string; coins: { symbol: string; feedId: number; kind: string }[];
 };
 let infoP: Promise<Deployment> | null = null;
@@ -131,6 +132,7 @@ export type WalletSigner = {
    * Base Account (a smart wallet): its signatures are ERC-1271, which the ERC-2771 forwarder can't check, so moves go
    * straight to the contracts as one EIP-5792 batch (wallet_sendCalls). Returns the transaction hash.
    */
+  sendTransaction?: (call: { to: Address; data: Hex; value?: bigint }) => Promise<Hex>;
   sendCalls?: (calls: { to: Address; data: Hex; value?: bigint }[]) => Promise<Hex>;
 };
 

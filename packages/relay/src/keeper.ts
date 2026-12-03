@@ -136,6 +136,7 @@ export function startKeeper(o: {
         // no signed price landed in its window: refund both once the contract allows it (armed + 15 min)
         else if (now > from + 900 + 2) write(`abort-${k}`, `refund duel ${k} (never priced)`, { address: d.arena, abi: arenaAbi, functionName: 'abortDuel', args: [id] } as never);
       } else if (x.status === LIVE) {
+        const koAt = [...x.koAt]; // mutable per-pass cache; the contract read is a readonly tuple
         const start = Number(x.startTs), bell = start + Number(x.lenSecs);
         // knockouts: the first update between the start and the bell at which a side is at -100%
         const seen = koChecked.get(k) ?? start * 1e6;
@@ -144,17 +145,17 @@ export function startKeeper(o: {
           if (u.tsMicros <= seen || u.tsMicros < start * 1e6 || u.tsMicros > (bell + 1) * 1e6 - 1) continue;
           last = Math.max(last, u.tsMicros);
           for (const who of [0, 1] as const) {
-            if (x.koAt[who] !== 0n) continue;
+            if (koAt[who] !== 0n) continue;
             const f = feed(x.coin[who]);
             if (!u.prices.has(f)) continue;
             if (pnl(x.entryPrice[who], px6(u, f), x.side[who], x.lev[who]) <= -BPS) {
               write(`ko-${k}-${who}`, `knockout duel ${k} player ${who}`, { address: d.arena, abi: arenaAbi, functionName: 'claimKnockout', args: [id, who, u.update] } as never);
-              x.koAt[who] = BigInt(u.tsMicros); // don't claim a later one on this pass
+              koAt[who] = BigInt(u.tsMicros); // don't claim a later one on this pass
             }
           }
         }
         koChecked.set(k, last);
-        const ko = [x.koAt[0], x.koAt[1]].filter((t) => t > 0n).map(Number);
+        const ko = koAt.filter((t) => t > 0n).map(Number);
         if (!ko.length && now > bell + 900 + 2) {
           write(`void-${k}`, `refund duel ${k} (no bell price)`, { address: d.arena, abi: arenaAbi, functionName: 'abortDuel', args: [id] } as never);
         } else if (ko.length && now >= Math.min(...ko) / 1e6 + CLAIM_SECS) {

@@ -1,7 +1,7 @@
 // The round's real trade (Nov 27): under the game while it runs, and on the result card at the bell. Every line comes
 // from the relay's desk: the venue, the side, the size, and each transaction on Base. A leg that couldn't trade says why.
 import { Linking, View } from 'react-native';
-import { Row, Txt } from '@/ui/kit';
+import { Btn, Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
 import type { DeskLeg, DeskRun } from '@/chain/desk';
 import { GS, GT } from './tokens';
@@ -9,6 +9,7 @@ import { GS, GT } from './tokens';
 export type TradeState =
   | { k: 'none'; why: string }
   | { k: 'opening' }
+  | { k: 'ready'; run: DeskRun }
   | { k: 'open'; run: DeskRun }
   | { k: 'closing'; run: DeskRun }
   | { k: 'closed'; run: DeskRun }
@@ -62,8 +63,8 @@ function LegView({ l, mainnet }: { l: DeskLeg; mainnet: boolean }) {
 }
 
 /** The trade behind this round. `mainnet` makes each transaction a Basescan link; on the fork they're local. */
-export function TradeCard({ s, mainnet }: { s: TradeState; mainnet: boolean }) {
-  const head = s.k === 'opening' ? 'Placing the trade…' : s.k === 'open' ? 'Trade open on Base' : s.k === 'closing' ? 'Closing the trade…' : s.k === 'closed' ? 'Trade settled on Base' : s.k === 'failed' ? (s.run ? 'Trade did not close' : 'Trade not placed') : 'No trade this round';
+export function TradeCard({ s, mainnet, action }: { s: TradeState; mainnet: boolean; action?: { label: string; onPress: () => void; disabled?: boolean; details?: string } }) {
+  const head = s.k === 'ready' ? 'Your trade to sign' : s.k === 'opening' ? 'Placing the trade…' : s.k === 'open' ? 'Trade open on Base' : s.k === 'closing' ? 'Closing the trade…' : s.k === 'closed' ? 'Trade settled on Base' : s.k === 'failed' ? (s.run?.legs.some((l) => l.openTx) ? 'Trade did not close' : 'Trade not placed') : 'No trade this round';
   const run = 'run' in s ? s.run : undefined;
   return (
     <View style={{ marginTop: 14, backgroundColor: GT.panel, borderRadius: GS.radius.card, padding: 16, gap: 12 }} accessibilityLabel={head}>
@@ -72,6 +73,7 @@ export function TradeCard({ s, mainnet }: { s: TradeState; mainnet: boolean }) {
         <Txt v="small">{mainnet ? 'Base' : 'Base fork (local)'}</Txt>
       </Row>
       {s.k === 'none' || s.k === 'failed' ? <Txt v="small" color={s.k === 'failed' ? C.down : C.muted}>{s.why}</Txt> : null}
+      {action ? <View style={{ gap: 8 }}>{action.details ? <Txt v="small">{action.details}</Txt> : null}<Btn title={action.label} onPress={action.onPress} disabled={action.disabled} /></View> : null}
       {run?.legs.map((l, i) => <LegView key={`${l.sym}-${i}`} l={l} mainnet={mainnet} />)}
     </View>
   );

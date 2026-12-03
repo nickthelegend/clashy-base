@@ -1,3 +1,4 @@
+import { MirrorTradeCard } from '@/games/kit/player-trade-card';
 // Squad chest: a shared USDC chest on Base (ClashyClans), trades proposed by any member, votes weighted by each member's
 // chest shares, and passed votes executed at a signed Pyth Pro price. Positions are scored at the
 // oracle price (paper P&L on the chest's notional); that P&L is the squad's score in squad wars.
@@ -346,8 +347,8 @@ export default function OnchainClan() {
                   const px = prices[p.coin] ?? null;
                   const live = p.open && px ? (p.notional * pnlBps(p.entry, px, p.side, p.lev)) / 10_000 : p.pnl;
                   return (
-                    <PositionCard key={p.key} sym={COIN_SYMBOLS[p.coin] ?? '…'} side={p.side} notional={usd(p.notional)} entry={p.entry} now={p.open ? px : p.exit} open={p.open} pnl={usd(Math.round(live))}
-                      action={p.open && (captain || warOver) ? <Btn title={busy === `close-${p.id}` ? 'Closing…' : 'Close at the current price'} kind="white" h={44} style={{ borderRadius: 22 }} disabled={!!busy} onPress={() => at('trades', () => closePos(p))} /> : undefined} />
+                    <View key={p.key}><PositionCard sym={COIN_SYMBOLS[p.coin] ?? '…'} side={p.side} notional={usd(p.notional)} entry={p.entry} now={p.open ? px : p.exit} open={p.open} pnl={usd(Math.round(live))}
+                      action={p.open && (captain || warOver) ? <Btn title={busy === `close-${p.id}` ? 'Closing…' : 'Close at the current price'} kind="white" h={44} style={{ borderRadius: 22 }} disabled={!!busy} onPress={() => at('trades', () => closePos(p))} /> : undefined} /><MirrorTradeCard run={`squad-8453-${mine.id}-${p.pos}`} game="mirror-squad" legs={[{ sym: COIN_SYMBOLS[p.coin]!, side: p.side === 2 ? 'short' : 'long' }]} usd={5} ended={!p.open || warOver} /></View>
                   );
                 })}
               </>

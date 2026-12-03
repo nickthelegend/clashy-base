@@ -33,6 +33,7 @@ import { PaymentError, decodeHeader, encodeResponse, requirements, settleArgs, v
 import { mkt } from './mkt.ts';
 import { stats } from './stats.ts';
 import { createDesk } from './desk.ts';
+import { createPlayerDesk } from './player-desk.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../../..');
@@ -59,7 +60,8 @@ const keyOf = (fork: Hex | undefined, env: string) => {
   return privateKeyToAccount(k);
 };
 const relayer = attributed(createWalletClient({ account: keyOf(keys?.relayer, 'CLASHY_RELAYER_KEY'), chain, transport: http(RPC) }));
-const desk = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: IS_FORK, rehearsal: d.rehearsal, keyPath: join(root, 'packages/relay/.fork/desk-key.json'), logPath: join(root, IS_FORK ? 'packages/relay/.fork/desk.jsonl' : `packages/relay/.data/desk-${String((d as { name?: string }).name ?? 'base')}.jsonl`), log: (s) => log(s) });
+const desk = createDesk({ pub: pub as never, chain, rpc: RPC, isFork: IS_FORK, unsigned: !IS_FORK && process.env.CLASHY_DESK_LIVE !== '1', rehearsal: d.rehearsal, keyPath: join(root, 'packages/relay/.fork/desk-key.json'), logPath: join(root, IS_FORK ? 'packages/relay/.fork/desk.jsonl' : `packages/relay/.data/desk-${String((d as { name?: string }).name ?? 'base')}.jsonl`), log: (s) => log(s) });
+const playerDesk = createPlayerDesk({ pub: pub as never, rpc: RPC, chainId: d.chainId, logPath: join(root, IS_FORK ? 'packages/relay/.fork/player-desk.jsonl' : 'packages/relay/.data/player-desk.jsonl'), proofPath: join(root, 'docs/proof/mainnet-run.json') });
 const keeper = attributed(createWalletClient({ account: keyOf(keys?.keeper, 'CLASHY_KEEPER_KEY'), chain, transport: http(RPC) }));
 
 // ------------------------------------------------------------------ what the relay will send
@@ -275,7 +277,7 @@ createServer(async (req, res) => {
       const t = tapeMarks();
       // the coins' last price times, so a client (or the smoke test) can see whether prices are flowing
       const marks = Object.fromEntries(d.coins.map((c) => [String(c.feedId), { ts: t.marks[String(c.feedId)]?.ts ?? 0 }]));
-      return send(res, 200, { ...d, rpc: PUBLIC_RPC, fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), desk: { address: desk.address(), ready: desk.ready() ?? 'ready', limits: desk.limits() }, base: { builderCode: builderStatus(), x402: { resource: '/x402/tape', priceUsdc: Number(X402_PRICE) / 1e6, payTo: x402PayTo() ?? 'Setup required: CLASHY_TREASURY', facilitator: 'self (the relay verifies and settles EIP-3009)' }, basenames: '/basename/:address' }, tape: { source: IS_FORK && process.env.CLASHY_REPLAY_FORK === '1' ? 'Base archive replay' : 'live', at: t.at, block: t.block, error: t.error, pro: t.pro, marks } });
+      return send(res, 200, { ...d, rpc: PUBLIC_RPC, fork: IS_FORK, faucet: IS_FORK, relayer: relayer.account.address, relayerEth: ethBal.toString(), rollFee: fee.toString(), desk: { mode: !IS_FORK && process.env.CLASHY_DESK_LIVE !== '1' ? 'player' : 'desk', address: desk.address(), ready: desk.ready() ?? 'ready', limits: desk.limits() }, base: { builderCode: builderStatus(), x402: { resource: '/x402/tape', priceUsdc: Number(X402_PRICE) / 1e6, payTo: x402PayTo() ?? 'Setup required: CLASHY_TREASURY', facilitator: 'self (the relay verifies and settles EIP-3009)' }, basenames: '/basename/:address' }, tape: { source: IS_FORK && process.env.CLASHY_REPLAY_FORK === '1' ? 'Base archive replay' : 'live', at: t.at, block: t.block, error: t.error, pro: t.pro, marks } });
     }
     if (req.method === 'GET' && url.pathname === '/x402/tape') return await x402Tape(req, res);
     if (req.method === 'GET' && url.pathname.startsWith('/basename/')) {
@@ -297,10 +299,19 @@ createServer(async (req, res) => {
       if (!u) return send(res, 503, { error: `No signed price for ${FEEDS[f] ?? f} on the Base tape yet` });
       return send(res, 200, { feed: f, update: u.update, ts: Math.floor(u.tsMicros / 1000), price: u.prices.get(f), tx: u.tx, block: u.block });
     }
+    if (req.method === 'POST' && ['/desk/build', '/desk/record', '/desk/build-close', '/desk/record-close'].includes(url.pathname)) {
+      // Closing an existing position remains available; opening obeys the established geofence.
+      if (url.pathname === '/desk/build') geoCheck(req);
+      const body = await readBody(req);
+      limit(String(body.trader ?? '').toLowerCase());
+      const fn = { '/desk/build': playerDesk.build, '/desk/record': playerDesk.record, '/desk/build-close': playerDesk.buildClose, '/desk/record-close': playerDesk.recordClose }[url.pathname]!;
+      return send(res, 200, await fn(body));
+    }
     if (req.method === 'POST' && url.pathname === '/desk/open') { geoCheck(req); return send(res, 200, await desk.open(await readBody(req))); }
     if (req.method === 'POST' && url.pathname === '/desk/close') return send(res, 200, await desk.close(await readBody(req)));
     if (req.method === 'GET' && url.pathname.startsWith('/desk/run/')) {
-      const run = desk.get(decodeURIComponent(url.pathname.slice('/desk/run/'.length)));
+      const id = decodeURIComponent(url.pathname.slice('/desk/run/'.length));
+      const run = playerDesk.get(id) ?? desk.get(id);
       if (!run) return send(res, 404, { error: 'No trades for that run' });
       const txs = run.legs.flatMap((l) => ('setup' in l ? [] : [l.openTx, l.fillTx, l.closeTx, l.closeFillTx].filter(Boolean) as Hex[]));
       const status = Object.fromEntries(await Promise.all(txs.map(async (h) => [h, (await pub.getTransactionReceipt({ hash: h }).catch(() => null))?.status ?? 'missing'])));

@@ -55,7 +55,7 @@ Video: _slot for the demo film (Nick records and posts it on X, tagging @buildon
 
 ## How each game trades on Base
 
-Each game asks Clashy's desk to trade its call on Base. Veranta perps come first. Stock longs can buy the underlying token, and a leg without a working venue or a timely signed price shows its setup reason. Clashy funds the trade and carries its P&L. The result screen shows the transactions
+Each game sends its call to Clashy's trade router. On Base mainnet with `CLASHY_DESK_LIVE` unset, the player reviews the unsigned calls and presses **Sign the perp**, then **Sign the close** at the bell, in their own wallet. The game continues independently. The fork retains its desk-funded path. Veranta perps come first. Stock longs can buy the underlying token, and a leg without a working venue or a timely signed price shows its setup reason. On mainnet in player mode the player's wallet supplies collateral and carries its P&L; on the fork the desk does. The result screen shows the transactions
 ([screenshot](docs/screens/trade-card-375.jpg)).
 
 | The game's call | The trade on Base |
@@ -73,7 +73,7 @@ Each game asks Clashy's desk to trade its call on Base. Veranta perps come first
   a Royale mirrored by real Veranta perps ([TESTING.md](TESTING.md)).
 - **On the fork:** Veranta's operator doesn't fill orders on a fork, so the desk sends the operator's own fill with a
   real signed Pyth price posted on Base seconds earlier. On mainnet it waits for Veranta's operator.
-- **Mainnet:** BLOCKED on a funded desk wallet and Nick's go. Capped at $10 a round and $100 a day; stock perps need
+- **Mainnet player mode:** no desk key is needed. Contracts must be deployed and Nick must connect a funded Base wallet; every open and close needs his signature. See [the generated run sheet](docs/MAINNET-RUN.md) and [unsigned live proof](docs/proof/mainnet-sim.json). The legacy live desk remains BLOCKED on its funded wallet and Nick's go. Capped at $10 a round and $100 a day; stock perps need
   `CLASHY_DESK_USD=21` or more (a $100 position at 5x), otherwise stock longs buy the B20 stock.
 - **Not used: Limitless.** Its questions run for hours or days, so none settles with a round.
 

@@ -1,7 +1,7 @@
 # Clashy on Base: system design (Nov 29 2026)
 
 Clashy is a PvP trading game on Base. Players clash on live prices (1v1 duels, Royale tables, squad wars, 150 practice
-games). Each game requests a desk-funded perp. Stock longs can use a Coinbase stock token, and unfillable legs report why. Players hold only
+games). Each game requests a perp. With the mainnet desk off, the player signs the unsigned open and close in their own wallet; the fork uses its desk-funded path. Stock longs can use a Coinbase stock token, and unfillable legs report why. Players hold only
 USDC: Clashy's relay pays their gas.
 
 ## Components
@@ -51,7 +51,9 @@ On chain (Base): `ClashyForwarder`, `ClashyProfiles`, `ClashyArena` (duels), `Cl
    - a call with no direction becomes a `follow` leg: the market's last-minute move, read from signed prices, picks
      the side.
 
-   The desk closes at the bell. On chain, the keeper mirrors duels (each player's side), Royale tables (follow) and
+   In mainnet player mode, `/desk/build` and `/desk/build-close` require a wallet ownership signature bound to the action, chain and full request. They return unsigned calls and simulated gas; the app asks for transaction signatures only through the trade-card buttons. `/desk/record` and `/desk/record-close` verify receipts, order ownership, operator fills and the position. Reservations in the persisted player log enforce a per-wallet UTC daily cap. The four verified hashes go to `docs/proof/mainnet-run.json` (`runs[].legs[]`).
+
+   The legacy desk closes at the bell. On chain, the keeper mirrors duels (each player's side), Royale tables (follow) and
    squad-war positions the same way. The desk trades from its own wallet, never with players' stakes. On mainnet it
    is capped at $10 a round and $100 a day, and stays off until `CLASHY_DESK_LIVE=1`.
 4. **x402.** `GET /x402/tape` answers 402 with the requirements: the USDC price, the payTo address and the EIP-3009

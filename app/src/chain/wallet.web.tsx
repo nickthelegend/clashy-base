@@ -22,6 +22,12 @@ function providerSigner(provider: EIP1193Provider, address: Address, kind: Walle
     address, kind, label, authToken,
     signTypedData: (td) => w.signTypedData({ account: address, ...(td as object) } as never),
     signMessage: (message) => w.signMessage({ account: address, message }),
+    sendTransaction: async (call) => {
+      const { chainId } = await getInfo();
+      if (chainId === 8453) checkBaseAccountRegion(await readGeo());
+      await w.switchChain({ id: chainId });
+      return w.sendTransaction({ account: address, chain: null, ...call, chainId } as never);
+    },
   };
 }
 

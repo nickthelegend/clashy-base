@@ -1,6 +1,7 @@
 // On-chain knockout duel on Base: ClashyArena, with Pyth Entropy rolling the coin and signed Pyth Pro prices for the
 // entry, knockouts and the bell. Two devices (or two browser tabs) are two real players. Every step is a signed
 // transaction sent by Clashy's relay; the strip at the bottom shows each hash and how long it took.
+import { MirrorTradeCard } from '@/games/kit/player-trade-card';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -416,6 +417,7 @@ export default function OnChainDuel() {
       <Sheet open={proof} onClose={() => setProof(false)} title="Wallet and on-chain proof">
         <WalletCard chain={chain} note={`${STAKE_USDC} USDC each · 3% rake`} need={STAKE_USDC} />
         <Txt v="small" style={{ marginTop: 10 }}>Every step of a clash is a real Base transaction: stakes in a USDC escrow, the coin from Pyth Entropy, the entry, knockouts and the bell on signed Pyth Pro prices, the payout in the same contract.</Txt>
+        {duel && me >= 0 && duel.status >= 3 && duel.status <= 5 ? <MirrorTradeCard run={`duel-8453-${duel.id}`} game="mirror-duel" legs={[{ sym: COIN_SYMBOLS[duel.coins[me as 0 | 1]]!, side: duel.side[me] === 2 ? 'short' : 'long' }]} usd={Math.min(1000, Math.max(5, duel.stake / 1e6 * 2))} ended={duel.status >= 4 || left === 0} /> : null}
         <TxStrip txs={txs} />
       </Sheet>
     </View>
