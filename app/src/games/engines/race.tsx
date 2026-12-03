@@ -2,7 +2,7 @@
 // at the bell the better one by the game's measure wins: the biggest gain, the biggest drop, the biggest move either
 // way, or the quietest. Right pick: 2× the stake. Equal: push.
 // p: { n = 4, metric = 'up' | 'down' | 'abs' | 'quiet', pairs?: string[][] }
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
@@ -21,7 +21,7 @@ export default function Race({ g }: { g: GameApi }) {
   const pairs = def.p?.pairs as string[][] | undefined;
   const n = pairs ? 2 : Math.max(2, Math.min(9, Number(def.p?.n ?? 4)));
   const live = useLivePool(def.pool as PoolKey[]);
-  const allPool = useMemo(() => (pairs ? pairs.flat() : poolOf(def.pool as PoolKey[])), [def.pool, pairs]);
+  const allPool = poolOf(def.pool as PoolKey[], g.feed.markets);
   const [lineup, setLineup] = useState<string[] | null>(null);
   const [mine, setMine] = useState<string | null>(null);
   const [bot, setBot] = useState<string | null>(null);
@@ -33,12 +33,12 @@ export default function Race({ g }: { g: GameApi }) {
 
   const roll = () => {
     if (pairs) {
-      const ok = pairs.filter((pr) => pr.every((s) => g.feed.fresh(s)));
+      const ok = pairs.filter((pr) => pr.every((s) => live.includes(s)));
       if (ok.length) setLineup(sample(pick(ok), 2));
     } else if (live.length >= n) setLineup(sample(live, n));
     setMine(null);
   };
-  const ready = pairs ? pairs.some((pr) => pr.every((s) => g.feed.fresh(s))) : live.length >= n;
+  const ready = pairs ? pairs.some((pr) => pr.every((s) => live.includes(s))) : live.length >= n;
   useEffect(() => { if (!lineup && ready) roll(); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useRoll(allPool, lineup, 850);
 

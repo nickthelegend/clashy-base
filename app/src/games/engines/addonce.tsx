@@ -4,7 +4,7 @@
 // position's equity hits zero it's liquidated on the spot and only the unadded half (if any) comes back.
 // Payout = value ÷ stake.
 // p: { lev?: number = 10 }
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { CallButtons } from '@/ui/clash';
@@ -56,7 +56,7 @@ export default function AddOnce({ g }: { g: GameApi }) {
   const half = g.stake / 2;
 
   useEffect(() => { if (!sym && live.length) setSym(pick(live)); }, [sym, live.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = useRoll(useMemo(() => poolOf(def.pool as PoolKey[]), [def.pool]), sym ? [sym] : null, 800);
+  const shown = useRoll(poolOf(def.pool as PoolKey[], g.feed.markets), sym ? [sym] : null, 800);
 
   const go = async (s: Side) => {
     if (!sym) return;

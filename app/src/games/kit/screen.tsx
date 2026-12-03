@@ -11,7 +11,7 @@ import { Row, Txt } from '@/ui/kit';
 import { Sheet } from '@/ui/sheet';
 import { C, FONT } from '@/ui/tokens';
 import { ENGINE_ART } from '../art';
-import { POOLS, poolOf, type PoolKey } from '../feed';
+import { POOLS, poolOf, useFeed, type Feed, type PoolKey } from '../feed';
 import { CATEGORIES, type Category, type GameDef } from '../types';
 import type { Line } from './api';
 import { lengthOf, usd } from './format';
@@ -155,8 +155,8 @@ export function usMarketOpen(now = new Date()) {
 }
 const STOCKY = new Set<string>([...POOLS.stocks, ...POOLS.indexes]);
 /** Mostly US stocks: they barely move outside market hours. */
-export const isStocky = (def: Pick<GameDef, 'pool'>) => {
-  const pool = poolOf(def.pool as PoolKey | readonly string[]);
+export const isStocky = (def: Pick<GameDef, 'pool'>, snapshot?: Feed['markets']) => {
+  const pool = poolOf(def.pool as PoolKey | readonly string[], snapshot);
   return pool.filter((x) => STOCKY.has(x)).length > pool.length / 2;
 };
 
@@ -171,7 +171,8 @@ export function WarnBanner({ text }: { text: string }) {
 }
 /** Shown on stock games while the US market is closed. */
 export function MarketClosedBanner({ def, style }: { def: Pick<GameDef, 'pool'>; style?: StyleProp<ViewStyle> }) {
-  if (!isStocky(def) || usMarketOpen()) return null;
+  const f = useFeed();
+  if (!isStocky(def, f.markets) || usMarketOpen()) return null;
   return <View style={style}><WarnBanner text="The US market is closed. Stocks barely move until it opens at 9:30 New York time." /></View>;
 }
 

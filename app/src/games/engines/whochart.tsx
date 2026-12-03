@@ -34,7 +34,7 @@ export default function WhoChart({ g }: { g: GameApi }) {
   const choices = clampInt(def.p?.choices, 2, 6, 4);
   const n = clampInt(def.p?.candles, 20, 120, 60);
   const step = pNum(g, 'step', 2.5) > 1 ? pNum(g, 'step', 2.5) : 2.5;
-  const pool = poolList(def.pool);
+  const pool = poolList(def.pool, g.feed.markets);
   const load = Math.min(pool.length, choices + 2); // a couple spare, in case some don't load or sit flat
   const recent = useRef<string[]>([]);
   /** A new set of markets: ones not in the last set first, then the rest, recent answers last. */

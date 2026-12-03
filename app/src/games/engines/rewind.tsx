@@ -76,7 +76,7 @@ function windowsOf(data: Record<string, GCandle[]>, syms: string[], tf: CandleTf
 
 /** The candidate markets and their candles; `more` loads markets the round hasn't tried yet. */
 function useCandidates(g: GameApi, tf: CandleTf, k: number) {
-  const pool = poolList(g.def.pool);
+  const pool = poolList(g.def.pool, g.feed.markets);
   const [syms, setSyms] = useState<string[]>(() => candleSyms(pool, k).sort());
   const tried = useRef<Set<string>>(new Set(syms));
   const c = useGameCandles(syms, tf, LOAD, 1);

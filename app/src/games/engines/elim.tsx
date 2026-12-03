@@ -4,7 +4,7 @@
 // is at most every × (n − 1) seconds and ends the moment either backed market goes out.
 // p: { n?: number = 8, every?: number (s, default: the game's length spread over the cuts) }
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, View, useWindowDimensions } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Row, Txt } from '@/ui/kit';
@@ -34,7 +34,7 @@ export default function Elim({ g }: { g: GameApi }) {
   const left = useClock(nextAt);
 
   useEffect(() => { if (!syms) { const r = rollMarkets(g.feed, live, n); if (r) setSyms(r); } }, [syms, live.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = useRoll(useMemo(() => poolOf(def.pool as PoolKey[]), [def.pool]), syms, 900);
+  const shown = useRoll(poolOf(def.pool as PoolKey[], g.feed.markets), syms, 900);
   const reroll = () => { setMine(null); setSyms(rollMarkets(g.feed, live, n)); };
 
   const go = async () => {

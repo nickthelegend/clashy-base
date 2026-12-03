@@ -59,7 +59,7 @@ export default function Bracket({ g }: { g: GameApi }) {
   };
 
   useEffect(() => { if (!syms) { const r = rollMarkets(g.feed, live, n); if (r) setSyms(r); } }, [syms, live.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = useRoll(useMemo(() => poolOf(def.pool as PoolKey[]), [def.pool]), syms, 900);
+  const shown = useRoll(poolOf(def.pool as PoolKey[], g.feed.markets), syms, 900);
   const reroll = () => { setPicks(Array(matches).fill(null)); setSyms(rollMarkets(g.feed, live, n)); };
 
   const choose = (s: number, sym: string) => {

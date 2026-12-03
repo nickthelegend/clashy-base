@@ -10,14 +10,16 @@
 // carries its own age), and the games refuse to start or settle on a stale price.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
-  BASE_STOCKS, coinbaseNames, coinbaseStats, geckoPools, geckoTokens, loadVeranta, pythMarks, pythSym, type VenueMarket,
+  BASE_STOCKS, mktGet, coinbaseNames, coinbaseStats, geckoPools, geckoTokens, loadVeranta, pythMarks, pythSym, type VenueMarket,
 } from '@/chain/venues';
+
+import { GAME_ALIAS, POOLS, eligiblePool, gameMarkets, type CatalogPair, type PoolKey, type GameMarket } from './pools';
+export { GAME_ALIAS, POOLS, type PoolKey } from './pools';
 
 export type Tick = { t: number; p: number };
 export type Mark = { p: number; t: number; ch24?: number };
 
 /** Veranta's (and Pyth's) names for markets the games call something else. */
-export const GAME_ALIAS: Record<string, string> = { XAU: 'GOLD', XAG: 'SILVER', WTI: 'WTIOIL', CLLF7: 'WTIOIL', BRENTF7: 'BRENT', US500: 'SPY', US100: 'QQQ' };
 const POLL_MS = 1500;
 /** The tokenized stocks' pools on GeckoTerminal: every fourth poll (6 s), as its rate limit allows. */
 const GECKO_EVERY = 4;
@@ -47,6 +49,8 @@ function push(sym: string, p: number, t: number, ch24?: number) {
 }
 const gameSym = (s: string) => GAME_ALIAS[s] ?? s;
 /** Our symbol for a Pyth price on Base: Veranta's name for that feed when it lists it, else the feed's own. */
+let listed: GameMarket[] = [];
+export const gamePool = (keys: string | readonly string[], snapshot: readonly GameMarket[] = listed) => eligiblePool(keys, snapshot);
 let byFeed = new Map<string, string>();
 const tapeSym = (symbol: string) => gameSym(byFeed.get(symbol) ?? pythSym(symbol) ?? '');
 /** Symbols Coinbase must never price: its ticker for a stock or a commodity names some other coin (DASH, STX, ANT…). */
@@ -63,6 +67,7 @@ const findStockPools = () => {
 };
 
 async function poll() {
+  void loadInfo().catch(() => {});
   const now = Date.now();
   const gecko = polls++ % GECKO_EVERY === 0;
   const [tape, cb, pools] = await Promise.all([
@@ -93,7 +98,7 @@ async function poll() {
   if (pools instanceof Error) errs.push(pools.message);
   else for (const p of pools ?? []) {
     if (pyth.has(p.sym)) { const m = marks.get(p.sym); if (m && p.change24h !== undefined) marks.set(p.sym, { ...m, ch24: p.change24h }); }
-    else push(p.sym, p.price, now, p.change24h);
+    else push(p.sym, p.price, p.at, p.change24h);
   }
   // an error only when no source answered: one being down leaves the others' markets live
   error = !(tape instanceof Error) || !(cb instanceof Error) ? undefined : errs[0];
@@ -120,7 +125,7 @@ const snap = () => version;
 export function useFeed(): Feed {
   useEffect(start, []);
   const v = useSyncExternalStore(subscribe, snap, snap);
-  return useMemo(() => ({ ...feed, v }), [v]);
+  return useMemo(() => ({ ...feed, v, markets: listed }), [v]);
 }
 
 export const feed = {
@@ -138,7 +143,7 @@ export const feed = {
     return hi / lo - 1 > 0.00005;
   },
 };
-export type Feed = typeof feed & { v?: number };
+export type Feed = typeof feed & { v?: number; markets?: readonly GameMarket[] };
 
 /* ---------- names and logos ---------- */
 export type Info = { sym: string; name: string; icon?: string; assetClass?: string; maxLev: number };
@@ -153,9 +158,12 @@ function loadInfo() {
     loadVeranta().catch(() => [] as VenueMarket[]),
     coinbaseNames().catch(() => new Map<string, string>()),
     geckoTokens(BASE_STOCKS.map((s) => s.token)).catch(() => ({} as Awaited<ReturnType<typeof geckoTokens>>)),
-  ]).then(([vrt, names, stocks]) => {
+    mktGet<{ data: CatalogPair[] }>('/veranta/v2/pairs', 'Veranta'),
+  ]).then(([vrt, names, stocks, pairs]) => {
     const m = new Map<string, Info>();
-    byFeed = new Map(vrt.flatMap((v) => (v.pyth ? [[v.pyth, v.sym] as [string, string]] : [])));
+    listed = gameMarkets(pairs.data);
+    emit();
+    byFeed = new Map([...vrt.flatMap((v) => (v.pyth ? [[v.pyth, v.sym] as [string, string]] : [])), ...listed.map((v): [string, string] => [`pyth-pro:${v.lazer}`, v.sym])]);
     for (const v of vrt) {
       const sym = gameSym(v.sym);
       m.set(sym, { sym, name: (v.assetClass === 'crypto' ? names.get(v.sym) : undefined) ?? v.sym, assetClass: v.assetClass, maxLev: v.maxLev });
@@ -167,7 +175,7 @@ function loadInfo() {
     for (const [sym, name] of names) if (!m.has(sym)) m.set(sym, { sym, name, assetClass: 'crypto', maxLev: 1 });
     if (!m.size) { infoP = null; throw new Error("Can't load the market list from Veranta or Coinbase Exchange right now."); }
     return m;
-  });
+  }).catch((e) => { infoP = null; throw e; });
   return infoP;
 }
 
@@ -193,23 +201,12 @@ export const tickerOf = (sym: string) => sym;
 /** The pools games roll from. Coins: Coinbase Exchange's USD markets (Base's own memes first). Stocks: the Coinbase
  *  tokenized stocks on Base and the stocks Veranta lists, live whenever their price is on Base. Indexes, commodities and
  *  FX: Veranta's markets, live whenever their Pyth price is posted on Base. */
-export const POOLS = {
-  majors: ['BTC', 'ETH', 'SOL'],
-  alts: ['HYPE', 'SUI', 'XRP', 'DOGE', 'BNB', 'AVAX', 'LINK', 'NEAR', 'TAO', 'ZEC', 'AERO', 'ENA', 'LTC', 'ADA', 'AAVE', 'UNI', 'RENDER', 'ONDO'],
-  memes: ['DEGEN', 'TOSHI', 'KEYCAT', 'BONK', 'PEPE', 'SHIB', 'PUMP', 'WIF', 'PENGU', 'TRUMP', 'FARTCOIN', 'DOGE'],
-  stocks: ['NVDA', 'TSLA', 'AAPL', 'MSFT', 'AMZN', 'META', 'GOOGL', 'MSTR', 'SNDK', 'SPCX', 'ANT', 'AMD', 'COIN', 'HOOD', 'PLTR', 'NFLX', 'AVGO', 'MU', 'INTC'],
-  indexes: ['SPY', 'QQQ'],
-  commodities: ['GOLD', 'SILVER', 'WTIOIL', 'BRENT'],
-  fx: ['EURUSD', 'GBPUSD', 'USDJPY'],
-} as const;
-export type PoolKey = keyof typeof POOLS;
-/** The symbols of a game's pool: pool names, exact symbols, or a mix. */
-export const poolOf = (k: PoolKey | readonly string[]): string[] => (typeof k === 'string' ? [...POOLS[k]] : [...new Set(k.flatMap((x) => (x in POOLS ? [...POOLS[x as PoolKey]] : [x])))]);
+export const poolOf = (k: PoolKey | readonly string[], snapshot?: readonly GameMarket[]): string[] => gamePool(k, snapshot);
 
 /** Symbols in the pool that have a fresh price right now, so a game never rolls a market that isn't answering. */
 export function useLivePool(keys: PoolKey | PoolKey[] | readonly string[]) {
   const f = useFeed();
-  const list = useMemo(() => poolOf(keys as PoolKey | readonly string[]), [keys]);
+  const list = poolOf(keys as PoolKey | readonly string[], f.markets);
   return list.filter((s) => f.fresh(s));
 }
 

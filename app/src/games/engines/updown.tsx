@@ -1,7 +1,7 @@
 // Up or down (Nov 20): one market (rolled, chosen, or hidden until the bell), one call. Clashy Bot takes the other side
 // for the same stake. At the bell the first live price decides it: right doubles the stake, a flat market is a push.
 // p: { roll?: boolean = true, blind?: boolean, lev?: number (shows the call's P&L at that leverage, for flavour) }
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { CallButtons } from '@/ui/clash';
@@ -30,7 +30,7 @@ export default function UpDown({ g }: { g: GameApi }) {
 
   // roll a market as soon as the pool has live prices
   useEffect(() => { if (roll && !sym && live.length) setSym(pick(live)); }, [roll, sym, live.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = useRoll(useMemo(() => poolOf(def.pool as PoolKey[]), [def.pool]), roll && sym ? [sym] : null, 800);
+  const shown = useRoll(poolOf(def.pool as PoolKey[], g.feed.markets), roll && sym ? [sym] : null, 800);
 
   const go = async (c: Call) => {
     if (!sym) return;

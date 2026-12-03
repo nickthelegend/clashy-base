@@ -67,7 +67,7 @@ export default function Mines({ g }: { g: GameApi }) {
   const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.get() }] }));
 
   // every market in the pool with a fresh price and a real 24 h change (Coinbase's coins and the tokenized stocks have one)
-  const pool = poolList(def.pool);
+  const pool = poolList(def.pool, g.feed.markets);
   const live = pool.filter((s) => g.feed.fresh(s));
   const cands = live.flatMap((s) => {
     const c = g.feed.mark(s)?.ch24;

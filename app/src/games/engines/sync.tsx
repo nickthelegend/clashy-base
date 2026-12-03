@@ -48,7 +48,7 @@ export default function Sync({ g }: { g: GameApi }) {
   const pairs = useMemo(() => (Array.isArray(def.p?.pairs) ? (def.p!.pairs as unknown[]) : [])
     .filter((x): x is string[] => Array.isArray(x) && x.length === 2 && x.every((s) => typeof s === 'string') && x[0] !== x[1]), [def.p]);
   const live = useLivePool(def.pool);
-  const all = useMemo(() => (pairs.length ? [...new Set(pairs.flat())] : poolList(def.pool)), [pairs, def.pool]);
+  const all = poolList(def.pool, g.feed.markets);
   const [pair, setPair] = useState<string[] | null>(null);
   const [call, setCall] = useState<Call | null>(null);
   const [run, setRun] = useState<Run | null>(null);
@@ -60,7 +60,7 @@ export default function Sync({ g }: { g: GameApi }) {
 
   const roll = () => {
     if (pairs.length) {
-      const ok = pairs.filter((pr) => pr.every((s) => g.feed.fresh(s)));
+      const ok = pairs.filter((pr) => pr.every((s) => live.includes(s)));
       const fresh = ok.filter((pr) => pr.join() !== pair?.join());
       const pool = fresh.length ? fresh : ok;
       const moving = pool.filter((pr) => pr.every((s) => g.feed.moving(s)));
@@ -71,7 +71,7 @@ export default function Sync({ g }: { g: GameApi }) {
       if (two) setPair(two);
     }
   };
-  const ready = pairs.length ? pairs.some((pr) => pr.every((s) => g.feed.fresh(s))) : live.length >= 2;
+  const ready = pairs.length ? pairs.some((pr) => pr.every((s) => live.includes(s))) : live.length >= 2;
   useEffect(() => { if (!pair && ready) roll(); }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = useRoll(all, pair, 850);
 

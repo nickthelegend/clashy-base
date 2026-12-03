@@ -34,6 +34,7 @@ import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { ADDR, STOCKS } from './config.ts';
 import { newest, firstAfter, tapeTime } from './tape.ts';
 import { attributed } from './attribution.ts';
+import { gamePairSymbol } from '../../../app/src/games/pools.ts';
 
 export type Side = 'long' | 'short';
 export type Leg = { sym: string; side: Side | 'follow' };
@@ -64,9 +65,6 @@ export const VRT = {
   operator: '0x47811ea3eba7fc33550ec370bcfdc661b586cd4d' as Address,
 };
 export const QUOTER_V2 = '0x3d4e44Eb1374240CE5F1B871ab261CD16335B76a' as Address;
-/** Our game symbol -> Veranta's base symbol, where they differ (the reverse of the app's GAME_ALIAS). */
-const VRT_NAME: Record<string, string> = { GOLD: 'XAU', SILVER: 'XAG', WTIOIL: 'WTI', BRENT: 'BRENTF7', SPY: 'US500', QQQ: 'US100' };
-
 export const erc20 = parseAbi(['function balanceOf(address) view returns (uint256)', 'function approve(address,uint256) returns (bool)', 'function allowance(address,address) view returns (uint256)', 'event Transfer(address indexed from, address indexed to, uint256 value)']);
 /** Topic of the router's event for a new market order (trader indexed; data words: pair index, open flag, order id, …). */
 export const ORDER_TOPIC = '0xdf4eefe414d2dc9d6c031eb82661052d92b0a4f41e6b8a291d45045a000b90a3';
@@ -84,7 +82,12 @@ export const quoterAbi = parseAbi(['struct Q { address tokenIn; address tokenOut
 
 export class DeskRefused extends Error { status = 400; }
 
-export type Pair = { index: number; from: string; to: string; symbol: string; isPairListed: boolean; closeOnly: boolean; pairMinLevPosUSDC: number; leverages: { minLeverage: number; maxLeverage: number }; lazerFeed?: { feedId: number }; schedule?: { isOpen: boolean } };
+export type Pair = { index: number; from: string; to: string; symbol: string; isPairListed: boolean; closeOnly: boolean; pairMinLevPosUSDC: number; leverages: { minLeverage: number; maxLeverage: number }; lazerFeed?: { feedId: number }; feed?: { attributes?: { assetType?: string } }; schedule?: { isOpen: boolean } };
+
+/** Resolve the same aliases and FX crosses the app's runtime catalog displays. */
+export function pairForSymbol(pairs: Pair[], sym: string) {
+  return pairs.find((p) => p.isPairListed && !p.closeOnly && p.lazerFeed && (p.to === 'USD' || p.feed?.attributes?.assetType === 'fx') && !/_UPSIDE/i.test(p.from) && gamePairSymbol(p) === sym.toUpperCase());
+}
 
 export async function vget<T>(path: string): Promise<T> {
   let r: Response;
@@ -245,8 +248,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
   };
 
   const pairOf = async (sym: string) => {
-    const name = VRT_NAME[sym] ?? sym;
-    const p = (await loadPairs()).find((x) => x.from.toUpperCase() === name.toUpperCase() && x.to === 'USD');
+    const p = pairForSymbol(await loadPairs(), sym);
     if (!p || !p.isPairListed) return { why: `Veranta doesn't list ${sym}` } as const;
     if (p.closeOnly) return { why: `Veranta's ${p.symbol} is close-only` } as const;
     if (p.schedule && !p.schedule.isOpen) return { why: `Veranta's ${p.symbol} market is closed right now` } as const;
@@ -260,8 +262,7 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
    * the first one 45 to 90 s earlier). Up or flat is a long, down a short.
    */
   const follow = async (sym: string): Promise<{ side: Side; note: string } | { why: string }> => {
-    const name = VRT_NAME[sym] ?? sym;
-    const p = (await loadPairs()).find((x) => x.from.toUpperCase() === name.toUpperCase() && x.to === 'USD');
+    const p = pairForSymbol(await loadPairs(), sym);
     if (!p?.lazerFeed) return { why: `No signed ${sym} price on Base to follow (Veranta doesn't list it)` };
     const now = newest(p.lazerFeed.feedId);
     if (!now || tapeTime() - now.tsMicros / 1000 > 15_000) return { why: `No fresh signed ${sym} price on Base to follow` };

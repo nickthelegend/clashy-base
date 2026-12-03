@@ -3,7 +3,7 @@
 // replayed. mode: same (one market), reroll (a new random market each call), choose (pick the next market from six).
 // rounds: a gauntlet of exactly that many calls with no cash-out, paying step^rounds only if every call is right.
 // p: { roundSecs: number, step: number, mode: 'same' | 'reroll' | 'choose', rounds?: number }
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { CallButtons } from '@/ui/clash';
@@ -26,7 +26,7 @@ export default function Streak({ g }: { g: GameApi }) {
   const rounds = Math.max(0, Math.floor(pNum(g, 'rounds', 0)));
   const gauntlet = rounds > 0;
   const live = useLivePool(def.pool);
-  const all = useMemo(() => poolList(def.pool), [def.pool]);
+  const all = poolList(def.pool, g.feed.markets);
   const [sym, setSym] = useState<string | null>(null);
   const [tiles, setTiles] = useState<string[]>([]);
   const [cur, setCur] = useState<Cur | null>(null);

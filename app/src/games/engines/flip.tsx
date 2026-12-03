@@ -3,7 +3,7 @@
 // (even odds it never flips) to flip once too. P&L is leg by leg at the leverage: each leg's move since it opened, added
 // up. Down 100% is liquidated and stays there. The better P&L at the bell wins 2×; level is a push.
 // p: { lev?: number = 10 }
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { CallButtons } from '@/ui/clash';
@@ -48,7 +48,7 @@ export default function FlipGame({ g }: { g: GameApi }) {
   const left = useClock(endsAt);
 
   useEffect(() => { if (!sym && live.length) setSym(pick(live)); }, [sym, live.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = useRoll(useMemo(() => poolOf(def.pool as PoolKey[]), [def.pool]), sym ? [sym] : null, 800);
+  const shown = useRoll(poolOf(def.pool as PoolKey[], g.feed.markets), sym ? [sym] : null, 800);
 
   const go = async (s: Side) => {
     if (!sym) return;
