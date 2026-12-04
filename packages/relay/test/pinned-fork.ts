@@ -145,6 +145,9 @@ export async function pinnedRound(record: ForkRecord, pairs: Pair[], save: () =>
     await pub.request({ method: 'evm_setNextBlockTimestamp' as never, params: [closeTime] as never });
     await pub.request({ method: 'evm_mine' as never, params: [] as never });
     await until('later genuine signed close update', async () => (await json<{ ts: number }>(`/pyth/update?feed=${first.lazerFeed!.feedId}`)).ts >= Math.floor(closeUpdate.tsMicros / 1000));
+    // The keeper settles a duel at the bell only after its 10 s claim window (keeper.ts CLAIM_SECS); the frozen clock
+    // must reach it. No later price is released: the manifest ends at the genuine close update.
+    if (record.engine === 'mirror-duel') await warp(closeTime + 11);
     if (mirrorId) await until('keeper to settle the actual game and close its mirror', async () => (await json<DeskRun>(`/desk/run/${id}`)).closedAt, 120_000);
     const closed = mirrorId ? await json<DeskRun>(`/desk/run/${id}`) : await json<DeskRun>('/desk/close', { run: id }); record.legs = closed.legs; save();
     record.closedPositions = [];
