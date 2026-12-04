@@ -25,6 +25,7 @@ const UPSTREAM: Record<string, string> = {
   'veranta-data': 'https://data.veranta.xyz',
   coinbase: 'https://api.exchange.coinbase.com',
   gecko: 'https://api.geckoterminal.com/api/v2',
+  dexscreener: 'https://api.dexscreener.com',
 };
 
 const SEC = 1_000, MIN = 60 * SEC;
@@ -75,6 +76,13 @@ const slimVeranta = (j: unknown) => {
   return { dataVersion: s.dataVersion, pairInfos };
 };
 
+/** DexScreener: only what a price needs, keeping its own shape ({ pairs } for a search, an array for a token read). */
+type DexPair = { chainId?: string; pairAddress?: string; baseToken?: { address?: string; symbol?: string }; priceUsd?: string; liquidity?: { usd?: number }; priceChange?: { h24?: number } };
+const slimDexPair = (p: DexPair) => ({ chainId: p.chainId, pairAddress: p.pairAddress, baseToken: { address: p.baseToken?.address, symbol: p.baseToken?.symbol }, priceUsd: p.priceUsd, liquidity: { usd: p.liquidity?.usd }, priceChange: { h24: p.priceChange?.h24 } });
+const slimDexSearch = (j: unknown) => ({ pairs: ((j as { pairs?: DexPair[] })?.pairs ?? []).map(slimDexPair) });
+const slimDexTokens = (j: unknown) => (Array.isArray(j) ? j as DexPair[] : []).map(slimDexPair);
+const DEX_TOKEN = '(?:0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})';
+
 /** GeckoTerminal: a window that ended over two minutes ago won't change, so it keeps longer. */
 const geckoOhlcvTtl = (path: string) => {
   const before = Number(/before_timestamp=(\d+)/.exec(path)?.[1]);
@@ -97,6 +105,11 @@ const ROUTES: Route[] = [
     alias: 'coinbase', re: new RegExp(`^/products/${PRODUCT}/candles\\?granularity=(60|300|900|3600|21600|86400)&start=\\d{10}&end=\\d{10}$`),
     ttl: (p) => (/granularity=(60|300)&/.test(p) ? 15 * SEC : 60 * SEC), live: true,
   },
+
+  // DexScreener, for the coins Veranta lists that Coinbase Exchange doesn't (CASHCAT trades only on DEX pools): finding a
+  // symbol's pools changes rarely, a token's price is live
+  { alias: 'dexscreener', re: /^\/latest\/dex\/search\?q=[A-Z0-9]{1,20}$/, ttl: () => 30 * MIN, live: false, slim: slimDexSearch },
+  { alias: 'dexscreener', re: new RegExp(`^/tokens/v1/[a-z0-9-]{2,30}/${DEX_TOKEN}$`), ttl: () => 3 * SEC, live: true, slim: slimDexTokens },
 
   // GeckoTerminal, Base network only
   { alias: 'gecko', re: /^\/networks\/base\/trending_pools\?include=base_token&page=[1-3]$/, ttl: () => 60 * SEC, live: true },

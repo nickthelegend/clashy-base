@@ -6,11 +6,11 @@
 // each market keeps the last 20 minutes of ticks so a chart starts full.
 //
 // Pyth on Base leads where it has a fresh price; Coinbase Exchange then prices crypto; GeckoTerminal the tokenized
-// stocks. Nothing here fills in a price it didn't receive: a market that stops answering goes stale (a Pyth price
+// stocks, and DexScreener's deepest pool any Veranta-listed coin that none of those price (CASHCAT). Nothing here fills in a price it didn't receive: a market that stops answering goes stale (a Pyth price
 // carries its own age), and the games refuse to start or settle on a stale price.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
-  BASE_STOCKS, mktGet, coinbaseNames, coinbaseStats, geckoPools, geckoTokens, loadVeranta, pythMarks, pythSym, type VenueMarket,
+  BASE_STOCKS, mktGet, coinbaseNames, coinbaseStats, dexPrices, geckoPools, geckoTokens, loadVeranta, pythMarks, pythSym, type VenueMarket,
 } from '@/chain/venues';
 
 import { GAME_ALIAS, POOLS, eligiblePool, gameMarkets, type CatalogPair, type PoolKey, type GameMarket } from './pools';
@@ -94,6 +94,13 @@ async function poll() {
       if (pyth.has(sym)) { const m = marks.get(sym); if (m && ch !== undefined) marks.set(sym, { ...m, ch24: ch }); }
       else push(sym, q.last, now, ch);
     }
+  }
+  // Veranta-listed coins that neither Pyth on Base nor Coinbase priced just now: their deepest DEX pool, every other poll
+  const unpriced = polls % 2 === 0 && !(cb instanceof Error) ? listed.filter((m) => m.assetClass === 'crypto' && !pyth.has(m.sym) && !cb[m.sym]).map((m) => m.sym) : [];
+  if (unpriced.length) {
+    const dex = await dexPrices(unpriced).catch((e: Error) => e);
+    if (dex instanceof Error) errs.push(dex.message);
+    else for (const [sym, q] of Object.entries(dex)) push(sym, q.price, q.at, q.change24h);
   }
   if (pools instanceof Error) errs.push(pools.message);
   else for (const p of pools ?? []) {

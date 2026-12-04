@@ -7,7 +7,8 @@
 //
 // Where each number comes from:
 //   prices      the signed Pyth Pro prices posted on Base (decoded from Base blocks by the Clashy relay), then Coinbase
-//               Exchange's last trade for crypto, then GeckoTerminal for tokens on Base (the Coinbase tokenized stocks)
+//               Exchange's last trade for crypto, then GeckoTerminal for tokens on Base (the Coinbase tokenized stocks),
+//               then DexScreener's deepest pool for a listed coin no exchange here prices (CASHCAT)
 //   books       Coinbase Exchange's L2 book over its public WebSocket, with relay snapshots every 2 s if the stream drops
 //   candles     Coinbase Exchange's candles for crypto, GeckoTerminal OHLCV of the busiest Base pool for Base tokens
 //   fees, funding, borrow, open interest, leverage: Veranta's own
@@ -274,6 +275,33 @@ export async function geckoPools(pools: { pool: string; token: string }[]): Prom
       if (price && price > 0) out[token] = { at: observedAt(r), pool: addr, token, price, change24h: isBase ? num(a.price_change_percentage?.h24) : undefined, liquidity: num(a.reserve_in_usd) };
     }
   }
+  return out;
+}
+
+export type DexPrice = { at: number; price: number; change24h?: number; chain: string; token: string };
+type DexPair = { chainId?: string; baseToken?: { address?: string; symbol?: string }; priceUsd?: string; liquidity?: { usd?: number }; priceChange?: { h24?: number } };
+/** A coin's deepest DEX pool on DexScreener (exact symbol, at least $50k of liquidity), found once per 30 minutes. */
+function dexToken(sym: string): Promise<{ chain: string; token: string } | null> {
+  return cached(`dex:${sym}`, 30 * 60_000, async () => {
+    const r = await get<{ pairs?: DexPair[] }>(`/dexscreener/latest/dex/search?q=${sym}`, 'DexScreener');
+    const best = (r.pairs ?? []).filter((p) => p.baseToken?.symbol?.toUpperCase() === sym && (p.liquidity?.usd ?? 0) >= 50_000 && p.chainId && p.baseToken.address)
+      .sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0];
+    return best ? { chain: best.chainId!, token: best.baseToken!.address! } : null;
+  });
+}
+/** Live DEX prices for coins no exchange here prices, from each coin's deepest pool on DexScreener; a coin with no
+ *  deep pool is left out (never filled in). */
+export async function dexPrices(syms: string[]): Promise<Record<string, DexPrice>> {
+  const out: Record<string, DexPrice> = {};
+  await Promise.all(syms.map(async (sym) => {
+    const t = await dexToken(sym).catch(() => null);
+    if (!t) return;
+    const r = await get<DexPair[]>(`/dexscreener/tokens/v1/${t.chain}/${t.token}`, 'DexScreener');
+    const best = (Array.isArray(r) ? r : []).filter((p) => p.baseToken?.address?.toLowerCase() === t.token.toLowerCase())
+      .sort((a, b) => (b.liquidity?.usd ?? 0) - (a.liquidity?.usd ?? 0))[0];
+    const price = num(best?.priceUsd);
+    if (price && price > 0) out[sym] = { at: observedAt(r), price, change24h: num(best?.priceChange?.h24), chain: t.chain, token: t.token };
+  }));
   return out;
 }
 

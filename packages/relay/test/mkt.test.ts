@@ -17,3 +17,17 @@ test('concurrent real catalog requests share the cached body and report its age'
     assert.ok(Array.isArray(JSON.parse(r.body).data));
   }
 });
+test('CASHCAT, the meme Veranta lists that Coinbase doesn't, prices live on DexScreener through the cache', async () => {
+  const pairs = JSON.parse((await mkt('/veranta/v2/pairs')).body).data as { from: string; isPairListed?: boolean }[];
+  assert.ok(pairs.some((p) => p.from === 'CASHCAT' && p.isPairListed), 'Veranta lists CASHCAT');
+  const search = await mkt('/dexscreener/latest/dex/search?q=CASHCAT');
+  assert.equal(search.status, 200);
+  const best = (JSON.parse(search.body).pairs as { chainId: string; baseToken: { symbol: string; address: string }; liquidity: { usd?: number } }[])
+    .filter((p) => p.baseToken.symbol === 'CASHCAT').sort((a, b) => (b.liquidity.usd ?? 0) - (a.liquidity.usd ?? 0))[0];
+  assert.ok(best && (best.liquidity.usd ?? 0) >= 50_000, 'CASHCAT has a pool with at least $50k of liquidity');
+  const live = await mkt(`/dexscreener/tokens/v1/${best.chainId}/${best.baseToken.address}`);
+  assert.equal(live.status, 200);
+  assert.ok(Number(JSON.parse(live.body)[0].priceUsd) > 0);
+  assert.equal((await mkt('/dexscreener/latest/dex/search?q=cashcat;drop')).status, 404);
+  assert.equal((await mkt('/dexscreener/orders/v1/solana/x')).status, 404);
+});
