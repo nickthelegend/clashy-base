@@ -202,6 +202,16 @@ export function pythMarks(): Promise<PythMark[]> {
   });
 }
 
+/** The last 5 minutes of signed Pyth Pro prices per feed on Base, from the relay's tape: [ms, price] pairs, oldest first. */
+export async function pythRecent(): Promise<{ symbol: string; points: [number, number][] }[]> {
+  const r = await get<{ ok?: boolean; feeds?: Record<string, { symbol?: string; points?: unknown }> }>('/pyth/recent', 'Pyth on Base');
+  if (!r.ok) throw new VenueError("Pyth on Base sent an answer we couldn't read.");
+  return Object.values(r.feeds ?? {}).flatMap((f) => {
+    const points = Array.isArray(f.points) ? f.points.filter((x): x is [number, number] => Array.isArray(x) && num(x[0]) !== undefined && (num(x[1]) ?? 0) > 0) : [];
+    return f.symbol && points.length ? [{ symbol: f.symbol, points }] : [];
+  });
+}
+
 export type CoinbaseStat = { last: number; open?: number; vol24h?: number };
 /** Coinbase Exchange's 24 h stats for every USD market (last trade, the open 24 h ago, volume), keyed by base: BTC. */
 export function coinbaseStats(): Promise<Record<string, CoinbaseStat>> {

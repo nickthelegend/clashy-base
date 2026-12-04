@@ -10,7 +10,7 @@
 // carries its own age), and the games refuse to start or settle on a stale price.
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import {
-  BASE_STOCKS, mktGet, coinbaseNames, coinbaseStats, dexPrices, geckoPools, geckoTokens, loadVeranta, pythMarks, pythSym, type VenueMarket,
+  BASE_STOCKS, mktGet, coinbaseNames, coinbaseStats, dexPrices, geckoPools, geckoTokens, loadVeranta, pythMarks, pythRecent, pythSym, type VenueMarket,
 } from '@/chain/venues';
 
 import { GAME_ALIAS, POOLS, eligiblePool, gameMarkets, type CatalogPair, type PoolKey, type GameMarket } from './pools';
@@ -115,6 +115,24 @@ async function poll() {
   emit();
 }
 
+/** Once per session: the relay's last 5 minutes of signed Pyth prices go in ahead of the live ticks, so a game that
+ *  looks back over recent moves (Leader Lag) opens on real history instead of collecting it for minutes. */
+let seeded = false;
+async function seedRecent() {
+  if (seeded) return;
+  seeded = true;
+  const feeds = await pythRecent().catch(() => { seeded = false; return []; });
+  for (const f of feeds) {
+    const sym = tapeSym(f.symbol);
+    if (!sym) continue;
+    const h = hist.get(sym) ?? [];
+    const first = h[0]?.t ?? Infinity;
+    const older = f.points.filter(([t]) => t < first && Date.now() - t < KEEP_MS).map(([t, p]) => ({ t, p }));
+    if (older.length) hist.set(sym, [...older, ...h]);
+  }
+  if (feeds.length) emit();
+}
+
 function loop() {
   timer = setTimeout(async () => {
     try { await poll(); } catch (e) { error = (e as Error).message; emit(); }
@@ -123,7 +141,7 @@ function loop() {
 }
 function start() {
   users += 1;
-  if (users === 1) { void loadInfo()?.catch(() => {}); void poll().catch((e: Error) => { error = e.message; emit(); }); loop(); }
+  if (users === 1) { void loadInfo()?.catch(() => {}); void seedRecent(); void poll().catch((e: Error) => { error = e.message; emit(); }); loop(); }
   return () => { users -= 1; if (users <= 0 && timer) { clearTimeout(timer); timer = undefined; } };
 }
 

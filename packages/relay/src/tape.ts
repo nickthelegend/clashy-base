@@ -171,6 +171,23 @@ export function tapeMarks() {
   return { at: lastReadAt, block: lastBlock, error: lastError, marks, pro: { on: proOn, at: proAt, error: proError } };
 }
 
+/** The last `secs` of signed prices per feed (ms timestamps, oldest first), at most one point every 5 s unless the
+ *  price moved, for /mkt/pyth/recent: a game that ranks recent moves opens on real history instead of collecting it. */
+export function tapeRecent(secs: number) {
+  const from = (tapeTime() - secs * 1000) * 1000;
+  const feeds: Record<string, { symbol: string; points: [number, number][] }> = {};
+  for (const u of updates) {
+    if (u.tsMicros < from) continue;
+    const t = Math.floor(u.tsMicros / 1000);
+    for (const [id, price] of u.prices) {
+      const f = (feeds[String(id)] ??= { symbol: FEEDS[id] ?? `pyth-pro:${id}`, points: [] });
+      const last = f.points.at(-1);
+      if (!last || (t > last[0] && (price !== last[1] || t - last[0] >= 5000))) f.points.push([t, price]);
+    }
+  }
+  return { at: lastReadAt, secs, feeds };
+}
+
 /** The first update for `feed` stamped at or after `fromSec` (and no later than `toSec`), or undefined. */
 export function firstAfter(feed: number, fromSec: number, toSec: number): TapeUpdate | undefined {
   return updates.find((u) => u.prices.has(feed) && u.tsMicros >= fromSec * 1e6 && u.tsMicros <= (toSec + 1) * 1e6 - 1);

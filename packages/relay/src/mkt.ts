@@ -11,12 +11,13 @@
 //                                                     L2 books, candles, trades
 //   gecko         https://api.geckoterminal.com/api/v2  GeckoTerminal on the Base network: trending pools, token prices,
 //                                                     pools and OHLCV (about 30 reads a minute, so it is cached longest)
-//   pyth          the signed Pyth Pro prices posted on Base, decoded from Base blocks by ./tape.ts (no upstream call)
+//   pyth          the signed Pyth Pro prices posted on Base, decoded from Base blocks by ./tape.ts (no upstream call):
+//                 /marks the latest per feed, /recent the last 5 minutes of them
 //
 // Three big answers are cut down before caching, keeping the upstream's own shape so the app reads either: Coinbase's
 // L2 book (about 1 MB for BTC) keeps the best 100 levels a side, Coinbase's all-product stats keep the USD markets'
 // 24 h numbers, and Veranta's data snapshot (about 700 KB) keeps the fields Practice shows. Dependency-free: fetch only.
-import { tapeMarks } from './tape.ts';
+import { tapeMarks, tapeRecent } from './tape.ts';
 
 export type MktAnswer = { status: number; body: string; contentType: string; headers?: Record<string, string> };
 
@@ -198,8 +199,9 @@ export async function mkt(pathWithQuery: string): Promise<MktAnswer> {
   const [, alias, path] = m as unknown as [string, string, string];
 
   if (alias === 'pyth') {
-    if (path !== '/marks') return json(404, { error: 'not a market endpoint' });
+    if (path !== '/marks' && path !== '/recent') return json(404, { error: 'not a market endpoint' });
     try {
+      if (path === '/recent') return json(200, { ok: true, ...tapeRecent(300) });
       const t = tapeMarks();
       return json(200, { ok: true, at: t.at, marks: t.marks });
     } catch (e) {
