@@ -15,8 +15,12 @@ let markets: ReturnType<typeof gameMarkets> = [];
 const save = () => { mkdirSync(new URL('../../../docs/proof/', import.meta.url), { recursive: true }); writeFileSync(new URL('../../../docs/proof/desk-e2e.json', import.meta.url), JSON.stringify({ generatedAt: new Date().toISOString(), replay: true, chainId: 31337, signedMainnetTransactions: 0, totals: { engines: results.filter((r) => !r.engine.startsWith('mirror-')).length, enginePass: results.filter((r) => !r.engine.startsWith('mirror-') && r.opened && r.readBack && r.closed).length, mirrors: results.filter((r) => r.engine.startsWith('mirror-')).length, mirrorPass: results.filter((r) => r.engine.startsWith('mirror-') && r.opened && r.readBack && r.closed).length, blocked: results.filter((r) => r.blocked).length }, technique: 'Suite design: per-engine chain-31337 archive fork, genuine calldata re-read from Base, real HTTP relay opens, operator fills, position read-back and later signed close. A blocked record is not an executed fork proof.', results }, null, 2) + '\n'); };
 before(async () => {
   pairs = await vget<Pair[]>('/v2/pairs'); markets = gameMarkets(pairs);
-  quiz = await loadQuizCoins(async (path) => { const r = await mkt(`/gecko${path}`); if (r.status !== 200) throw new Error(`GeckoTerminal HTTP ${r.status}`); return JSON.parse(r.body); }, markets, true);
-});
+  // GeckoTerminal's free tier rate-limits a cold cache: wait 30, 60, 90 s and read again before failing
+  for (let tries = 0; ; tries++) {
+    try { quiz = await loadQuizCoins(async (path) => { const r = await mkt(`/gecko${path}`); if (r.status !== 200) throw new Error(`GeckoTerminal HTTP ${r.status}`); return JSON.parse(r.body); }, markets, true); break; }
+    catch (e) { if (tries >= 3 || !/HTTP 429/.test((e as Error).message)) throw e; await new Promise((r) => setTimeout(r, 30_000 * (tries + 1))); }
+  }
+}, { timeout: 300_000 });
 for (const [i, [engine, t]] of Object.entries(ENGINE_TRADE).entries()) test(`${engine}: catalog market perp opened, read back and closed on its pinned fork`, { timeout: 900_000 }, async () => {
   const games = GAMES.filter((g) => g.engine === engine), game = games[i % games.length]!;
   const pool = gameLineup(game, markets, quiz);
