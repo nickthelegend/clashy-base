@@ -114,7 +114,7 @@ export default function Knockout({ g }: { g: GameApi }) {
               <Logo sym={shown(0) || sym} info={g.info} size={52} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Txt v="label" lines={1} style={{ fontSize: 18 }}>{nameOf(g.info, shown(0) || sym)}</Txt>
-                <Txt v="small" style={{ fontVariant: ['tabular-nums'] }}>{tickerOf(sym)} · {fmtPx(m?.p)} · {def.secs} s</Txt>
+                <Txt v="small" lines={1} style={{ fontVariant: ['tabular-nums'] }}>{tickerOf(sym)} · {fmtPx(m?.p)} · {def.secs} s</Txt>
               </View>
               <Pressable onPress={() => setSym(pick(live.filter((s) => s !== sym)) ?? sym)} accessibilityRole="button" accessibilityLabel="Roll a new market" hitSlop={6}
                 style={({ pressed }) => ({ paddingHorizontal: 14, height: 44, borderRadius: 22, backgroundColor: pressed ? '#24242C' : '#1D1D24', justifyContent: 'center' })}>
