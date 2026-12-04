@@ -76,12 +76,13 @@ async function poll() {
     gecko ? findStockPools().then((ps) => geckoPools(ps).then((r) => ps.flatMap((p) => (r[p.token] ? [{ sym: p.sym, ...r[p.token]! }] : [])))).catch((e: Error) => e) : null,
   ]);
   const errs: string[] = [];
-  const pyth = new Set<string>();
+  const pyth = new Set<string>(), onTape = new Set<string>();
   if (tape instanceof Error) errs.push(tape.message);
   else for (const m of tape) {
     const sym = tapeSym(m.symbol);
     if (!sym) continue;
     push(sym, m.price, now - m.age);
+    onTape.add(sym);
     if (m.age < STALE_MS) pyth.add(sym);
   }
   if (cb instanceof Error) errs.push(cb.message);
@@ -104,7 +105,9 @@ async function poll() {
   }
   if (pools instanceof Error) errs.push(pools.message);
   else for (const p of pools ?? []) {
-    if (pyth.has(p.sym)) { const m = marks.get(p.sym); if (m && p.change24h !== undefined) marks.set(p.sym, { ...m, ch24: p.change24h }); }
+    // A stock on the tape keeps Pyth's price even while it is stale: a tokenized share can stand for several shares
+    // (SNDKc trades near 8× Pyth's SNDK), so mixing the two in one history would invent a move.
+    if (onTape.has(p.sym)) { const m = marks.get(p.sym); if (m && p.change24h !== undefined) marks.set(p.sym, { ...m, ch24: p.change24h }); }
     else push(p.sym, p.price, p.at, p.change24h);
   }
   // an error only when no source answered: one being down leaves the others' markets live
