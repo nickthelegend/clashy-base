@@ -11,5 +11,9 @@ if [[ "$(basename "$anvil_bin")" != base-anvil ]]; then args=(--base "${args[@]}
 if [[ "${CLASHY_REPLAY_FORK:-0}" == 1 ]]; then
   args+=(--fork-block-number "${CLASHY_FORK_BLOCK:-61376179}" --timestamp "${CLASHY_FORK_TIMESTAMP:-1795465611}")
 fi
+# CLASHY_FORK_BLOCK_TIME=0 mines only on each transaction (anvil rejects --block-time 0), so a pinned fork's clock
+# stays where the test warps it.
+block_time="${CLASHY_FORK_BLOCK_TIME:-1}"
+if [[ "$block_time" != 0 ]]; then args+=(--block-time "$block_time"); fi
 exec "$anvil_bin" "${args[@]}" \
-  --port "${CLASHY_FORK_PORT:-8762}" --host "${CLASHY_FORK_HOST:-127.0.0.1}" --silent --prune-history --block-time "${CLASHY_FORK_BLOCK_TIME:-1}" "$@"
+  --port "${CLASHY_FORK_PORT:-8762}" --host "${CLASHY_FORK_HOST:-127.0.0.1}" --silent --prune-history "$@"
