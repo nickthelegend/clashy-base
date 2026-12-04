@@ -51,7 +51,8 @@ export function MarketLogo({ m, size = 40 }: { m: LogoOf; size?: number }) {
       </View>
     );
   }
-  if (local) return <Image source={local} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" />;
+  // Brand marks drawn black: ONDO's sits on white (as on Ondo's own site); FARTCOIN's black disc gets a hairline edge.
+  if (local) return <Image source={local} style={{ width: size, height: size, borderRadius: size / 2, ...(sym === 'ONDO' ? { backgroundColor: '#FFFFFF' } : sym === 'FARTCOIN' ? { borderWidth: 1, borderColor: '#3A3A48' } : null) }} contentFit="cover" />;
   if (m.icon) return <Image source={{ uri: m.icon }} onError={() => setBroken(true)} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: CARD }} contentFit="cover" transition={150} />;
   return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: C.s2 }} />;
 }
