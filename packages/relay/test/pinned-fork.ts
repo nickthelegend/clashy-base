@@ -100,6 +100,10 @@ export async function pinnedRound(record: ForkRecord, pairs: Pair[], save: () =>
     const env = { CLASHY_REPLAY_FORK: '1', CLASHY_FORK_BLOCK_TIME: '0', CLASHY_UPSTREAM_RPC: upstream, BASE_RPC_URL: upstream, CLASHY_REPLAY_TRANSACTIONS: manifest, CLASHY_FORK_BLOCK: String(parent.number), CLASHY_FORK_TIMESTAMP: String(record.engine === 'mirror-duel' ? openTime - 2 : openTime), CLASHY_ANVIL_BIN: `${process.env.HOME}/.foundry/versions/base-v1.1.0/anvil`, CLASHY_MIRROR: mirror ? '1' : '0' };
     const fork = start(['bash', 'scripts/fork.sh'], env, `${record.engine}-fork`); processes.push(fork);
     await until('pinned chain-31337 fork to start', async () => await pub.getChainId() === 31337);
+    // The forked block keeps its own (earlier) time: mine one block at the pinned open time, then hold the clock there
+    // (interval 0), so the genuine open update is the newest released price while the round is set up.
+    await pub.request({ method: 'evm_setNextBlockTimestamp' as never, params: [record.forkTimestamp] as never });
+    await pub.request({ method: 'evm_mine' as never, params: [] as never });
     await pub.request({ method: 'anvil_setBlockTimestampInterval' as never, params: [0] as never });
     // Journals are per fork; stale runs must not claim positions from an earlier engine.
     for (const name of ['desk.jsonl', 'player-desk.jsonl']) {
