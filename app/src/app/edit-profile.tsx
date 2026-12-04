@@ -67,6 +67,8 @@ export default function EditProfile() {
   useScreenTour('editprofile', !!me && avatar !== null && (loaded || !!soc.error));
 
   if (!me) return <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 60, paddingHorizontal: S.gutter }}><Pending art={ART.emptyProfile} title="Sign in to edit your profile" body="Your profile is your avatar, name and track record on Base." action="Sign in" onAction={() => chain.wallet.login?.()} /></View>;
+  // no player on Base yet: the avatar and bio belong to the player you make on Home with your name
+  if (prof.status === 'ready' && !p) return <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: insets.top + 60, paddingHorizontal: S.gutter }}><Pending art={ART.emptyProfile} title="Pick your name on Home first" body="Your avatar and bio sit on your player, which you make on Home with your name. Clashy pays the fee." action="Go to Home" onAction={() => router.replace('/')} /></View>;
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
