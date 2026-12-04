@@ -28,7 +28,7 @@ const ASK: Record<Metric, string> = {
   liquidity: 'Which has more liquidity?',
   holders: 'Which has more holders?',
 };
-const SUB: Record<Metric, string> = { ch24: '24 h change · Coinbase Exchange, GeckoTerminal', mcap: 'Trending on Base · GeckoTerminal', liquidity: 'Trending on Base · GeckoTerminal', holders: 'Trending on Base · GeckoTerminal' };
+const SUB: Record<Metric, string> = { ch24: '24 h change · Coinbase Exchange, GeckoTerminal', mcap: 'Base coins on Veranta · GeckoTerminal', liquidity: 'Base coins on Veranta · GeckoTerminal', holders: 'Base coins on Veranta · GeckoTerminal' };
 
 export default function Compare({ g }: { g: GameApi }) {
   const { def } = g;

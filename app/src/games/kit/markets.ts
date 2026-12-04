@@ -70,7 +70,7 @@ export const sideWord = (s: Side) => (s === 'long' ? 'LONG' : 'SHORT');
 export const sideColor = (s: Side) => (s === 'long' ? C.up : C.down);
 export const sideGlyph = (s: Side) => (s === 'long' ? '▲' : '▼');
 
-/* ---------- the tokens trending on Base (GeckoTerminal, via the practice catalog) ---------- */
+/* ---------- the Base coins Veranta lists (GeckoTerminal facts) ---------- */
 /** Veranta-listed native Base coins with actual GeckoTerminal market caps, liquidity or holder counts. */
 export function useMemes(on = true, holders = false) {
   const [state, set] = useState<{ memes: Market[] | null; error?: string }>({ memes: null });
@@ -78,12 +78,19 @@ export function useMemes(on = true, holders = false) {
   useEffect(() => {
     if (!on) return;
     let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     set({ memes: null });
-    mktGet<{ data: CatalogPair[] }>('/veranta/v2/pairs', 'Veranta')
+    // GeckoTerminal's free tier rate-limits a cold cache: wait and read again (12 s, 24 s, 36 s) before showing the error
+    const attempt = (tries: number) => mktGet<{ data: CatalogPair[] }>('/veranta/v2/pairs', 'Veranta')
       .then((r) => loadQuizCoins((path) => mktGet(`/gecko${path}`, 'GeckoTerminal'), gameMarkets(r.data), holders))
       .then((memes) => { if (alive) set({ memes, error: holders && memes.every((m) => !m.holders) ? `Holder counts unavailable: ${memes[0]?.holderError ?? 'GeckoTerminal returned no counts.'}` : undefined }); })
-      .catch((e: Error) => { if (alive) set({ memes: null, error: `${e.message} The Base tokens couldn't load.` }); });
-    return () => { alive = false; };
+      .catch((e: Error) => {
+        if (!alive) return;
+        if (/rate limit/i.test(e.message) && tries < 3) { timer = setTimeout(() => { void attempt(tries + 1); }, 12_000 * (tries + 1)); return; }
+        set({ memes: null, error: `${e.message} The Base tokens couldn't load.` });
+      });
+    void attempt(0);
+    return () => { alive = false; if (timer) clearTimeout(timer); };
   }, [on, holders, n]);
   return { ...state, retry: () => setN((x) => x + 1) };
 }
