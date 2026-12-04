@@ -1,7 +1,9 @@
 // Leader (Nov 20): `n` rolled markets and their moves over the last five minutes of the feed, which name the LEADER
 // (best) and the LAGGARD (worst). Call CHASE (the leader beats the laggard again over the round) or FADE (the laggard
 // beats the leader over the round); Clashy Bot takes the other side. At the bell the two moves since the entry decide
-// it: 2× for the right call, level is a push. It waits until there are two minutes of history to look back on.
+// it: 2× for the right call, level is a push. A market needs two minutes of history to look back on: the live feed's own
+// ticks, or, while the feed has only the few seconds since the screen opened, the market's real 1-minute candles (Coinbase
+// Exchange for coins, the stock's busiest Base pool for stocks), so the round opens at once instead of after two minutes.
 // p: { n?: number = 5 }
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -10,19 +12,25 @@ import { Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
 import { TourTarget } from '@/tour';
 import { nameOf, tickerOf, useLivePool, type Feed, type PoolKey, type Tick } from '../feed';
-import { legLong, BotSays, Choice, Clock, Logo, MarketHead, Note, Panel, Pill, Tag, Waiting, captureAt, fmtSecs, readEntries, rollMarkets, useClock, type GameApi, type Line } from '../kit';
-import { signedPct } from '../odds';
+import { legLong, BotSays, Choice, Clock, Logo, MarketHead, Note, Panel, Pill, Tag, Waiting, captureAt, fmtSecs, readEntries, rollMarkets, useClock, useGameCandles, type GameApi, type GCandle, type Line } from '../kit';
+import { sample, signedPct } from '../odds';
 
 type Call = 'chase' | 'fade';
 const WINDOW = 5 * 60_000;
 const NEED = 2 * 60_000;
 
-/** A market's move over the last five minutes (or as much of them as the feed has). */
-function lookback(feed: Feed, sym: string, now: number) {
+/** A market's move over the last five minutes (or as much of them as the feed has). While the feed holds less than
+ *  two minutes, the window starts at the close of the market's earliest 1-minute candle inside it instead. A candle more
+ *  than 5% off the live price quotes a different share size (SNDKc trades near 8× Pyth's SNDK) and is never used. */
+function lookback(feed: Feed, sym: string, now: number, past?: readonly GCandle[]) {
   const h = feed.since(sym, now - WINDOW);
   const m = feed.mark(sym);
-  if (!h.length || !m) return null;
-  return { span: Math.min(WINDOW, now - h[0]!.t), mv: m.p / h[0]!.p - 1 };
+  if (!m) return null;
+  const own = h.length ? { span: Math.min(WINDOW, now - h[0]!.t), mv: m.p / h[0]!.p - 1 } : null;
+  if (own && own.span >= NEED) return own;
+  const k = past?.find((c) => c.t + 60_000 >= now - WINDOW && c.t + 60_000 <= now - NEED);
+  if (k && Math.abs(k.c / m.p - 1) < 0.05) return { span: now - (k.t + 60_000), mv: m.p / k.c - 1 };
+  return own;
 }
 const minutes = (ms: number) => `${Math.max(1, Math.floor(ms / 60_000))} min`;
 
@@ -30,6 +38,10 @@ export default function Leader({ g }: { g: GameApi }) {
   const { def } = g;
   const n = Math.max(2, Math.min(8, Math.round(Number(def.p?.n ?? 5))));
   const live = useLivePool(def.pool as PoolKey[]);
+  // up to eight live markets' last half hour of 1-minute candles, read once
+  const [cands, setCands] = useState<string[] | null>(null);
+  useEffect(() => { if (!cands && live.length >= n) setCands(sample(live, Math.min(8, live.length))); }, [cands, live.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const past = useGameCandles(cands, '1m', 30, 1).data;
   const [syms, setSyms] = useState<string[] | null>(null);
   const [call, setCall] = useState<Call | null>(null);
   const [pair, setPair] = useState<{ lead: string; lag: string; leadPre: number; lagPre: number; span: number } | null>(null);
@@ -42,7 +54,7 @@ export default function Leader({ g }: { g: GameApi }) {
   const left = useClock(endsAt);
 
   const now = Date.now();
-  const spans = live.map((s) => ({ s, span: lookback(g.feed, s, now)?.span ?? 0 }));
+  const spans = live.map((s) => ({ s, span: lookback(g.feed, s, now, past?.[s])?.span ?? 0 }));
   const ready = spans.filter((x) => x.span >= NEED).map((x) => x.s);
   useEffect(() => { if (!syms && ready.length >= n) setSyms(rollMarkets(g.feed, ready, n)); }, [syms, ready.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const reroll = () => setSyms(rollMarkets(g.feed, ready, n));
@@ -50,7 +62,7 @@ export default function Leader({ g }: { g: GameApi }) {
   /** The ranking over the window right now: leader first, laggard last. */
   const rank = (at: number) => {
     if (!syms) return null;
-    const rows = syms.map((s) => ({ s, lb: lookback(g.feed, s, at) })).filter((x) => x.lb) as { s: string; lb: { span: number; mv: number } }[];
+    const rows = syms.map((s) => ({ s, lb: lookback(g.feed, s, at, past?.[s]) })).filter((x) => x.lb) as { s: string; lb: { span: number; mv: number } }[];
     if (rows.length < 2) return null;
     rows.sort((a, b) => b.lb.mv - a.lb.mv);
     return rows;
