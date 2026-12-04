@@ -38,9 +38,9 @@ export default function Leader({ g }: { g: GameApi }) {
   const { def } = g;
   const n = Math.max(2, Math.min(8, Math.round(Number(def.p?.n ?? 5))));
   const live = useLivePool(def.pool as PoolKey[]);
-  // up to eight live markets' last half hour of 1-minute candles, read once
+  // n + 1 live markets' last half hour of 1-minute candles, read once
   const [cands, setCands] = useState<string[] | null>(null);
-  useEffect(() => { if (!cands && live.length >= n) setCands(sample(live, Math.min(8, live.length))); }, [cands, live.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!cands && live.length >= n) setCands(sample(live, Math.min(n + 1, live.length))); }, [cands, live.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const past = useGameCandles(cands, '1m', 30, 1).data;
   const [syms, setSyms] = useState<string[] | null>(null);
   const [call, setCall] = useState<Call | null>(null);
