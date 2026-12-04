@@ -115,7 +115,8 @@ const ROUTES: Route[] = [
   // GeckoTerminal, Base network only
   { alias: 'gecko', re: /^\/networks\/base\/trending_pools\?include=base_token&page=[1-3]$/, ttl: () => 60 * SEC, live: true },
   { alias: 'gecko', re: new RegExp(`^/networks/base/tokens/multi/(${ADDR},){0,29}${ADDR}$`), ttl: () => 10 * SEC, live: true },
-  { alias: 'gecko', re: new RegExp(`^/networks/base/pools/multi/(${POOL},){0,29}${POOL}$`), ttl: () => 10 * SEC, live: true },
+  // under the app's 8 s freshness window, so a stock priced by its pool reads as live between the app's 6 s reads
+  { alias: 'gecko', re: new RegExp(`^/networks/base/pools/multi/(${POOL},){0,29}${POOL}$`), ttl: () => 5 * SEC, live: true },
   { alias: 'gecko', re: new RegExp(`^/networks/base/tokens/${ADDR}/info$`), ttl: () => 30 * MIN, live: false },
   { alias: 'gecko', re: new RegExp(`^/networks/base/tokens/${ADDR}/pools\\?page=1$`), ttl: () => 30 * MIN, live: false },
   {
