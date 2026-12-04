@@ -196,15 +196,17 @@ export function createDesk(o: { pub: PublicClient; chain: Chain; rpc: string; is
 
   /**
    * The signed Pyth Pro update Veranta fills with: the newest one on the tape holding the pair's feed, under 10 s old.
-   * The updates other apps post on Base pause at times, so this waits up to 20 s for one (as Veranta's operator waits
-   * for a price), then refuses.
+   * The updates other apps post on Base pause at times (ETH landed every 30–60 s on Dec 4, every 10–14 s on Nov 29), so
+   * this waits up to CLASHY_DESK_PRICE_WAIT_MS (75 s) for the next one, as Veranta's operator waits for a price, then
+   * refuses.
    */
+  const priceWaitMs = Number(process.env.CLASHY_DESK_PRICE_WAIT_MS ?? 75_000);
   const freshUpdate = async (feedId: number, sym: string) => {
     for (let waited = 0; ; waited += 500) {
       const u = newest(feedId);
       const age = u ? tapeTime() - u.tsMicros / 1000 : Infinity;
       if (u && age >= 0 && age <= 10_000) return { update: u.update, price: u.prices.get(feedId)!, priceUpdate: signedPriceProof(u) };
-      if (waited >= 20_000) throw new DeskRefused(`No signed ${sym} price on Base in the last 10 s (waited 20 s), so Veranta can't fill`);
+      if (waited >= priceWaitMs) throw new DeskRefused(`No signed ${sym} price on Base in the last 10 s (waited ${Math.round(priceWaitMs / 1000)} s), so Veranta can't fill`);
       await new Promise((r) => setTimeout(r, 500));
     }
   };
