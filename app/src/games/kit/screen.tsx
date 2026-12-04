@@ -2,6 +2,7 @@
 // grid card, badges, the practice balance pill, category chips, the "jump back in" chip, a game's hero, the
 // market-closed banner, the How to play sheet and the result card with its receipt. A new games screen (a weekly cup,
 // a squad games page) is put together from these.
+import { useState } from 'react';
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -125,14 +126,19 @@ export function CategoryChips<K extends string>({ items, value, onChange }: { it
 /* ---------- one game ---------- */
 /** A game's hero: tint glow, art, name, hook, then chips (length, opponent, category and your record). */
 export function GameHero({ def, record }: { def: GameDef; record?: { wins: number; played: number; net: number } }) {
+  // web ignores adjustsFontSizeToFit, so the name's size comes from the column's measured width (about 0.6 em a
+  // letter): one line down to 24 px, then two lines at 28 px, never cut off
+  const [col, setCol] = useState(0);
+  const fit = col ? Math.floor(col / (def.name.length * 0.6)) : def.name.length > 14 ? 26 : 32;
+  const two = fit < 24;
+  const size = two ? 28 : Math.min(32, fit);
   return (
     <Animated.View entering={FadeInDown.duration(320)} style={{ borderRadius: GS.radius.hero, overflow: 'hidden', backgroundColor: GT.hero, borderWidth: 1.5, borderColor: `${def.tint}44`, padding: 16 }}>
       <View style={{ position: 'absolute', right: -50, top: -60, width: 220, height: 220, borderRadius: 110, backgroundColor: def.tint, opacity: GS.glow.hero }} />
       <Row style={{ gap: 14, alignItems: 'center' }}>
         <Image source={ENGINE_ART[def.engine]} style={{ width: 84, height: 84 }} contentFit="contain" />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          {/* web ignores adjustsFontSizeToFit, so long names step down a size instead of being cut off */}
-          <Text numberOfLines={1} adjustsFontSizeToFit style={{ ...FONT.displayB, fontSize: def.name.length > 14 ? 26 : 32, letterSpacing: -1, color: def.tint, lineHeight: 38 }}>{def.name}</Text>
+        <View style={{ flex: 1, minWidth: 0 }} onLayout={(e) => setCol(e.nativeEvent.layout.width)}>
+          <Text numberOfLines={two ? 2 : 1} adjustsFontSizeToFit style={{ ...FONT.displayB, fontSize: size, letterSpacing: -1, color: def.tint, lineHeight: two ? 31 : 38 }}>{def.name}</Text>
           <Txt v="small" color={GT.sub} style={{ ...FONT.semi, fontSize: 14, lineHeight: 19, marginTop: 2 }}>{def.hook}</Txt>
         </View>
       </Row>
