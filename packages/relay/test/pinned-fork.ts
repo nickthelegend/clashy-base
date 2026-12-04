@@ -56,7 +56,7 @@ async function json<T>(path: string, body?: unknown): Promise<T> {
   if (!r.ok) throw new Error(j.error ?? `${path}: HTTP ${r.status}`);
   return j;
 }
-export type ForkRecord = { engine: string; game: string; requested: Leg[]; opened: boolean; readBack: boolean; closed: boolean; pinnedBlock?: number; forkTimestamp?: number; run?: string; trader?: Address; openPriceUpdate?: unknown; closePriceUpdate?: unknown; reason?: string; blocked?: boolean; legs?: unknown; positions?: unknown[]; closedPositions?: unknown[]; cleanup?: unknown };
+export type ForkRecord = { engine: string; game: string; requested: Leg[]; opened: boolean; readBack: boolean; closed: boolean; pinnedBlock?: number; forkTimestamp?: number; run?: string; trader?: Address; openPriceUpdate?: unknown; closePriceUpdate?: unknown; settlePriceUpdate?: unknown; reason?: string; blocked?: boolean; legs?: unknown; positions?: unknown[]; closedPositions?: unknown[]; cleanup?: unknown };
 
 export async function pinnedRound(record: ForkRecord, pairs: Pair[], save: () => void) {
   // Wait, never steal another session's lock; release it after this engine's fork is fully stopped.
@@ -86,16 +86,26 @@ export async function pinnedRound(record: ForkRecord, pairs: Pair[], save: () =>
     const history = await signedHistory(upstream, first.lazerFeed.feedId, 'round');
     const closeUpdate = history.at(-1);
     assert.ok(closeUpdate, `No genuine signed ${record.requested[0]!.sym} update in the last 24 h`);
+    // A duel settles 10 s after its bell (keeper CLAIM_SECS) and its mirror then closes at a price at most 10 s old:
+    // wait on live Base for the next genuine update at least 11 s after the bell update (ETH lands every 10–60 s) and
+    // release it at settlement.
+    let settleUpdate: (typeof history)[number] | undefined;
+    for (const end = Date.now() + 240_000; record.engine === 'mirror-duel' && Date.now() < end; await delay(5000)) {
+      await readLiveTape(upstream);
+      settleUpdate = archiveUpdates().find((v) => v.prices.has(first.lazerFeed!.feedId) && v.tsMicros >= closeUpdate.tsMicros + 11e6 && v.tsMicros <= closeUpdate.tsMicros + 180e6);
+      if (settleUpdate) break;
+    }
+    assert.ok(record.engine !== 'mirror-duel' || settleUpdate, `No genuine ${record.requested[0]!.sym} update on Base 11–180 s after the bell update`);
     const openUpdate = history.findLast((u) => u.tsMicros < closeUpdate.tsMicros - (mirror ? 62e6 : 3e6) && (!mirror || closeUpdate.tsMicros - u.tsMicros <= 600e6) && (record.requested[0]!.side !== 'follow' || signedMove(history.filter((x) => x.tsMicros <= u.tsMicros), first.lazerFeed!.feedId)));
     assert.ok(openUpdate, `No earlier genuine ${record.requested[0]!.sym} update with follow history and a later close update`);
     const proof = (u: typeof openUpdate) => ({ txHash: u.tx, block: u.block, publishTime: u.tsMicros / 1e6 });
     const parent = await parentBefore(live as never, BigInt(Math.floor(openUpdate.tsMicros / 1e6) - 1));
-    record.pinnedBlock = Number(parent.number); record.openPriceUpdate = proof(openUpdate); record.closePriceUpdate = proof(closeUpdate); save();
+    record.pinnedBlock = Number(parent.number); record.openPriceUpdate = proof(openUpdate); record.closePriceUpdate = proof(closeUpdate); if (settleUpdate) record.settlePriceUpdate = proof(settleUpdate); save();
     const openTime = Math.floor(openUpdate.tsMicros / 1e6) + 1;
     record.forkTimestamp = record.engine === 'mirror-duel' ? openTime - 2 : openTime; save();
     const closeTime = Math.max(openTime + 2, Math.floor(closeUpdate.tsMicros / 1e6) + 1);
     const manifest = `/tmp/clashy-r3-${record.engine}-transactions.json`;
-    const hashes = [...new Set(archiveUpdates().filter((u) => u.tsMicros >= openUpdate.tsMicros - 900e6 && u.tsMicros <= closeUpdate.tsMicros).map((u) => u.tx))];
+    const hashes = [...new Set(archiveUpdates().filter((u) => u.tsMicros >= openUpdate.tsMicros - 900e6 && u.tsMicros <= (settleUpdate ?? closeUpdate).tsMicros).map((u) => u.tx))];
     writeFileSync(manifest, JSON.stringify(hashes));
     const env = { CLASHY_REPLAY_FORK: '1', CLASHY_FORK_BLOCK_TIME: '0', CLASHY_UPSTREAM_RPC: upstream, BASE_RPC_URL: upstream, CLASHY_REPLAY_TRANSACTIONS: manifest, CLASHY_FORK_BLOCK: String(parent.number), CLASHY_FORK_TIMESTAMP: String(record.engine === 'mirror-duel' ? openTime - 2 : openTime), CLASHY_ANVIL_BIN: `${process.env.HOME}/.foundry/versions/base-v1.1.0/anvil`, CLASHY_MIRROR: mirror ? '1' : '0' };
     const fork = start(['bash', 'scripts/fork.sh'], env, `${record.engine}-fork`); processes.push(fork);
@@ -145,9 +155,9 @@ export async function pinnedRound(record: ForkRecord, pairs: Pair[], save: () =>
     await pub.request({ method: 'evm_setNextBlockTimestamp' as never, params: [closeTime] as never });
     await pub.request({ method: 'evm_mine' as never, params: [] as never });
     await until('later genuine signed close update', async () => (await json<{ ts: number }>(`/pyth/update?feed=${first.lazerFeed!.feedId}`)).ts >= Math.floor(closeUpdate.tsMicros / 1000));
-    // The keeper settles a duel at the bell only after its 10 s claim window (keeper.ts CLAIM_SECS); the frozen clock
-    // must reach it. No later price is released: the manifest ends at the genuine close update.
-    if (record.engine === 'mirror-duel') await warp(closeTime + 11);
+    // The keeper settles a duel at the bell only after its 10 s claim window (keeper.ts CLAIM_SECS): move the frozen
+    // clock to the next genuine update past it, so the mirror closes at a fresh signed price.
+    if (settleUpdate) await warp(Math.max(closeTime + 11, Math.floor(settleUpdate.tsMicros / 1e6) + 1));
     if (mirrorId) await until('keeper to settle the actual game and close its mirror', async () => (await json<DeskRun>(`/desk/run/${id}`)).closedAt, 120_000);
     const closed = mirrorId ? await json<DeskRun>(`/desk/run/${id}`) : await json<DeskRun>('/desk/close', { run: id }); record.legs = closed.legs; save();
     record.closedPositions = [];
