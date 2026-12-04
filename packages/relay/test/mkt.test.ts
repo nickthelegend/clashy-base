@@ -17,7 +17,7 @@ test('concurrent real catalog requests share the cached body and report its age'
     assert.ok(Array.isArray(JSON.parse(r.body).data));
   }
 });
-test('CASHCAT, the meme Veranta lists that Coinbase doesn't, prices live on DexScreener through the cache', async () => {
+test("CASHCAT, the meme Veranta lists that Coinbase doesn't, prices live on DexScreener through the cache", async () => {
   const pairs = JSON.parse((await mkt('/veranta/v2/pairs')).body).data as { from: string; isPairListed?: boolean }[];
   assert.ok(pairs.some((p) => p.from === 'CASHCAT' && p.isPairListed), 'Veranta lists CASHCAT');
   const search = await mkt('/dexscreener/latest/dex/search?q=CASHCAT');
