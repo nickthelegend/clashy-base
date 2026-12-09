@@ -7,6 +7,59 @@ clients, stub RPCs or fake prices:
 - **Randomness:** the real Pyth Entropy `0x6E7D…81bb`.
 - **Stocks:** Coinbase's B20 stock tokens, traded in their live Uniswap v3 pools.
 
+## Dec 9 2026 · round 3
+
+Every count below is from a run on Dec 9, except the rows marked Dec 4. Chain tests used a live-head Base fork, under
+the machine's chain lock; the lock was freed afterwards.
+
+**The headline proofs:**
+- **Every engine's game takes a real perp (Dec 4).** 32/32 engines and 3/3 on-chain mirrors opened a Veranta perp,
+  read it back from TradingStorage and closed it, each on a Base fork pinned at a genuine signed Pyth Pro update
+  ([docs/proof/desk-e2e.json](docs/proof/desk-e2e.json)). This was 8/32 in round 2.
+- **Unsigned mainnet simulation (Dec 4, US hours): 151/153 games.**
+  - 173 perp lifecycles completed. The 2 failures hit Veranta's API answering 503.
+  - No transaction was signed or sent on Base ([docs/proof/mainnet-sim.json](docs/proof/mainnet-sim.json)).
+  - This was 91/153 in round 2.
+- **Every game at 375 px (Dec 9): 150/150 crawled** on the fork web build in US hours.
+  - 0 horizontal overflows, 0 page errors, 0 NaN/undefined.
+  - Seven games were waiting on a price. The two real causes were fixed (`34f6946`, `416ff0c`).
+  - [docs/proof/crawl-375-2026-12-09.json](docs/proof/crawl-375-2026-12-09.json)
+
+| Suite | Pass | Fail | When |
+|---|---:|---:|---|
+| Contracts (`base-forge test`) | 34 | 0 | Dec 9 |
+| Social server (`server/test/api.test.ts`) | 4 | 0 | Dec 9 |
+| Docker config (`docker/compose.test.mjs`) | 4 | 0 | Dec 9 |
+| Desk on pinned forks (`desk.test.ts`: 32 engines + 3 mirrors) | 35 | 0 | Dec 4 |
+
+| Relay file | Pass | Fail | When | Note |
+|---|---:|---:|---|---|
+| `simulate-mainnet.test.ts` | 155 | 0 | Dec 9 | Checks the Dec 4 simulation proof |
+| `mainnet-run-doc.test.ts` | 2 | 0 | Dec 9 | |
+| `desk-sizing.test.ts` | 2 | 0 | Dec 9 | |
+| `game-pools.test.ts` | 2 | 0 | Dec 9 | Against the running relay |
+| `tape-sale.test.ts` | 2 | 0 | Dec 9 | |
+| `trade-status.test.ts` | 2 | 0 | Dec 9 | |
+| `base-account.test.ts` | 2 | 0 | Dec 9 | |
+| `base.test.ts` | 2 | 0 | Dec 9 | x402 with a placeholder Builder Code on the fork; Basenames from Base mainnet records |
+| `desk-policy.test.ts` | 3 | 1 | Dec 9 | The stock-long test failed after 176 s. On Dec 4 it failed because AAPL had no fresh signed price; on Dec 9 the run was stopped to free the chain lock before its error was printed |
+| `follow`, `geo`, `mkt`, `operator`, `play-access` | 10 | 0 | Dec 4 | Not rerun on Dec 9 (the chain lock was needed by other projects) |
+| `player-desk.test.ts` | 3 | 1 | Dec 4 | ETH's signed price was too old |
+| `e2e.test.ts` | 0 | 3 | Dec 4 | ETH updates came 30–220 s apart |
+
+**Why the live-head failures happen:**
+- The live-head tests that fail need an ETH or AAPL price signed less than 10 s earlier.
+- Without Clashy's own Pyth Pro key (`CLASHY_PYTH_PRO_KEY`, BLOCKED on Nick), the fork only sees the prices other apps
+  post on Base.
+- On Dec 9 most feeds on that tape were about 4 minutes old.
+- The pinned-fork proofs above don't depend on this: each is pinned at a block with a genuine update.
+
+**Commands:**
+- Pinned forks: `node --test packages/relay/test/desk.test.ts`.
+- Relay files: `CLASHY_RELAY=http://127.0.0.1:<port> node --test packages/relay/test/<file>.test.ts`.
+- Relay port: the relay listens on `CLASHY_RELAY_PORT`, default 8797. Since `b6eff63` it exits if another process
+  already answers on 127.0.0.1 at that port.
+
 ## Dec 3 2026 · round 2 (final)
 
 Unsigned mainnet proof: **91/153 games passed**, **62 blocked**, 177 legs; 104 successful perp lifecycles and 1 successful stock-token roundtrip. No mainnet transaction was signed or sent. Every passed game opened at least one real Veranta perp.

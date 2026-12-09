@@ -1,0 +1,65 @@
+{
+ "generatedAt": "2026-12-09T19:40:00Z",
+ "viewport": "375x812",
+ "build": "NETWORK=fork web export against a live-head Base fork, US market hours",
+ "games": 150,
+ "horizontalOverflow": 0,
+ "pageErrors": 0,
+ "badText": 0,
+ "waiting": [
+  {
+   "game": "gold-rush",
+   "engine": "cashout",
+   "shown": [
+    "Rolling…"
+   ]
+  },
+  {
+   "game": "oil-knockout",
+   "engine": "ko",
+   "shown": [
+    "Loading live prices…"
+   ]
+  },
+  {
+   "game": "macro-picks",
+   "engine": "picks",
+   "shown": [
+    "Waiting for 5 live prices…"
+   ]
+  },
+  {
+   "game": "gold-wheel",
+   "engine": "roulette",
+   "shown": [
+    "Rolling…"
+   ]
+  },
+  {
+   "game": "tape-rewind",
+   "engine": "rewind",
+   "shown": [
+    "couldn't load."
+   ]
+  },
+  {
+   "game": "ticker-detective",
+   "engine": "whochart",
+   "shown": [
+    "couldn't load."
+   ]
+  },
+  {
+   "game": "stock-path",
+   "engine": "path",
+   "shown": [
+    "Rolling…"
+   ]
+  }
+ ],
+ "fixedAfter": {
+  "34f6946": "gold/oil/FX games say why they wait",
+  "416ff0c": "candle games never deal NFLX"
+ },
+ "note": "The 3 GeckoTerminal errors came from the crawl itself: 150 pages in a row used up the relay cache's 25-reads-a-minute budget, and the relay backed off as designed."
+}
