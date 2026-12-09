@@ -1,267 +1,386 @@
 {
-  "generatedAt": "2026-12-03T16:08:14.205Z",
+  "generatedAt": "2026-12-04T14:50:01.483Z",
   "replay": true,
+  "chainId": 31337,
+  "signedMainnetTransactions": 0,
+  "totals": {
+    "engines": 32,
+    "enginePass": 32,
+    "mirrors": 3,
+    "mirrorPass": 3,
+    "blocked": 0
+  },
+  "technique": "Suite design: per-engine chain-31337 archive fork, genuine calldata re-read from Base, real HTTP relay opens, operator fills, position read-back and later signed close. A blocked record is not an executed fork proof.",
   "results": [
     {
       "engine": "updown",
       "game": "pump-or-dump",
-      "lineup": [
-        "ETH",
-        "BTC",
-        "SOL",
-        "BNB",
-        "ARB",
-        "DOGE",
-        "AVAX",
-        "OP",
-        "POL",
-        "TIA",
-        "SEI",
-        "WIF",
-        "RENDER",
-        "WLD",
-        "PENDLE",
-        "ONDO",
-        "ENA",
-        "AERO",
-        "ETHFI",
-        "JUP",
-        "REZ",
-        "LINK",
-        "LDO",
-        "NEAR",
-        "INJ",
-        "ZRO",
-        "AAVE",
-        "SUI",
-        "TAO",
-        "EIGEN",
-        "XRP",
-        "TRUMP",
-        "FARTCOIN",
-        "HYPE",
-        "BERA",
-        "KAITO",
-        "PENGU",
-        "VIRTUAL",
-        "PUMP",
-        "AVNT",
-        "ASTER",
-        "XPL",
-        "ZEC",
-        "XMR",
-        "MON",
-        "LIT",
-        "CASHCAT",
-        "PONS",
-        "VVV",
-        "USELESS"
-      ],
       "requested": [
         {
-          "sym": "ETH",
+          "sym": "DOGE",
           "side": "long"
         }
       ],
       "opened": true,
       "readBack": true,
       "closed": true,
+      "pinnedBlock": 65847226,
+      "openPriceUpdate": {
+        "txHash": "0x87c59917e2e1a55175bab846109821b483377a2cb75e22e8b6ea5f16f5f850de",
+        "block": 65847243,
+        "publishTime": 1796359821.2
+      },
+      "closePriceUpdate": {
+        "txHash": "0x2ce81a61d0abd7d2bef234c0f71daabc0f26e58e2f25bb91b1709b4f6d922a51",
+        "block": 65848739,
+        "publishTime": 1796360121
+      },
+      "forkTimestamp": 1796359822,
+      "run": "r3-updown-1796360644147",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
-          "sym": "ETH",
+          "sym": "DOGE",
           "side": "long",
           "venue": "veranta",
           "usd": 10,
-          "collateral": 9.9505,
-          "market": "ETH/USD",
+          "collateral": 9.952923,
+          "market": "DOGE/USD",
           "lev": 11,
-          "pairIndex": 0,
+          "pairIndex": 5,
           "tradeIndex": 0,
-          "entry": 1724.90737385,
-          "openTx": "0x641c9ee6775d6a6548697c37754b8096e1d36c3f2f06415336876a127e0b6e9f",
-          "fillTx": "0x2b065eca7732d7b032cc53e6106087baab4e9bf3c8fb6a9565496c9f8facef08",
-          "closeTx": "0x581c5df8d32191c7fc927f04814149a549df75a4a16372f953959e83b7ca3121",
-          "closeFillTx": "0x257e1aa2740ed586d82a0ca4bb80d3523681931ab635e4031763468e0126a2c5",
-          "exit": 1724.520522,
-          "payout": 9.859987,
-          "pnl": -0.14001299999999972
+          "entry": 0.0556432337,
+          "openTx": "0x34dc1fec36e45e9acbee51b84b94030ed4f5a135815f6d81fc4f3ba530d6041b",
+          "fillTx": "0xc8eb7c1c8a17dbbee5eb9f0c285ba43048d4ca273b59546198762b7d38065565",
+          "priceUpdate": {
+            "txHash": "0x87c59917e2e1a55175bab846109821b483377a2cb75e22e8b6ea5f16f5f850de",
+            "block": 65847243,
+            "publishTime": 1796359821.2
+          },
+          "closeTx": "0x3b3309dfb58551ae352781c6b398878aa96b131108903e0d082c0a7cc7e428cb",
+          "closeFillTx": "0xd10b6989a86cc7274918e81e29433f5cd0ed8c1674b66be182e6e305559d39f5",
+          "closePriceUpdate": {
+            "txHash": "0x2ce81a61d0abd7d2bef234c0f71daabc0f26e58e2f25bb91b1709b4f6d922a51",
+            "block": 65848739,
+            "publishTime": 1796360121
+          },
+          "exit": 0.05562503,
+          "payout": 9.892688,
+          "pnl": -0.1073120000000003
         }
       ],
-      "refused": []
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 5,
+          "tradeIndex": 0,
+          "collateral": 9.952923,
+          "entry": 0.0556432337,
+          "side": "long",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.892688
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          44140,
+          44139,
+          44134,
+          44132
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
       "engine": "race",
       "game": "cap-king",
-      "lineup": [
-        "BTC",
-        "SOL",
-        "BNB",
-        "ARB",
-        "DOGE",
-        "AVAX",
-        "OP",
-        "POL",
-        "TIA",
-        "SEI",
-        "WIF",
-        "RENDER",
-        "WLD",
-        "PENDLE",
-        "ONDO",
-        "ENA",
-        "AERO",
-        "ETHFI",
-        "JUP",
-        "REZ",
-        "LINK",
-        "LDO",
-        "NEAR",
-        "INJ",
-        "ZRO",
-        "AAVE",
-        "SUI",
-        "TAO",
-        "EIGEN",
-        "XRP",
-        "TRUMP",
-        "FARTCOIN",
-        "HYPE",
-        "BERA",
-        "KAITO",
-        "PENGU",
-        "VIRTUAL",
-        "PUMP",
-        "AVNT",
-        "ASTER",
-        "XPL",
-        "ZEC",
-        "XMR",
-        "MON",
-        "LIT",
-        "CASHCAT",
-        "PONS",
-        "VVV",
-        "USELESS",
-        "ETH"
-      ],
       "requested": [
         {
-          "sym": "BTC",
+          "sym": "WIF",
           "side": "long"
         }
       ],
       "opened": true,
       "readBack": true,
       "closed": true,
+      "pinnedBlock": 65848726,
+      "openPriceUpdate": {
+        "txHash": "0x2ce81a61d0abd7d2bef234c0f71daabc0f26e58e2f25bb91b1709b4f6d922a51",
+        "block": 65848739,
+        "publishTime": 1796360121.6
+      },
+      "closePriceUpdate": {
+        "txHash": "0x5429afea7396e9e20b9fb458a6f1ade3ec254c5bee09357bb846f12173d88814",
+        "block": 65850246,
+        "publishTime": 1796360423
+      },
+      "forkTimestamp": 1796360122,
+      "run": "r3-race-1796360787739",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
-          "sym": "BTC",
+          "sym": "WIF",
           "side": "long",
           "venue": "veranta",
           "usd": 10,
-          "collateral": 9.950583,
-          "market": "BTC/USD",
+          "collateral": 9.9505,
+          "market": "WIF/USD",
           "lev": 11,
-          "pairIndex": 1,
+          "pairIndex": 25,
           "tradeIndex": 0,
-          "entry": 61263.9857339247,
-          "openTx": "0xb5fbb1fb88a7cfdc21019c44694ba1768831b79f0e7048903ba65f879ed6d35c",
-          "fillTx": "0xb9184d82cdbcfbdf5f2cd3d0cea033368d4581841d4b442f1e644a277b713424",
-          "closeTx": "0xbef6387a63f864de4fe88177cc851df89ee796bba854297c5db9b1226bfe072e",
-          "closeFillTx": "0x62974a2f94ca2162274f5691aa36e782bd477871409c0e643ffdbad2b4bca7f1",
-          "exit": 61238.755719220004,
-          "payout": 9.87282,
-          "pnl": -0.12717999999999918
+          "entry": 0.1353387125,
+          "openTx": "0x9a915d0e5c843c3ade8aad6cf9f2be9c8347cc59e99246f81f2e343d0f4d49c4",
+          "fillTx": "0x30dbef4b8f0596f5f17f0fb9455ecc318c3cd1837f3977e7b972d150d91a90b1",
+          "priceUpdate": {
+            "txHash": "0x2ce81a61d0abd7d2bef234c0f71daabc0f26e58e2f25bb91b1709b4f6d922a51",
+            "block": 65848739,
+            "publishTime": 1796360121.6
+          },
+          "closeTx": "0x86fb70f667ef45dd5aa7936a223082222aa630ad5e08f0ce57c2a541f5d5e0ca",
+          "closeFillTx": "0x957abe9ecd31a2adbd2614939c7563a63354a2131b0b6763867a5080e97baf44",
+          "closePriceUpdate": {
+            "txHash": "0x5429afea7396e9e20b9fb458a6f1ade3ec254c5bee09357bb846f12173d88814",
+            "block": 65850246,
+            "publishTime": 1796360423
+          },
+          "exit": 0.13507865,
+          "payout": 9.718034,
+          "pnl": -0.2819660000000006
         }
       ],
-      "refused": []
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 25,
+          "tradeIndex": 0,
+          "collateral": 9.9505,
+          "entry": 0.1353387125,
+          "side": "long",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.718034
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          45610,
+          45604,
+          45587,
+          45579
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
       "engine": "range",
       "game": "tightrope",
-      "lineup": [
-        "SOL",
-        "BTC",
-        "ETH"
-      ],
       "requested": [
         {
           "sym": "SOL",
           "side": "follow"
         }
       ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65851726,
+      "openPriceUpdate": {
+        "txHash": "0xc2ea8b64c2ce4f792d40469d9ad901f6518dfdb3f9e5eaaba42fc3121ae3b62d",
+        "block": 65851743,
+        "publishTime": 1796360721.2
+      },
+      "closePriceUpdate": {
+        "txHash": "0x2c16a0352deb8781a32585ad19a8a373cbd1f8f3561631d07164d86a52a923fe",
+        "block": 65851779,
+        "publishTime": 1796360730.4
+      },
+      "forkTimestamp": 1796360722,
+      "run": "r3-range-1796360946557",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
           "sym": "SOL",
-          "side": "follow",
-          "setup": "No fresh signed SOL price on Base to follow"
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.95051,
+          "market": "SOL/USD",
+          "lev": 11,
+          "pairIndex": 2,
+          "tradeIndex": 0,
+          "entry": 67.4109251184,
+          "openTx": "0x2eab6c45aef8e19a9e53713bf5827283ec6226e9060df208ea167a6c1cdcbb48",
+          "fillTx": "0xe73d933460ecbd8ee8bd7b529f418c0f39b860db6a3f8ccfe0123a993073d26b",
+          "priceUpdate": {
+            "txHash": "0xc2ea8b64c2ce4f792d40469d9ad901f6518dfdb3f9e5eaaba42fc3121ae3b62d",
+            "block": 65851743,
+            "publishTime": 1796360721.2
+          },
+          "note": "follows the last signed move (290 s): rose 0.096%, so a long",
+          "follow": {
+            "newest": {
+              "txHash": "0xc2ea8b64c2ce4f792d40469d9ad901f6518dfdb3f9e5eaaba42fc3121ae3b62d",
+              "block": 65851743,
+              "publishTime": 1796360721.2
+            },
+            "older": {
+              "txHash": "0xd41740e703c4d5f97604784e4a6215002a9ac1753c097d603c39371a24c1b018",
+              "block": 65850287,
+              "publishTime": 1796360431.6
+            },
+            "gapSec": 289.6
+          },
+          "closeTx": "0x6ff8860de97c6b504bf01381b72a7c042126932b8023476e1b37061233a5c963",
+          "closeFillTx": "0x4decb22c7982a0f63b9f736dcf309d9373c990d414c72790916aa74d46e8b50b",
+          "closePriceUpdate": {
+            "txHash": "0x2c16a0352deb8781a32585ad19a8a373cbd1f8f3561631d07164d86a52a923fe",
+            "block": 65851779,
+            "publishTime": 1796360730.4
+          },
+          "exit": 67.45461873,
+          "payout": 9.999544,
+          "pnl": -0.0004559999999997899
         }
       ],
-      "refused": [
+      "positions": [
         {
-          "sym": "SOL",
-          "side": "follow",
-          "setup": "No fresh signed SOL price on Base to follow"
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 2,
+          "tradeIndex": 0,
+          "collateral": 9.95051,
+          "entry": 67.4109251184,
+          "side": "long",
+          "leverage": 11
         }
       ],
-      "reason": "at least one leg traded (No fresh signed SOL price on Base to follow)"
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.999544
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          47429,
+          47419,
+          47402,
+          46904
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
       "engine": "touch",
       "game": "moonshot",
-      "lineup": [
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR",
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER",
-        "ONDO",
-        "HYPE",
-        "SUI",
-        "XRP"
-      ],
       "requested": [
         {
           "sym": "DOGE",
           "side": "short"
         }
       ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65850231,
+      "openPriceUpdate": {
+        "txHash": "0x5429afea7396e9e20b9fb458a6f1ade3ec254c5bee09357bb846f12173d88814",
+        "block": 65850246,
+        "publishTime": 1796360422.6
+      },
+      "closePriceUpdate": {
+        "txHash": "0xc2ea8b64c2ce4f792d40469d9ad901f6518dfdb3f9e5eaaba42fc3121ae3b62d",
+        "block": 65851743,
+        "publishTime": 1796360721.2
+      },
+      "forkTimestamp": 1796360423,
+      "run": "r3-touch-1796361102094",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
           "sym": "DOGE",
           "side": "short",
-          "setup": "No signed DOGE price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.9505,
+          "market": "DOGE/USD",
+          "lev": 11,
+          "pairIndex": 5,
+          "tradeIndex": 0,
+          "entry": 0.0555113384,
+          "openTx": "0x7ea08b2afd37776647c6325f5ca50010c821a2ba907a1cd880d888c2449d465b",
+          "fillTx": "0xcea3be5727c0f3be20522a01d6e4ead2e0cf28b76a860f2c84a06387611485fb",
+          "priceUpdate": {
+            "txHash": "0x5429afea7396e9e20b9fb458a6f1ade3ec254c5bee09357bb846f12173d88814",
+            "block": 65850246,
+            "publishTime": 1796360422.6
+          },
+          "closeTx": "0x7020cad18a6df2ada9e9817758cb5dba9d01bfc8dc72d488733993e07660cf87",
+          "closeFillTx": "0xc6c7409809ccd7853b4320e5829cb7c91bc5b216911e79c9e00d878cf2064819",
+          "closePriceUpdate": {
+            "txHash": "0xc2ea8b64c2ce4f792d40469d9ad901f6518dfdb3f9e5eaaba42fc3121ae3b62d",
+            "block": 65851743,
+            "publishTime": 1796360721.2
+          },
+          "exit": 0.05565698,
+          "payout": 9.641402,
+          "pnl": -0.35859800000000064
         }
       ],
-      "refused": [
+      "positions": [
         {
-          "sym": "DOGE",
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 5,
+          "tradeIndex": 0,
+          "collateral": 9.9505,
+          "entry": 0.0555113384,
           "side": "short",
-          "setup": "No signed DOGE price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+          "leverage": 11
         }
       ],
-      "reason": "at least one leg traded (No signed DOGE price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.641402
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          48720,
+          48712,
+          48701,
+          48691
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
       "engine": "cashout",
       "game": "rocket",
-      "lineup": [
-        "ETH",
-        "SOL",
-        "BTC"
-      ],
       "requested": [
         {
           "sym": "ETH",
@@ -271,682 +390,24 @@
       "opened": true,
       "readBack": true,
       "closed": true,
+      "pinnedBlock": 65853231,
+      "openPriceUpdate": {
+        "txHash": "0x2568581a23db5574275b5c4ee458cccbc7ce03d30398cef5ef10f00a4795513c",
+        "block": 65853244,
+        "publishTime": 1796361022
+      },
+      "closePriceUpdate": {
+        "txHash": "0xbaf4f377c0eaa8a75b54461c5ac5bc3e58437b31248ce44d443c57cc242747ac",
+        "block": 65853285,
+        "publishTime": 1796361031
+      },
+      "forkTimestamp": 1796361023,
+      "run": "r3-cashout-1796361251903",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
           "sym": "ETH",
           "side": "long",
-          "venue": "veranta",
-          "usd": 10,
-          "collateral": 9.9505,
-          "market": "ETH/USD",
-          "lev": 11,
-          "pairIndex": 0,
-          "tradeIndex": 0,
-          "entry": 1718.0775933702,
-          "openTx": "0x9ddbafb0d3c20b6c4179515658fea42dffb792ad22d83703b255c523adf338db",
-          "fillTx": "0xd4de269f65291a75fc43e2d5bfdf3c08199d8ed6afd3bf58de9ce7faa9ebd667",
-          "closeTx": "0x29ddf60bb1f155e46bfb7075c3492b91a46008e715e5f8dd110b2033e8dc873b",
-          "closeFillTx": "0x581bfba8994e590926bb4f2af81efe627e0e037f5b868058ab4f76226a0ae832",
-          "exit": 1718.4623931600001,
-          "payout": 9.980437,
-          "pnl": -0.019562999999999775
-        }
-      ],
-      "refused": []
-    },
-    {
-      "engine": "survive",
-      "game": "safe-zone",
-      "lineup": [
-        "SOL",
-        "BTC",
-        "ETH"
-      ],
-      "requested": [
-        {
-          "sym": "SOL",
-          "side": "long"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "SOL",
-          "side": "long",
-          "setup": "No signed SOL price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "SOL",
-          "side": "long",
-          "setup": "No signed SOL price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed SOL price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "guess",
-      "game": "price-is-close",
-      "lineup": [
-        "BTC",
-        "ETH",
-        "SOL"
-      ],
-      "requested": [
-        {
-          "sym": "BTC",
-          "side": "short"
-        }
-      ],
-      "opened": true,
-      "readBack": true,
-      "closed": true,
-      "legs": [
-        {
-          "sym": "BTC",
-          "side": "short",
-          "venue": "veranta",
-          "usd": 10,
-          "collateral": 9.9505,
-          "market": "BTC/USD",
-          "lev": 11,
-          "pairIndex": 1,
-          "tradeIndex": 0,
-          "entry": 61231.9495250968,
-          "openTx": "0x524dc4405908fff21fa6ba5fb91b3ebccf40968f0f92b9fc2f47e5be58e687ea",
-          "fillTx": "0x5ec83a6875893d8eafb79f7ef5fa4ba91ee2dc5c8da0fbf8d2f85d3cc6dbe429",
-          "closeTx": "0x8c60bb791622efccc4b4913e1174051fbf7168b50690693bd8d6f45d3940c316",
-          "closeFillTx": "0x76757dce3c5584e347f0100b9b16595334df6f9556aa50584e5d2cd150617e79",
-          "exit": 61232.54386728,
-          "payout": 9.950157,
-          "pnl": -0.049842999999999194
-        }
-      ],
-      "refused": []
-    },
-    {
-      "engine": "streak",
-      "game": "ticker-tape",
-      "lineup": [
-        "MSTR",
-        "SNDK",
-        "SPCX",
-        "ANT",
-        "AMD",
-        "COIN",
-        "HOOD",
-        "PLTR",
-        "NFLX",
-        "AVGO",
-        "MU",
-        "INTC",
-        "NVDA",
-        "TSLA",
-        "AAPL",
-        "MSFT",
-        "AMZN",
-        "META",
-        "GOOGL"
-      ],
-      "requested": [
-        {
-          "sym": "MSTR",
-          "side": "long"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "MSTR",
-          "side": "long",
-          "setup": "No signed MSTR price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "MSTR",
-          "side": "long",
-          "setup": "No signed MSTR price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed MSTR price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "podium",
-      "game": "puzzle-path",
-      "lineup": [
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER",
-        "ONDO",
-        "HYPE",
-        "SUI",
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR"
-      ],
-      "requested": [
-        {
-          "sym": "TAO",
-          "side": "long"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "TAO",
-          "side": "long",
-          "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "TAO",
-          "side": "long",
-          "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "draft",
-      "game": "draft-duel",
-      "lineup": [
-        "LINK",
-        "NEAR",
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER",
-        "ONDO",
-        "ARB",
-        "OP",
-        "POL",
-        "TIA",
-        "SEI",
-        "WIF",
-        "WLD",
-        "PENDLE",
-        "ETHFI",
-        "JUP",
-        "REZ",
-        "LDO",
-        "INJ",
-        "ZRO",
-        "EIGEN",
-        "TRUMP",
-        "FARTCOIN",
-        "BERA",
-        "KAITO",
-        "PENGU",
-        "VIRTUAL",
-        "PUMP",
-        "AVNT",
-        "ASTER",
-        "XPL",
-        "XMR",
-        "MON",
-        "LIT",
-        "CASHCAT",
-        "PONS",
-        "VVV",
-        "USELESS",
-        "BTC",
-        "ETH",
-        "SOL",
-        "HYPE",
-        "SUI",
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX"
-      ],
-      "requested": [
-        {
-          "sym": "LINK",
-          "side": "long"
-        },
-        {
-          "sym": "NEAR",
-          "side": "long"
-        },
-        {
-          "sym": "TAO",
-          "side": "long"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "LINK",
-          "side": "long",
-          "setup": "No signed LINK price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        },
-        {
-          "sym": "NEAR",
-          "side": "long",
-          "setup": "No signed NEAR price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        },
-        {
-          "sym": "TAO",
-          "side": "long",
-          "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "LINK",
-          "side": "long",
-          "setup": "No signed LINK price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        },
-        {
-          "sym": "NEAR",
-          "side": "long",
-          "setup": "No signed NEAR price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        },
-        {
-          "sym": "TAO",
-          "side": "long",
-          "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed LINK price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed NEAR price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "snipe",
-      "game": "peak-tap",
-      "lineup": [
-        "SEI",
-        "WIF",
-        "RENDER",
-        "WLD",
-        "PENDLE",
-        "ONDO",
-        "ENA",
-        "AERO",
-        "ETHFI",
-        "JUP",
-        "REZ",
-        "LINK",
-        "LDO",
-        "NEAR",
-        "INJ",
-        "ZRO",
-        "AAVE",
-        "SUI",
-        "TAO",
-        "EIGEN",
-        "XRP",
-        "TRUMP",
-        "FARTCOIN",
-        "HYPE",
-        "BERA",
-        "KAITO",
-        "PENGU",
-        "VIRTUAL",
-        "PUMP",
-        "AVNT",
-        "ASTER",
-        "XPL",
-        "ZEC",
-        "XMR",
-        "MON",
-        "LIT",
-        "CASHCAT",
-        "PONS",
-        "VVV",
-        "USELESS",
-        "ETH",
-        "BTC",
-        "SOL",
-        "BNB",
-        "ARB",
-        "DOGE",
-        "AVAX",
-        "OP",
-        "POL",
-        "TIA"
-      ],
-      "requested": [
-        {
-          "sym": "SEI",
-          "side": "long"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "SEI",
-          "side": "long",
-          "setup": "No signed SEI price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "SEI",
-          "side": "long",
-          "setup": "No signed SEI price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed SEI price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "compare",
-      "game": "better-day",
-      "lineup": [
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER",
-        "ONDO",
-        "ARB",
-        "OP",
-        "POL",
-        "TIA",
-        "SEI",
-        "WIF",
-        "WLD",
-        "PENDLE",
-        "ETHFI",
-        "JUP",
-        "REZ",
-        "LDO",
-        "INJ",
-        "ZRO",
-        "EIGEN",
-        "TRUMP",
-        "FARTCOIN",
-        "BERA",
-        "KAITO",
-        "PENGU",
-        "VIRTUAL",
-        "PUMP",
-        "AVNT",
-        "ASTER",
-        "XPL",
-        "XMR",
-        "MON",
-        "LIT",
-        "CASHCAT",
-        "PONS",
-        "VVV",
-        "USELESS",
-        "NVDA",
-        "TSLA",
-        "AAPL",
-        "MSFT",
-        "AMZN",
-        "META",
-        "GOOGL",
-        "MSTR",
-        "SNDK",
-        "SPCX",
-        "ANT",
-        "AMD",
-        "COIN",
-        "HOOD",
-        "PLTR",
-        "NFLX",
-        "AVGO",
-        "MU",
-        "INTC",
-        "BTC",
-        "ETH",
-        "SOL",
-        "HYPE",
-        "SUI",
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR"
-      ],
-      "requested": [
-        {
-          "sym": "TAO",
-          "side": "long"
-        },
-        {
-          "sym": "ZEC",
-          "side": "short"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "TAO",
-          "side": "long",
-          "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        },
-        {
-          "sym": "ZEC",
-          "side": "short",
-          "setup": "No signed ZEC price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "TAO",
-          "side": "long",
-          "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        },
-        {
-          "sym": "ZEC",
-          "side": "short",
-          "setup": "No signed ZEC price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed ZEC price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "capguess",
-      "game": "cap-or-no-cap",
-      "lineup": [
-        "AERO",
-        "VIRTUAL",
-        "VVV",
-        "ZRO"
-      ],
-      "requested": [
-        {
-          "sym": "AERO",
-          "side": "follow"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "AERO",
-          "side": "follow",
-          "setup": "No fresh signed AERO price on Base to follow"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "AERO",
-          "side": "follow",
-          "setup": "No fresh signed AERO price on Base to follow"
-        }
-      ],
-      "reason": "at least one leg traded (No fresh signed AERO price on Base to follow)"
-    },
-    {
-      "engine": "ko",
-      "game": "liq-hunt",
-      "lineup": [
-        "RENDER",
-        "ONDO",
-        "HYPE",
-        "SUI",
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR",
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE"
-      ],
-      "requested": [
-        {
-          "sym": "RENDER",
-          "side": "short"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "RENDER",
-          "side": "short",
-          "setup": "No signed RENDER price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "RENDER",
-          "side": "short",
-          "setup": "No signed RENDER price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed RENDER price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "royale",
-      "game": "speed-royale",
-      "lineup": [
-        "ONDO",
-        "HYPE",
-        "SUI",
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR",
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER"
-      ],
-      "requested": [
-        {
-          "sym": "ONDO",
-          "side": "long"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "ONDO",
-          "side": "long",
-          "setup": "No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "ONDO",
-          "side": "long",
-          "setup": "No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "flip",
-      "game": "flip",
-      "lineup": [
-        "BTC",
-        "ETH",
-        "SOL"
-      ],
-      "requested": [
-        {
-          "sym": "BTC",
-          "side": "long"
-        }
-      ],
-      "opened": true,
-      "readBack": true,
-      "closed": true,
-      "legs": [
-        {
-          "sym": "BTC",
-          "side": "long",
-          "venue": "veranta",
-          "usd": 10,
-          "collateral": 9.950583,
-          "market": "BTC/USD",
-          "lev": 11,
-          "pairIndex": 1,
-          "tradeIndex": 0,
-          "entry": 61229.0451488656,
-          "openTx": "0x96e88152fda2e4a1ab47d6ab92fca5d75c38b6f7e79b3ec5c3718f368262223d",
-          "fillTx": "0xc8057aa2cce7a9ed320d0c810857063b27f19d9647c5d572e9bd174f3daa5c3e",
-          "closeTx": "0x7191ab07aa11a5c3cac47c9cefccdcf7bd8199c3e7351bc4d479d5139dd17613",
-          "closeFillTx": "0x65eb213f2c8303c5797a2ce0cbc6fe6e33abedc32b5be3ca3a077ba365460977",
-          "exit": 61214.67266255,
-          "payout": 9.890551,
-          "pnl": -0.10944899999999969
-        }
-      ],
-      "refused": []
-    },
-    {
-      "engine": "addonce",
-      "game": "pyramid",
-      "lineup": [
-        "ETH",
-        "SOL",
-        "BTC"
-      ],
-      "requested": [
-        {
-          "sym": "ETH",
-          "side": "short"
-        }
-      ],
-      "opened": true,
-      "readBack": true,
-      "closed": true,
-      "legs": [
-        {
-          "sym": "ETH",
-          "side": "short",
           "venue": "veranta",
           "usd": 10,
           "collateral": 9.989,
@@ -954,86 +415,1063 @@
           "lev": 11,
           "pairIndex": 0,
           "tradeIndex": 0,
-          "entry": 1719.775345806,
-          "openTx": "0x6435a054a57d9789ac1c10046b36f6f1a2ddb1e0d71219b40ce07043fed7526e",
-          "fillTx": "0x7ca6af40cbb288da6ee52846e4ebc8238c8cf0a904d5460d0d0c265cc7a47853",
-          "closeTx": "0xb3df1ca76fc9636fc82685b09e9ec14ed4b335fc56b2758ba0d5224e4005b740",
-          "closeFillTx": "0xf9939baa0342d5ef8314b9cde003780fd5b31f82e36e0f1e72ed50b99a412b4a",
-          "exit": 1719.98055358,
-          "payout": 9.939012,
-          "pnl": -0.06098800000000004
+          "entry": 1570.7234690012,
+          "openTx": "0xb6dd5da328f6cdb139243acecd35e996bd63c7fc1acdfc2b4836358cb14d4b9d",
+          "fillTx": "0x47af0103b75dd83b53a0d072410a64c9bfbe832ce1883825c6ace836e89a1966",
+          "priceUpdate": {
+            "txHash": "0x2568581a23db5574275b5c4ee458cccbc7ce03d30398cef5ef10f00a4795513c",
+            "block": 65853244,
+            "publishTime": 1796361022
+          },
+          "closeTx": "0x4a93189e3b9f38ca45874b22c0bb18f0244f890ffcf80deab2577b0a992e5383",
+          "closeFillTx": "0xd4cef2a7b688f1f77e95b21b16a80b65b1b1a8e2c6cbebc0ccf219f1ea7c5fa6",
+          "closePriceUpdate": {
+            "txHash": "0xbaf4f377c0eaa8a75b54461c5ac5bc3e58437b31248ce44d443c57cc242747ac",
+            "block": 65853285,
+            "publishTime": 1796361031
+          },
+          "exit": 1571.39849952,
+          "payout": 9.975782,
+          "pnl": -0.024217999999999407
         }
       ],
-      "refused": []
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 9.989,
+          "entry": 1570.7234690012,
+          "side": "long",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.975782
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          50447,
+          50425,
+          50410,
+          50407
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
-      "engine": "bingo",
-      "game": "bingo-blitz",
-      "lineup": [
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR",
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER",
-        "ONDO",
-        "HYPE",
-        "SUI"
-      ],
+      "engine": "survive",
+      "game": "safe-zone",
       "requested": [
         {
-          "sym": "XRP",
+          "sym": "SOL",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65853276,
+      "openPriceUpdate": {
+        "txHash": "0xbaf4f377c0eaa8a75b54461c5ac5bc3e58437b31248ce44d443c57cc242747ac",
+        "block": 65853285,
+        "publishTime": 1796361031.2
+      },
+      "closePriceUpdate": {
+        "txHash": "0x40dabe34971833ba22ec2341e0d82bb7e3ae94d9b6e8965a07b63a02d412eadc",
+        "block": 65854744,
+        "publishTime": 1796361321.8
+      },
+      "forkTimestamp": 1796361032,
+      "run": "r3-survive-1796361404576",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "SOL",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.95051,
+          "market": "SOL/USD",
+          "lev": 11,
+          "pairIndex": 2,
+          "tradeIndex": 0,
+          "entry": 67.201879516,
+          "openTx": "0x93dc3f0de5162bbf4fc4f89c37eb0835add5dbfa1a495dfd174c27081bee3704",
+          "fillTx": "0xeaa4c3b5ccc6a22ef745ab6f0c727185af46e6d6b4fabbe79812c7df11ada701",
+          "priceUpdate": {
+            "txHash": "0xbaf4f377c0eaa8a75b54461c5ac5bc3e58437b31248ce44d443c57cc242747ac",
+            "block": 65853285,
+            "publishTime": 1796361031.2
+          },
+          "closeTx": "0x9213c67bc96e40632aff914adb4d400cffac7ef1f0a0f4e216b738569f9c9343",
+          "closeFillTx": "0x118c3ee1b3788b00a7f2822ed7869e0323b893f646f250f63ea3021006cd5f2e",
+          "closePriceUpdate": {
+            "txHash": "0x40dabe34971833ba22ec2341e0d82bb7e3ae94d9b6e8965a07b63a02d412eadc",
+            "block": 65854744,
+            "publishTime": 1796361321.8
+          },
+          "exit": 67.04270934,
+          "payout": 9.669232,
+          "pnl": -0.33076800000000084
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 2,
+          "tradeIndex": 0,
+          "collateral": 9.95051,
+          "entry": 67.201879516,
+          "side": "long",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.669232
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          51680,
+          51675,
+          51661,
+          51653
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "guess",
+      "game": "price-is-close",
+      "requested": [
+        {
+          "sym": "BTC",
+          "side": "short"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65855301,
+      "openPriceUpdate": {
+        "txHash": "0x7586e28f4642a3bbccfba6add0d2030ef6fbed657da31410e575f1b166adbecc",
+        "block": 65855305,
+        "publishTime": 1796361436
+      },
+      "closePriceUpdate": {
+        "txHash": "0xee06b4412f4ceb58a34cf3c8ee52820780e92c09c1e2d3c4b0246a0618386b7c",
+        "block": 65855323,
+        "publishTime": 1796361439.6
+      },
+      "forkTimestamp": 1796361437,
+      "run": "r3-guess-1796361556459",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "BTC",
+          "side": "short",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.9505,
+          "market": "BTC/USD",
+          "lev": 11,
+          "pairIndex": 1,
+          "tradeIndex": 0,
+          "entry": 51599.4345704871,
+          "openTx": "0x376871556ee065828045841ba789fb2f10c3085542b58bf289931af448ad9695",
+          "fillTx": "0x20a47cdc829e2d8b8039a3c40acbaf4f5fb67387abe6c41fd5f53842192fea1a",
+          "priceUpdate": {
+            "txHash": "0x7586e28f4642a3bbccfba6add0d2030ef6fbed657da31410e575f1b166adbecc",
+            "block": 65855305,
+            "publishTime": 1796361436
+          },
+          "closeTx": "0xe87a562c551b198addc6369f72db5a4e660bfd1272badd917fd81ed844767156",
+          "closeFillTx": "0x2b6374c218405135dd7bcc5a21ecd233907ecab2b1d5c210b03e1b453e774e0d",
+          "closePriceUpdate": {
+            "txHash": "0xee06b4412f4ceb58a34cf3c8ee52820780e92c09c1e2d3c4b0246a0618386b7c",
+            "block": 65855323,
+            "publishTime": 1796361439.6
+          },
+          "exit": 51604.547600210004,
+          "payout": 9.917764,
+          "pnl": -0.08223599999999998
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 1,
+          "tradeIndex": 0,
+          "collateral": 9.9505,
+          "entry": 51599.4345704871,
+          "side": "short",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.917764
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          53387,
+          53381,
+          53356,
+          53348
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "streak",
+      "game": "ticker-tape",
+      "requested": [
+        {
+          "sym": "MSTR",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 66021286,
+      "openPriceUpdate": {
+        "txHash": "0x19d891869707205328969e994b8fda2743a4e6d6fc47298308712715f57a5d8b",
+        "block": 66021300,
+        "publishTime": 1796394633.2
+      },
+      "closePriceUpdate": {
+        "txHash": "0x7b235115adf7fd473140340c2a1108fbe319b45fe3b9879b791e83f096bb4df2",
+        "block": 66022803,
+        "publishTime": 1796394932.4
+      },
+      "forkTimestamp": 1796394634,
+      "run": "r3-streak-1796395512664",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "MSTR",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 10,
+          "market": "MSTR/USD",
+          "lev": 2,
+          "pairIndex": 108,
+          "tradeIndex": 0,
+          "entry": 69.677097013,
+          "openTx": "0x30228ab0b45c4f01794eb3f117a85c7eef074917adc668f2b7e5408faf0aed9a",
+          "fillTx": "0x8001fc60b3620f66bc3ab032f5f526b384c7f4818ee0dd7af49b9397268762b1",
+          "priceUpdate": {
+            "txHash": "0x19d891869707205328969e994b8fda2743a4e6d6fc47298308712715f57a5d8b",
+            "block": 66021300,
+            "publishTime": 1796394633.2
+          },
+          "closeTx": "0x46dd8c0308246d1da79f3b673f50d7e9636f523662287ad679b5bffbe2de7f18",
+          "closeFillTx": "0x63b3c44dfc646119df820e4a94354f85678a7224ab96ea0c5fad355badbee34f",
+          "closePriceUpdate": {
+            "txHash": "0x7b235115adf7fd473140340c2a1108fbe319b45fe3b9879b791e83f096bb4df2",
+            "block": 66022803,
+            "publishTime": 1796394932.4
+          },
+          "exit": 68.66506000000001,
+          "payout": 9.707489,
+          "pnl": -0.2925109999999993
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 108,
+          "tradeIndex": 0,
+          "collateral": 10,
+          "entry": 69.677097013,
+          "side": "long",
+          "leverage": 2
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.707489
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          35453,
+          35440,
+          35403,
+          35395
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      },
+      "rerunOf": "desk-e2e.stocks.json"
+    },
+    {
+      "engine": "podium",
+      "game": "puzzle-path",
+      "requested": [
+        {
+          "sym": "TAO",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65854736,
+      "openPriceUpdate": {
+        "txHash": "0x40dabe34971833ba22ec2341e0d82bb7e3ae94d9b6e8965a07b63a02d412eadc",
+        "block": 65854744,
+        "publishTime": 1796361323.2
+      },
+      "closePriceUpdate": {
+        "txHash": "0xd5f50269465d0dffc02b1f0deaacc114e2ee764041c23358b7e74142a680059d",
+        "block": 65856238,
+        "publishTime": 1796361621.8
+      },
+      "forkTimestamp": 1796361324,
+      "run": "r3-podium-1796361773415",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "TAO",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10.2,
+          "collateral": 10.1541,
+          "market": "TAO/USD",
+          "lev": 10,
+          "pairIndex": 50,
+          "tradeIndex": 0,
+          "entry": 170.6475598496,
+          "openTx": "0x8f03565db007856d19655365493ba655deeae3594e50c6f83f5cdd947956c6fe",
+          "fillTx": "0x6b8136dbb378e1e81996b5a5daf0a923cce5c4fa41886dab78e5cd0f3610f20a",
+          "priceUpdate": {
+            "txHash": "0x40dabe34971833ba22ec2341e0d82bb7e3ae94d9b6e8965a07b63a02d412eadc",
+            "block": 65854744,
+            "publishTime": 1796361323.2
+          },
+          "closeTx": "0xe02be39f429842d25cfaa4f0bf6a49b77b20c42347ea9bba5730a81d34a04315",
+          "closeFillTx": "0x5a20adba0ec5e31c3bff752808240910aa02af3ab716eeaa460b8d25b0fc0df4",
+          "closePriceUpdate": {
+            "txHash": "0xd5f50269465d0dffc02b1f0deaacc114e2ee764041c23358b7e74142a680059d",
+            "block": 65856238,
+            "publishTime": 1796361621.8
+          },
+          "exit": 171.00944312000001,
+          "payout": 10.348855,
+          "pnl": 0.14885500000000107
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 50,
+          "tradeIndex": 0,
+          "collateral": 10.1541,
+          "entry": 170.6475598496,
+          "side": "long",
+          "leverage": 10
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 10.348855
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          55701,
+          55207,
+          55193,
+          55191
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "draft",
+      "game": "draft-duel",
+      "requested": [
+        {
+          "sym": "LINK",
+          "side": "long"
+        },
+        {
+          "sym": "NEAR",
+          "side": "long"
+        },
+        {
+          "sym": "TAO",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65854736,
+      "openPriceUpdate": {
+        "txHash": "0x40dabe34971833ba22ec2341e0d82bb7e3ae94d9b6e8965a07b63a02d412eadc",
+        "block": 65854744,
+        "publishTime": 1796361323.2
+      },
+      "closePriceUpdate": {
+        "txHash": "0xd5f50269465d0dffc02b1f0deaacc114e2ee764041c23358b7e74142a680059d",
+        "block": 65856238,
+        "publishTime": 1796361621.8
+      },
+      "forkTimestamp": 1796361324,
+      "run": "r3-draft-1796361893272",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "LINK",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 5.1,
+          "collateral": 5.05415,
+          "market": "LINK/USD",
+          "lev": 20,
+          "pairIndex": 41,
+          "tradeIndex": 0,
+          "entry": 8.4765350487,
+          "openTx": "0x013787ccf9a68b0517ad3c01d1bcb341de6ef2fbeee1796c83bc0cca92f138f8",
+          "fillTx": "0x4cc674ba77825eea0efa303eac4429cd9154f9fc5489dd7c904dff6579077c65",
+          "priceUpdate": {
+            "txHash": "0x40dabe34971833ba22ec2341e0d82bb7e3ae94d9b6e8965a07b63a02d412eadc",
+            "block": 65854744,
+            "publishTime": 1796361323.2
+          },
+          "closeTx": "0x66cbde5710222ec553ae9249f98a39ad8a8d3e06db0d2371fcd0cae9ae8b16b7",
+          "closeFillTx": "0x9b37c5cbf0ae5d8d9282a53bc4c2b5840709911e7c7e48b5111dbc6e2bc0ec3e",
+          "closePriceUpdate": {
+            "txHash": "0xd5f50269465d0dffc02b1f0deaacc114e2ee764041c23358b7e74142a680059d",
+            "block": 65856238,
+            "publishTime": 1796361621.8
+          },
+          "exit": 8.4985783,
+          "payout": 5.296574,
+          "pnl": 0.19657400000000003
+        },
+        {
+          "sym": "NEAR",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 5.1,
+          "collateral": 5.060871,
+          "market": "NEAR/USD",
+          "lev": 20,
+          "pairIndex": 43,
+          "tradeIndex": 0,
+          "entry": 3.2946447815,
+          "openTx": "0x9b6c787dd2cc3b66c9b95327654d19369be3be699b34f9b33da5e80bf7865163",
+          "fillTx": "0x17a2c30898976285053d2b626c6c4158ccd73fc6db905fc9abd11d898a06c92a",
+          "priceUpdate": {
+            "txHash": "0x40dabe34971833ba22ec2341e0d82bb7e3ae94d9b6e8965a07b63a02d412eadc",
+            "block": 65854744,
+            "publishTime": 1796361323.2
+          },
+          "closeTx": "0x65c34bdbf43d13182cac7fd17f2499cad407ca83e3a219b3cf321d56ca5bbd72",
+          "closeFillTx": "0xc3392d6ac320dc6b76e2d1186673c6e3cf7ad85f09bb28766c168ac2a58bb3f8",
+          "closePriceUpdate": {
+            "txHash": "0xd5f50269465d0dffc02b1f0deaacc114e2ee764041c23358b7e74142a680059d",
+            "block": 65856238,
+            "publishTime": 1796361621.8
+          },
+          "exit": 3.2881310200000002,
+          "payout": 4.833612,
+          "pnl": -0.26638800000000007
+        },
+        {
+          "sym": "TAO",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10.2,
+          "collateral": 10.1541,
+          "market": "TAO/USD",
+          "lev": 10,
+          "pairIndex": 50,
+          "tradeIndex": 0,
+          "entry": 170.6475598496,
+          "openTx": "0xdbe2cf672baa96b682842651b1d9373f6cce015d723822582da3df8e8c21ff6b",
+          "fillTx": "0xbacf3ad1c4f9814c644b61d39516d7020feef57554921517729718d7f8b75970",
+          "priceUpdate": {
+            "txHash": "0x40dabe34971833ba22ec2341e0d82bb7e3ae94d9b6e8965a07b63a02d412eadc",
+            "block": 65854744,
+            "publishTime": 1796361323.2
+          },
+          "closeTx": "0xf07a726952b767c37b423ea1e552b71e5805c24233fc830002d7cb7fa1750eeb",
+          "closeFillTx": "0x6980d83da152638316d252ade988bbe562182b90a625dd43790ea44da7baa6da",
+          "closePriceUpdate": {
+            "txHash": "0xd5f50269465d0dffc02b1f0deaacc114e2ee764041c23358b7e74142a680059d",
+            "block": 65856238,
+            "publishTime": 1796361621.8
+          },
+          "exit": 171.00944312000001,
+          "payout": 10.348855,
+          "pnl": 0.14885500000000107
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 41,
+          "tradeIndex": 0,
+          "collateral": 5.05415,
+          "entry": 8.4765350487,
+          "side": "long",
+          "leverage": 20
+        },
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 43,
+          "tradeIndex": 0,
+          "collateral": 5.060871,
+          "entry": 3.2946447815,
+          "side": "long",
+          "leverage": 20
+        },
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 50,
+          "tradeIndex": 0,
+          "collateral": 10.1541,
+          "entry": 170.6475598496,
+          "side": "long",
+          "leverage": 10
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 5.296574
+        },
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 4.833612
+        },
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 10.348855
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          57129,
+          56558,
+          56543,
+          56536
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "snipe",
+      "game": "peak-tap",
+      "requested": [
+        {
+          "sym": "TRUMP",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65856231,
+      "openPriceUpdate": {
+        "txHash": "0xd5f50269465d0dffc02b1f0deaacc114e2ee764041c23358b7e74142a680059d",
+        "block": 65856238,
+        "publishTime": 1796361622
+      },
+      "closePriceUpdate": {
+        "txHash": "0x2edd4072007d16e44081cca4af9b165f6a5d2e86c0691f006fade1374b7bfeda",
+        "block": 65857743,
+        "publishTime": 1796361922.8
+      },
+      "forkTimestamp": 1796361623,
+      "run": "r3-snipe-1796362037523",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "TRUMP",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.952383,
+          "market": "TRUMP/USD",
+          "lev": 11,
+          "pairIndex": 60,
+          "tradeIndex": 0,
+          "entry": 0.8217247042,
+          "openTx": "0x16890cb711a0ec7353428035b9c1e9d5caa39ee8375ab2a7a07372124afd2308",
+          "fillTx": "0x7ed06d0062e65a78c9283f7551dc38df01fa3fac6bab70147c197043654e5906",
+          "priceUpdate": {
+            "txHash": "0xd5f50269465d0dffc02b1f0deaacc114e2ee764041c23358b7e74142a680059d",
+            "block": 65856238,
+            "publishTime": 1796361622
+          },
+          "closeTx": "0xc638bfabaa366ea3e72da3de0659a42bfcbed6635cd0f0e8acaf4a9fb1d1cbc6",
+          "closeFillTx": "0xd9ee658aef133bfac0b982d6722c4cf7451abbddb795baf04e096b6eac2b3e27",
+          "closePriceUpdate": {
+            "txHash": "0x2edd4072007d16e44081cca4af9b165f6a5d2e86c0691f006fade1374b7bfeda",
+            "block": 65857743,
+            "publishTime": 1796361922.8
+          },
+          "exit": 0.8250692000000001,
+          "payout": 10.373869,
+          "pnl": 0.3738689999999991
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 60,
+          "tradeIndex": 0,
+          "collateral": 9.952383,
+          "entry": 0.8217247042,
+          "side": "long",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 10.373869
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          59124,
+          59055,
+          58994,
+          58981
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "compare",
+      "game": "better-day",
+      "requested": [
+        {
+          "sym": "TAO",
+          "side": "long"
+        },
+        {
+          "sym": "ZEC",
+          "side": "short"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65856226,
+      "openPriceUpdate": {
+        "txHash": "0xd5f50269465d0dffc02b1f0deaacc114e2ee764041c23358b7e74142a680059d",
+        "block": 65856238,
+        "publishTime": 1796361621.8
+      },
+      "closePriceUpdate": {
+        "txHash": "0x2edd4072007d16e44081cca4af9b165f6a5d2e86c0691f006fade1374b7bfeda",
+        "block": 65857743,
+        "publishTime": 1796361922.4
+      },
+      "forkTimestamp": 1796361622,
+      "run": "r3-compare-1796362185205",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "TAO",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10.2,
+          "collateral": 10.1541,
+          "market": "TAO/USD",
+          "lev": 10,
+          "pairIndex": 50,
+          "tradeIndex": 0,
+          "entry": 171.0265440643,
+          "openTx": "0x0b496989c515309a4cea2ec8132b2218cb8de0336302f395dc01c5a39ed1c925",
+          "fillTx": "0x7cf78df448e1395c32f3db287e04c1997c8fddda86f79bca9297562e6600b647",
+          "priceUpdate": {
+            "txHash": "0xd5f50269465d0dffc02b1f0deaacc114e2ee764041c23358b7e74142a680059d",
+            "block": 65856238,
+            "publishTime": 1796361621.8
+          },
+          "closeTx": "0xe009a7dea138ece173e8e166cad55d5d2b5d837c901eb33bbeabc864810c9a8c",
+          "closeFillTx": "0x4712d79bfb0f4904cc3319b7e67aa29fec2ea11a00e15362c830f0e3181348bc",
+          "closePriceUpdate": {
+            "txHash": "0x2edd4072007d16e44081cca4af9b165f6a5d2e86c0691f006fade1374b7bfeda",
+            "block": 65857743,
+            "publishTime": 1796361922.4
+          },
+          "exit": 171.33043664000002,
+          "payout": 10.313948,
+          "pnl": 0.1139480000000006
+        },
+        {
+          "sym": "ZEC",
+          "side": "short",
+          "setup": "No signed ZEC price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 50,
+          "tradeIndex": 0,
+          "collateral": 10.1541,
+          "entry": 171.0265440643,
+          "side": "long",
+          "leverage": 10
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 10.313948
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          61225,
+          61155,
+          61047,
+          61012
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "capguess",
+      "game": "cap-or-no-cap",
+      "requested": [
+        {
+          "sym": "AERO",
           "side": "follow"
         }
       ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65857731,
+      "openPriceUpdate": {
+        "txHash": "0x2edd4072007d16e44081cca4af9b165f6a5d2e86c0691f006fade1374b7bfeda",
+        "block": 65857743,
+        "publishTime": 1796361922.2
+      },
+      "closePriceUpdate": {
+        "txHash": "0xa7d67aa4ffd49ff06355343551e146921007788fdb2efccb116c8ac7e89a7481",
+        "block": 65859240,
+        "publishTime": 1796362222.2
+      },
+      "forkTimestamp": 1796361923,
+      "run": "r3-capguess-1796362360740",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
-          "sym": "XRP",
-          "side": "follow",
-          "setup": "No fresh signed XRP price on Base to follow"
+          "sym": "AERO",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10.2,
+          "collateral": 10.1541,
+          "market": "AERO/USD",
+          "lev": 10,
+          "pairIndex": 37,
+          "tradeIndex": 0,
+          "entry": 0.3613413705,
+          "openTx": "0x2e05621cf38c62fcec1195b1ec9a1e0cb3fa56a18f7475c0518590d063d165df",
+          "fillTx": "0x684d0ff01c183436200d40e98dfa4a6afd591dabed83936b24d6dbbf03755ac4",
+          "priceUpdate": {
+            "txHash": "0x2edd4072007d16e44081cca4af9b165f6a5d2e86c0691f006fade1374b7bfeda",
+            "block": 65857743,
+            "publishTime": 1796361922.2
+          },
+          "note": "follows the last signed move (301 s): rose 0.022%, so a long",
+          "follow": {
+            "newest": {
+              "txHash": "0x2edd4072007d16e44081cca4af9b165f6a5d2e86c0691f006fade1374b7bfeda",
+              "block": 65857743,
+              "publishTime": 1796361922.2
+            },
+            "older": {
+              "txHash": "0xd5f50269465d0dffc02b1f0deaacc114e2ee764041c23358b7e74142a680059d",
+              "block": 65856238,
+              "publishTime": 1796361621.6
+            },
+            "gapSec": 300.6
+          },
+          "closeTx": "0xc26ebca8a2ea2b67a6003738f1f84a57916fa883f8adc6819499826745aa0247",
+          "closeFillTx": "0xbc42ffe4675ded0e55a66bfff2254d52fa8e6f188654f17bb200eb27fd1c1f48",
+          "closePriceUpdate": {
+            "txHash": "0xa7d67aa4ffd49ff06355343551e146921007788fdb2efccb116c8ac7e89a7481",
+            "block": 65859240,
+            "publishTime": 1796362222.2
+          },
+          "exit": 0.36122076000000003,
+          "payout": 10.099654,
+          "pnl": -0.10034600000000005
         }
       ],
-      "refused": [
+      "positions": [
         {
-          "sym": "XRP",
-          "side": "follow",
-          "setup": "No fresh signed XRP price on Base to follow"
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 37,
+          "tradeIndex": 0,
+          "collateral": 10.1541,
+          "entry": 0.3613413705,
+          "side": "long",
+          "leverage": 10
         }
       ],
-      "reason": "at least one leg traded (No fresh signed XRP price on Base to follow)"
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 10.099654
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          64112,
+          64075,
+          63968,
+          63932
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
-      "engine": "bracket",
-      "game": "bracket-run",
-      "lineup": [
-        "BTC",
-        "ETH",
-        "SOL",
-        "HYPE",
-        "SUI",
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR",
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER",
-        "ONDO"
+      "engine": "ko",
+      "game": "liq-hunt",
+      "requested": [
+        {
+          "sym": "RENDER",
+          "side": "short"
+        }
       ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65874226,
+      "openPriceUpdate": {
+        "txHash": "0xad2220b6613e10996b727e1c790b24e94f903bf68e45ca7ee858303190b2b7d6",
+        "block": 65874244,
+        "publishTime": 1796365221.8
+      },
+      "closePriceUpdate": {
+        "txHash": "0xb78a3851dc86a0f5a63ef69f12dc0844d25c72228559071ef4f1541d56882d21",
+        "block": 65875738,
+        "publishTime": 1796365521.6
+      },
+      "forkTimestamp": 1796365222,
+      "run": "r3-ko-1796366039255",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "RENDER",
+          "side": "short",
+          "venue": "veranta",
+          "usd": 10.2,
+          "collateral": 10.1541,
+          "market": "RENDER/USD",
+          "lev": 10,
+          "pairIndex": 26,
+          "tradeIndex": 0,
+          "entry": 1.2180293349,
+          "openTx": "0xac6e40e71208b3f3d46941c65aa51020c6054c516496dc745b3b60400ffe8c82",
+          "fillTx": "0x130bb81ff27ea09ca802d1193b744fd8e0867bfba78eca4dfbf57eb91cb0fcee",
+          "priceUpdate": {
+            "txHash": "0xad2220b6613e10996b727e1c790b24e94f903bf68e45ca7ee858303190b2b7d6",
+            "block": 65874244,
+            "publishTime": 1796365221.8
+          },
+          "closeTx": "0x7fcc54e3d257b3aad5d42b57b0c79d05d09e1307d58c4061aa23fcd91a73f59b",
+          "closeFillTx": "0x395a58ed60557ade4398f7d2303c66d97651fc69f4704039a69562179ce42d2f",
+          "closePriceUpdate": {
+            "txHash": "0xb78a3851dc86a0f5a63ef69f12dc0844d25c72228559071ef4f1541d56882d21",
+            "block": 65875738,
+            "publishTime": 1796365521.6
+          },
+          "exit": 1.2127845,
+          "payout": 10.57101,
+          "pnl": 0.37101000000000006
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 26,
+          "tradeIndex": 0,
+          "collateral": 10.1541,
+          "entry": 1.2180293349,
+          "side": "short",
+          "leverage": 10
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 10.57101
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          22473,
+          22452,
+          22304,
+          22246
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      },
+      "rerunOf": "desk-e2e.ko-duel.json"
+    },
+    {
+      "engine": "royale",
+      "game": "speed-royale",
+      "requested": [
+        {
+          "sym": "ONDO",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65859231,
+      "openPriceUpdate": {
+        "txHash": "0xa7d67aa4ffd49ff06355343551e146921007788fdb2efccb116c8ac7e89a7481",
+        "block": 65859240,
+        "publishTime": 1796362222.2
+      },
+      "closePriceUpdate": {
+        "txHash": "0xcc8895fdd11fc2bcb89b92670a8b69bf7a3c9f541d468f7cf07b729f42cfcc68",
+        "block": 65860744,
+        "publishTime": 1796362522.4
+      },
+      "forkTimestamp": 1796362223,
+      "run": "r3-royale-1796362644458",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "ONDO",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10.2,
+          "collateral": 10.1541,
+          "market": "ONDO/USD",
+          "lev": 10,
+          "pairIndex": 31,
+          "tradeIndex": 0,
+          "entry": 0.2628851858,
+          "openTx": "0xb610d821243dd1944ccbc1260d1060e595dbb93ac57f69f7f9f3275f9f39ab20",
+          "fillTx": "0x9ee9fd75b8f591e316998a1e341cfbc0093834807e79dc82ec36baa0dc0b662b",
+          "priceUpdate": {
+            "txHash": "0xa7d67aa4ffd49ff06355343551e146921007788fdb2efccb116c8ac7e89a7481",
+            "block": 65859240,
+            "publishTime": 1796362222.2
+          },
+          "closeTx": "0xe48e219e7d0d37a653acbce7b9f21937f0ccc7a1d487affa40fcecd96f78261d",
+          "closeFillTx": "0xd3fd08c15c0f180251836b61ab2f5dbf929ce6bedef14060617b83be40c8034f",
+          "closePriceUpdate": {
+            "txHash": "0xcc8895fdd11fc2bcb89b92670a8b69bf7a3c9f541d468f7cf07b729f42cfcc68",
+            "block": 65860744,
+            "publishTime": 1796362522.4
+          },
+          "exit": 0.26181132,
+          "payout": 9.718839,
+          "pnl": -0.48116100000000017
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 31,
+          "tradeIndex": 0,
+          "collateral": 10.1541,
+          "entry": 0.2628851858,
+          "side": "long",
+          "leverage": 10
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.718839
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          69368,
+          69330,
+          69201,
+          69095
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "flip",
+      "game": "flip",
       "requested": [
         {
           "sym": "BTC",
@@ -1043,415 +1481,112 @@
       "opened": true,
       "readBack": true,
       "closed": true,
+      "pinnedBlock": 65861186,
+      "openPriceUpdate": {
+        "txHash": "0xa8caa7955c68227da5fc7dc07ebc3c8a9b78bad0b553844af42078f5e99e62b6",
+        "block": 65861199,
+        "publishTime": 1796362613
+      },
+      "closePriceUpdate": {
+        "txHash": "0x66e3402cdfa3b3f3956b1349e4666cf19b3b797909c909644cb94cbb15a18f03",
+        "block": 65861224,
+        "publishTime": 1796362618.4
+      },
+      "forkTimestamp": 1796362614,
+      "run": "r3-flip-1796362793172",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
           "sym": "BTC",
           "side": "long",
           "venue": "veranta",
           "usd": 10,
-          "collateral": 9.950583,
+          "collateral": 9.9505,
           "market": "BTC/USD",
           "lev": 11,
           "pairIndex": 1,
           "tradeIndex": 0,
-          "entry": 61256.4141052676,
-          "openTx": "0x7d5e350ae4bae59822370897eac7cb076b0f6f0160e83f8a67ab1aad03400c6c",
-          "fillTx": "0xbfc5382216aeb435143102d490edf65961af3999cb3f3504e37b7b084e9cbf61",
-          "closeTx": "0xd0c64098bfab79a5187fc8b6269074b14b2a986efc4cac36ac6b796a9f1e81c1",
-          "closeFillTx": "0xb02ae0da975f8eed5ed3c091d532429a59cba32cb97ab34ebe6aba450d96bad9",
-          "exit": 61242.37726765,
-          "payout": 9.920571,
-          "pnl": -0.0794289999999993
+          "entry": 51505.5700339491,
+          "openTx": "0x0b1a1c4ba21c15dab2c6ac71760dd600f604e0a85b11c6485d1a551a31d5e4ad",
+          "fillTx": "0x37124983d9cdbef3f0fbee1eb7b9637cba45eed87c84a06568ee4ef9bd31eede",
+          "priceUpdate": {
+            "txHash": "0xa8caa7955c68227da5fc7dc07ebc3c8a9b78bad0b553844af42078f5e99e62b6",
+            "block": 65861199,
+            "publishTime": 1796362613
+          },
+          "closeTx": "0x3be3f67f767a3ab6c689daa3f8a60b0c41b8d0b00dece30c7c615b43ea03bd7f",
+          "closeFillTx": "0xf3334b10be3d11c24b4409c086e330669d555740956c9bf9238ec2f849e082d1",
+          "closePriceUpdate": {
+            "txHash": "0x66e3402cdfa3b3f3956b1349e4666cf19b3b797909c909644cb94cbb15a18f03",
+            "block": 65861224,
+            "publishTime": 1796362618.4
+          },
+          "exit": 51538.74170343,
+          "payout": 9.999095,
+          "pnl": -0.0009049999999994895
         }
       ],
-      "refused": []
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 1,
+          "tradeIndex": 0,
+          "collateral": 9.9505,
+          "entry": 51505.5700339491,
+          "side": "long",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.999095
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          72181,
+          71622,
+          71510,
+          71470
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
-      "engine": "elim",
-      "game": "survivor",
-      "lineup": [
-        "OP",
-        "POL",
-        "TIA",
-        "SEI",
-        "WIF",
-        "WLD",
-        "PENDLE",
-        "ETHFI",
-        "JUP",
-        "REZ",
-        "LDO",
-        "INJ",
-        "ZRO",
-        "EIGEN",
-        "TRUMP",
-        "FARTCOIN",
-        "BERA",
-        "KAITO",
-        "PENGU",
-        "VIRTUAL",
-        "PUMP",
-        "AVNT",
-        "ASTER",
-        "XPL",
-        "XMR",
-        "MON",
-        "LIT",
-        "CASHCAT",
-        "PONS",
-        "VVV",
-        "USELESS",
-        "BTC",
-        "ETH",
-        "SOL",
-        "HYPE",
-        "SUI",
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR",
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER",
-        "ONDO",
-        "ARB"
-      ],
-      "requested": [
-        {
-          "sym": "OP",
-          "side": "long"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "OP",
-          "side": "long",
-          "setup": "No signed OP price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "OP",
-          "side": "long",
-          "setup": "No signed OP price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed OP price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "leader",
-      "game": "leader-lag",
-      "lineup": [
-        "TSLA",
-        "AAPL",
-        "MSFT",
-        "AMZN",
-        "META",
-        "GOOGL",
-        "MSTR",
-        "SNDK",
-        "SPCX",
-        "ANT",
-        "AMD",
-        "COIN",
-        "HOOD",
-        "PLTR",
-        "NFLX",
-        "AVGO",
-        "MU",
-        "INTC",
-        "NVDA"
-      ],
-      "requested": [
-        {
-          "sym": "TSLA",
-          "side": "long"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "TSLA",
-          "side": "long",
-          "setup": "No signed TSLA price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "TSLA",
-          "side": "long",
-          "setup": "No signed TSLA price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed TSLA price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "tapgrid",
-      "game": "meme-grid",
-      "lineup": [
-        "LINK",
-        "LDO",
-        "NEAR",
-        "INJ",
-        "ZRO",
-        "AAVE",
-        "SUI",
-        "TAO",
-        "EIGEN",
-        "XRP",
-        "TRUMP",
-        "FARTCOIN",
-        "HYPE",
-        "BERA",
-        "KAITO",
-        "PENGU",
-        "VIRTUAL",
-        "PUMP",
-        "AVNT",
-        "ASTER",
-        "XPL",
-        "ZEC",
-        "XMR",
-        "MON",
-        "LIT",
-        "CASHCAT",
-        "PONS",
-        "VVV",
-        "USELESS",
-        "ETH",
-        "BTC",
-        "SOL",
-        "BNB",
-        "ARB",
-        "DOGE",
-        "AVAX",
-        "OP",
-        "POL",
-        "TIA",
-        "SEI",
-        "WIF",
-        "RENDER",
-        "WLD",
-        "PENDLE",
-        "ONDO",
-        "ENA",
-        "AERO",
-        "ETHFI",
-        "JUP",
-        "REZ"
-      ],
-      "requested": [
-        {
-          "sym": "LINK",
-          "side": "follow"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "LINK",
-          "side": "follow",
-          "setup": "No fresh signed LINK price on Base to follow"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "LINK",
-          "side": "follow",
-          "setup": "No fresh signed LINK price on Base to follow"
-        }
-      ],
-      "reason": "at least one leg traded (No fresh signed LINK price on Base to follow)"
-    },
-    {
-      "engine": "picks",
-      "game": "stock-picks",
-      "lineup": [
-        "MSFT",
-        "AMZN",
-        "META",
-        "GOOGL",
-        "MSTR",
-        "SNDK",
-        "SPCX",
-        "ANT",
-        "AMD",
-        "COIN",
-        "HOOD",
-        "PLTR",
-        "NFLX",
-        "AVGO",
-        "MU",
-        "INTC",
-        "NVDA",
-        "TSLA",
-        "AAPL"
-      ],
-      "requested": [
-        {
-          "sym": "MSFT",
-          "side": "long"
-        },
-        {
-          "sym": "AMZN",
-          "side": "short"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "MSFT",
-          "side": "long",
-          "setup": "No signed MSFT price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        },
-        {
-          "sym": "AMZN",
-          "side": "short",
-          "setup": "No signed AMZN price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "MSFT",
-          "side": "long",
-          "setup": "No signed MSFT price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        },
-        {
-          "sym": "AMZN",
-          "side": "short",
-          "setup": "No signed AMZN price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed MSFT price on Base in the last 10 s (waited 20 s), so Veranta can't fill; No signed AMZN price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "tower",
-      "game": "perp-tower",
-      "lineup": [
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER",
-        "ONDO",
-        "HYPE",
-        "SUI",
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR"
-      ],
-      "requested": [
-        {
-          "sym": "TAO",
-          "side": "long"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "TAO",
-          "side": "long",
-          "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "TAO",
-          "side": "long",
-          "setup": "No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
-        }
-      ],
-      "reason": "at least one leg traded (No signed TAO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
-    },
-    {
-      "engine": "mines",
-      "game": "red-mines",
-      "lineup": [
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR",
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER",
-        "ONDO",
-        "BTC",
-        "ETH",
-        "SOL",
-        "HYPE",
-        "SUI",
-        "XRP"
-      ],
-      "requested": [
-        {
-          "sym": "DOGE",
-          "side": "follow"
-        }
-      ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
-      "legs": [
-        {
-          "sym": "DOGE",
-          "side": "follow",
-          "setup": "No fresh signed DOGE price on Base to follow"
-        }
-      ],
-      "refused": [
-        {
-          "sym": "DOGE",
-          "side": "follow",
-          "setup": "No fresh signed DOGE price on Base to follow"
-        }
-      ],
-      "reason": "at least one leg traded (No fresh signed DOGE price on Base to follow)"
-    },
-    {
-      "engine": "roulette",
-      "game": "move-roulette",
-      "lineup": [
-        "ETH",
-        "SOL",
-        "BTC"
-      ],
+      "engine": "addonce",
+      "game": "pyramid",
       "requested": [
         {
           "sym": "ETH",
-          "side": "long"
+          "side": "short"
         }
       ],
       "opened": true,
       "readBack": true,
       "closed": true,
+      "pinnedBlock": 65862226,
+      "openPriceUpdate": {
+        "txHash": "0x51130deaafb3fe4e1517100d9abb352dd43682fdc81cadd256ae20884306e2eb",
+        "block": 65862242,
+        "publishTime": 1796362821.6
+      },
+      "closePriceUpdate": {
+        "txHash": "0x43d3363fc84fe1f068698e6789e85264e650efb8817d6bdda2f34a8c9167e829",
+        "block": 65862282,
+        "publishTime": 1796362830.6
+      },
+      "forkTimestamp": 1796362822,
+      "run": "r3-addonce-1796362947265",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
           "sym": "ETH",
-          "side": "long",
+          "side": "short",
           "venue": "veranta",
           "usd": 10,
           "collateral": 9.9505,
@@ -1459,305 +1594,1284 @@
           "lev": 11,
           "pairIndex": 0,
           "tradeIndex": 0,
-          "entry": 1718.6763300279,
-          "openTx": "0x5c6367eaba55701fa3e0e36da6d4117a527092a3b60dc215e31e51ea9d7dcc68",
-          "fillTx": "0x956c14ae053cf7162ec71ab6d1be667e996261708c38fea70a9b05308089017c",
-          "closeTx": "0x76127612d101df435b781bb3faf8fa958f0d3c27bf5679aa528e900cc6a51962",
-          "closeFillTx": "0x3237b89ee5f806ccd9d0046b6a6749023c176d69ea6d1d1290cb32cfe95df965",
-          "exit": 1718.5169282900001,
-          "payout": 9.920356,
-          "pnl": -0.07964400000000005
+          "entry": 1565.9673026485,
+          "openTx": "0xc8f031faed00785c5cc9e8a9ebefd61a3ce3926d9e34197a3fef7e8ccc55474d",
+          "fillTx": "0x879528d14b6e1ae808dee129b2337949e6a0326208cbd3d89d22140819bbeccd",
+          "priceUpdate": {
+            "txHash": "0x51130deaafb3fe4e1517100d9abb352dd43682fdc81cadd256ae20884306e2eb",
+            "block": 65862242,
+            "publishTime": 1796362821.6
+          },
+          "closeTx": "0x6f794466a691418ce870a16bfb2183f6d944f1b0577a27c7fb5be3ba205d99ce",
+          "closeFillTx": "0xad6dc7590812e6c203b4ba4944a65db2e1347a2243f855f04c219777d6c7b374",
+          "closePriceUpdate": {
+            "txHash": "0x43d3363fc84fe1f068698e6789e85264e650efb8817d6bdda2f34a8c9167e829",
+            "block": 65862282,
+            "publishTime": 1796362830.6
+          },
+          "exit": 1565.8400000000001,
+          "payout": 9.937512,
+          "pnl": -0.0624880000000001
         }
       ],
-      "refused": []
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 9.9505,
+          "entry": 1565.9673026485,
+          "side": "short",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.937512
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          74003,
+          73980,
+          73920,
+          73913
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "bingo",
+      "game": "bingo-blitz",
+      "requested": [
+        {
+          "sym": "XRP",
+          "side": "follow"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65862231,
+      "openPriceUpdate": {
+        "txHash": "0x51130deaafb3fe4e1517100d9abb352dd43682fdc81cadd256ae20884306e2eb",
+        "block": 65862242,
+        "publishTime": 1796362822.6
+      },
+      "closePriceUpdate": {
+        "txHash": "0x43d3363fc84fe1f068698e6789e85264e650efb8817d6bdda2f34a8c9167e829",
+        "block": 65862282,
+        "publishTime": 1796362830.8
+      },
+      "forkTimestamp": 1796362823,
+      "run": "r3-bingo-1796363103297",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "XRP",
+          "side": "short",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.9505,
+          "market": "XRP/USD",
+          "lev": 11,
+          "pairIndex": 59,
+          "tradeIndex": 0,
+          "entry": 0.8387684748,
+          "openTx": "0x085053737fbf1d8abdefacd77e47ada07246f75cfe05efbad9e16f5c4cbe3c1f",
+          "fillTx": "0x4e2ee82f2d2a3c6d4c57b367681f1286d8d1561ceb850c7be6ec942979925596",
+          "priceUpdate": {
+            "txHash": "0x51130deaafb3fe4e1517100d9abb352dd43682fdc81cadd256ae20884306e2eb",
+            "block": 65862242,
+            "publishTime": 1796362822.6
+          },
+          "note": "follows the last signed move (292 s): fell 0.175%, so a short",
+          "follow": {
+            "newest": {
+              "txHash": "0x51130deaafb3fe4e1517100d9abb352dd43682fdc81cadd256ae20884306e2eb",
+              "block": 65862242,
+              "publishTime": 1796362822.6
+            },
+            "older": {
+              "txHash": "0x0e99c9bc403b49203b4c916e8cba57201bc4f6606e7b016b39eceede4dcf69fe",
+              "block": 65860781,
+              "publishTime": 1796362530.8
+            },
+            "gapSec": 291.8
+          },
+          "closeTx": "0xc5f6ecf844ea4829b0be3d29ede1bffb2bdc1de6d0762afacf2aa58f4e2022f8",
+          "closeFillTx": "0x3eb181d1832023d68cfa4a225a987a4450c39825d9f3cdb2d37ca4a9e34c3820",
+          "closePriceUpdate": {
+            "txHash": "0x43d3363fc84fe1f068698e6789e85264e650efb8817d6bdda2f34a8c9167e829",
+            "block": 65862282,
+            "publishTime": 1796362830.8
+          },
+          "exit": 0.83878036,
+          "payout": 9.92706,
+          "pnl": -0.07293999999999912
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 59,
+          "tradeIndex": 0,
+          "collateral": 9.9505,
+          "entry": 0.8387684748,
+          "side": "short",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.92706
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          76256,
+          76229,
+          75681,
+          75635
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "bracket",
+      "game": "bracket-run",
+      "requested": [
+        {
+          "sym": "BTC",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65863881,
+      "openPriceUpdate": {
+        "txHash": "0x7d30edc31db9706db10961969e368e9ba30d526283f5700c52cf300070cde119",
+        "block": 65863891,
+        "publishTime": 1796363152.8
+      },
+      "closePriceUpdate": {
+        "txHash": "0x1192a910651c899982830ea7a0e05efb6728c38ae8830c6680af32c5b155b0ee",
+        "block": 65863911,
+        "publishTime": 1796363156.8
+      },
+      "forkTimestamp": 1796363153,
+      "run": "r3-bracket-1796363260972",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "BTC",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.9505,
+          "market": "BTC/USD",
+          "lev": 11,
+          "pairIndex": 1,
+          "tradeIndex": 0,
+          "entry": 51842.3403974581,
+          "openTx": "0x856550acae5bf4fb2880b2aa1f8db0e9159b07d19615ce6d6ae676d6577e6c70",
+          "fillTx": "0x57de811ad6dcf101b4e2228e7d1ba7afdf9724d82b50b66abd5e39fc9db4d19f",
+          "priceUpdate": {
+            "txHash": "0x7d30edc31db9706db10961969e368e9ba30d526283f5700c52cf300070cde119",
+            "block": 65863891,
+            "publishTime": 1796363152.8
+          },
+          "closeTx": "0xa6b3385f61bef007db9446ebcb9573352e9a65163d944d7a971d389ee20ae4b8",
+          "closeFillTx": "0x57748a4d60976d27d041a736cc158aa17578bfc5415418ad6a291a1f332c4355",
+          "closePriceUpdate": {
+            "txHash": "0x1192a910651c899982830ea7a0e05efb6728c38ae8830c6680af32c5b155b0ee",
+            "block": 65863911,
+            "publishTime": 1796363156.8
+          },
+          "exit": 51806.755652010004,
+          "payout": 9.853486,
+          "pnl": -0.1465139999999998
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 1,
+          "tradeIndex": 0,
+          "collateral": 9.9505,
+          "entry": 51842.3403974581,
+          "side": "long",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.853486
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          77980,
+          77901,
+          77847,
+          77821
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "elim",
+      "game": "survivor",
+      "requested": [
+        {
+          "sym": "TRUMP",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65862231,
+      "openPriceUpdate": {
+        "txHash": "0x51130deaafb3fe4e1517100d9abb352dd43682fdc81cadd256ae20884306e2eb",
+        "block": 65862242,
+        "publishTime": 1796362822.6
+      },
+      "closePriceUpdate": {
+        "txHash": "0x03c5e2bee15fcb1a0078f7ef110a621639209ec1712e6fc947095d0485af5020",
+        "block": 65863743,
+        "publishTime": 1796363122.6
+      },
+      "forkTimestamp": 1796362823,
+      "run": "r3-elim-1796363393476",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "TRUMP",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.952375,
+          "market": "TRUMP/USD",
+          "lev": 11,
+          "pairIndex": 60,
+          "tradeIndex": 0,
+          "entry": 0.8181235041,
+          "openTx": "0xd4734acbf29dcfcbcff2ba7890f3617bada23e2e785c6f39c3c67b0290433790",
+          "fillTx": "0x4baf8eb712cae657149b4a95016778643f6642f3fc7c9c5648f4da1e4bafd33b",
+          "priceUpdate": {
+            "txHash": "0x51130deaafb3fe4e1517100d9abb352dd43682fdc81cadd256ae20884306e2eb",
+            "block": 65862242,
+            "publishTime": 1796362822.6
+          },
+          "closeTx": "0x1ab4ce8eadee0b6bdcee5e6ea19dc27585b2b4a2a02f302d7c92e49a32e6d7e9",
+          "closeFillTx": "0xec5038650eaf446532761f78cd890baeba89ece5740613f79ef3ccc5f7177284",
+          "closePriceUpdate": {
+            "txHash": "0x03c5e2bee15fcb1a0078f7ef110a621639209ec1712e6fc947095d0485af5020",
+            "block": 65863743,
+            "publishTime": 1796363122.6
+          },
+          "exit": 0.81688299,
+          "payout": 9.762357,
+          "pnl": -0.23764300000000027
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 60,
+          "tradeIndex": 0,
+          "collateral": 9.952375,
+          "entry": 0.8181235041,
+          "side": "long",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.762357
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          80584,
+          79983,
+          79979,
+          79977
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "leader",
+      "game": "leader-lag",
+      "requested": [
+        {
+          "sym": "TSLA",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65862266,
+      "openPriceUpdate": {
+        "txHash": "0x43d3363fc84fe1f068698e6789e85264e650efb8817d6bdda2f34a8c9167e829",
+        "block": 65862282,
+        "publishTime": 1796362829.8
+      },
+      "closePriceUpdate": {
+        "txHash": "0x2f7c4ac59e0cb791aa2d5311eaefae813cdcffe56b6eeb8249c5c8f9674b7425",
+        "block": 65863781,
+        "publishTime": 1796363130
+      },
+      "forkTimestamp": 1796362830,
+      "run": "r3-leader-1796363486683",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "TSLA",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 20.4,
+          "collateral": 20.4,
+          "market": "TSLA/USD",
+          "lev": 5,
+          "pairIndex": 86,
+          "tradeIndex": 0,
+          "entry": 413.0413,
+          "openTx": "0x881f02caa2caf905c8b7aef4d4f5331b9180b1a404bff01ea67c6cc782361b10",
+          "fillTx": "0xbe6f71e6e7843c75aa7c87b130e121e665f86d28eca390cd59584da66f1f55bb",
+          "priceUpdate": {
+            "txHash": "0x43d3363fc84fe1f068698e6789e85264e650efb8817d6bdda2f34a8c9167e829",
+            "block": 65862282,
+            "publishTime": 1796362829.8
+          },
+          "closeTx": "0x2aedaed024054740b962a5c3efba5ab680fb2443b109a69ef9c5a78d0b77e3d9",
+          "closeFillTx": "0x15fa6aad222d5da9bb729ef0eb0c86505df2d5f51257b45c43d87bd9b2aaf5cb",
+          "closePriceUpdate": {
+            "txHash": "0x2f7c4ac59e0cb791aa2d5311eaefae813cdcffe56b6eeb8249c5c8f9674b7425",
+            "block": 65863781,
+            "publishTime": 1796363130
+          },
+          "exit": 412.99,
+          "payout": 20.37708,
+          "pnl": -0.022919999999999163
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 86,
+          "tradeIndex": 0,
+          "collateral": 20.4,
+          "entry": 413.0413,
+          "side": "long",
+          "leverage": 5
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 20.37708
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          81793,
+          81707,
+          81576,
+          81535
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "tapgrid",
+      "game": "meme-grid",
+      "requested": [
+        {
+          "sym": "PUMP",
+          "side": "follow"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65863766,
+      "openPriceUpdate": {
+        "txHash": "0x2f7c4ac59e0cb791aa2d5311eaefae813cdcffe56b6eeb8249c5c8f9674b7425",
+        "block": 65863781,
+        "publishTime": 1796363129.6
+      },
+      "closePriceUpdate": {
+        "txHash": "0x84772e757b0e0e081231aaed893e1f0845480ae8d8f79d96c296110786918251",
+        "block": 65865281,
+        "publishTime": 1796363429.6
+      },
+      "forkTimestamp": 1796363130,
+      "run": "r3-tapgrid-1796363642482",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "PUMP",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 20.4,
+          "collateral": 20.354101,
+          "market": "PUMP/USD",
+          "lev": 5,
+          "pairIndex": 75,
+          "tradeIndex": 0,
+          "entry": 0.0025624762,
+          "openTx": "0xe07e6f700d641c4a6b88350e9ca8bcbbdf5eca1bcf36892f41ec820d05714509",
+          "fillTx": "0x1a82ea34a3cedf34ab8ae9bea9654c1f590a1dcedd877ac5e5e4c74d2b027b54",
+          "priceUpdate": {
+            "txHash": "0x2f7c4ac59e0cb791aa2d5311eaefae813cdcffe56b6eeb8249c5c8f9674b7425",
+            "block": 65863781,
+            "publishTime": 1796363129.6
+          },
+          "note": "follows the last signed move (300 s): rose 0.332%, so a long",
+          "follow": {
+            "newest": {
+              "txHash": "0x2f7c4ac59e0cb791aa2d5311eaefae813cdcffe56b6eeb8249c5c8f9674b7425",
+              "block": 65863781,
+              "publishTime": 1796363129.6
+            },
+            "older": {
+              "txHash": "0x43d3363fc84fe1f068698e6789e85264e650efb8817d6bdda2f34a8c9167e829",
+              "block": 65862282,
+              "publishTime": 1796362829.6
+            },
+            "gapSec": 300
+          },
+          "closeTx": "0x0068a516a0bd6afd0960db6c6ed5d711ee1ce1dd41a82747d29a8d2c04245035",
+          "closeFillTx": "0xaeae75395d665ae612713b55cbd0d3c71621db1687fc27ca592cf077bac5d6f8",
+          "closePriceUpdate": {
+            "txHash": "0x84772e757b0e0e081231aaed893e1f0845480ae8d8f79d96c296110786918251",
+            "block": 65865281,
+            "publishTime": 1796363429.6
+          },
+          "exit": 0.00256599,
+          "payout": 20.473038,
+          "pnl": 0.07303800000000038
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 75,
+          "tradeIndex": 0,
+          "collateral": 20.354101,
+          "entry": 0.0025624762,
+          "side": "long",
+          "leverage": 5
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 20.473038
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          84261,
+          83738,
+          83661,
+          83657
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "picks",
+      "game": "stock-picks",
+      "requested": [
+        {
+          "sym": "MSFT",
+          "side": "long"
+        },
+        {
+          "sym": "AMZN",
+          "side": "short"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65863766,
+      "openPriceUpdate": {
+        "txHash": "0x2f7c4ac59e0cb791aa2d5311eaefae813cdcffe56b6eeb8249c5c8f9674b7425",
+        "block": 65863781,
+        "publishTime": 1796363129.6
+      },
+      "closePriceUpdate": {
+        "txHash": "0x84772e757b0e0e081231aaed893e1f0845480ae8d8f79d96c296110786918251",
+        "block": 65865281,
+        "publishTime": 1796363429.6
+      },
+      "forkTimestamp": 1796363130,
+      "run": "r3-picks-1796363775354",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "MSFT",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 20.4,
+          "collateral": 20.4,
+          "market": "MSFT/USD",
+          "lev": 5,
+          "pairIndex": 84,
+          "tradeIndex": 0,
+          "entry": 459.0459,
+          "openTx": "0x379bb09fdc91ef78cbe8947cd4cf08e116d73e2452523a8f97cf3306eef58668",
+          "fillTx": "0xeb4b421ff706560a7b3b63325cc20399d6749e2aa35acc8f079cc72d1201b64a",
+          "priceUpdate": {
+            "txHash": "0x2f7c4ac59e0cb791aa2d5311eaefae813cdcffe56b6eeb8249c5c8f9674b7425",
+            "block": 65863781,
+            "publishTime": 1796363129.6
+          },
+          "closeTx": "0x9c5f91ec382730178d388990a69d9dbcbaf9c817890a826210649bf6cc04590d",
+          "closeFillTx": "0x8bc752e636be35ff4024c8bf5e19c46b87d48f0d8d434ad847a87882114d5313",
+          "closePriceUpdate": {
+            "txHash": "0x84772e757b0e0e081231aaed893e1f0845480ae8d8f79d96c296110786918251",
+            "block": 65865281,
+            "publishTime": 1796363429.6
+          },
+          "exit": 458.95000000000005,
+          "payout": 20.368441,
+          "pnl": -0.031558999999997894
+        },
+        {
+          "sym": "AMZN",
+          "side": "short",
+          "setup": "Not traded: round maximum $25 reached"
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 84,
+          "tradeIndex": 0,
+          "collateral": 20.4,
+          "entry": 459.0459,
+          "side": "long",
+          "leverage": 5
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 20.368441
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          86413,
+          86261,
+          86250,
+          86243
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "tower",
+      "game": "perp-tower",
+      "requested": [
+        {
+          "sym": "TAO",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65865231,
+      "openPriceUpdate": {
+        "txHash": "0xb341b9abacf045713332f95e814f5998d0fd0579e372d1305f1ad923ae11cdf5",
+        "block": 65865242,
+        "publishTime": 1796363422.6
+      },
+      "closePriceUpdate": {
+        "txHash": "0xc811bd71ef3a27c584427212b692dea2c0c584fec8b3468e6868e32a17bb5fd2",
+        "block": 65866743,
+        "publishTime": 1796363722.2
+      },
+      "forkTimestamp": 1796363423,
+      "run": "r3-tower-1796363871621",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "TAO",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10.2,
+          "collateral": 10.1541,
+          "market": "TAO/USD",
+          "lev": 10,
+          "pairIndex": 50,
+          "tradeIndex": 0,
+          "entry": 170.2434266003,
+          "openTx": "0x962689477a1865b2da8d52a487e0c4a1eceb265f66ce8bd9d1461973c10cdf27",
+          "fillTx": "0x59f5ba8cb61c1677add2909d01e0028a603b816f3c589bb515483072062a711c",
+          "priceUpdate": {
+            "txHash": "0xb341b9abacf045713332f95e814f5998d0fd0579e372d1305f1ad923ae11cdf5",
+            "block": 65865242,
+            "publishTime": 1796363422.6
+          },
+          "closeTx": "0xffb1ad359b66ca57a7ce1277ed4afa0f25e116fbe03cae577e12edb732cceb7d",
+          "closeFillTx": "0xdc1766468919abb307a2b0cf27b90e0384f47f96cf8aea5dceed5a364ec2bf4e",
+          "closePriceUpdate": {
+            "txHash": "0xc811bd71ef3a27c584427212b692dea2c0c584fec8b3468e6868e32a17bb5fd2",
+            "block": 65866743,
+            "publishTime": 1796363722.2
+          },
+          "exit": 169.52213688,
+          "payout": 9.703376,
+          "pnl": -0.49662399999999884
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 50,
+          "tradeIndex": 0,
+          "collateral": 10.1541,
+          "entry": 170.2434266003,
+          "side": "long",
+          "leverage": 10
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.703376
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          88342,
+          88182,
+          88005,
+          87951
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "mines",
+      "game": "red-mines",
+      "requested": [
+        {
+          "sym": "DOGE",
+          "side": "follow"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65865226,
+      "openPriceUpdate": {
+        "txHash": "0xb341b9abacf045713332f95e814f5998d0fd0579e372d1305f1ad923ae11cdf5",
+        "block": 65865242,
+        "publishTime": 1796363421.4
+      },
+      "closePriceUpdate": {
+        "txHash": "0xc811bd71ef3a27c584427212b692dea2c0c584fec8b3468e6868e32a17bb5fd2",
+        "block": 65866743,
+        "publishTime": 1796363721.4
+      },
+      "forkTimestamp": 1796363422,
+      "run": "r3-mines-1796364022277",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "DOGE",
+          "side": "short",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.9505,
+          "market": "DOGE/USD",
+          "lev": 11,
+          "pairIndex": 5,
+          "tradeIndex": 0,
+          "entry": 0.0554557139,
+          "openTx": "0xe664a1d4ac19ea1a97ab82f0a538753e9228597b6ea268f66c8c902eb899a41e",
+          "fillTx": "0x3f7b510f31aa631738a29d99ba6b3d0252525f96fa3835868bf46ef4d33a773b",
+          "priceUpdate": {
+            "txHash": "0xb341b9abacf045713332f95e814f5998d0fd0579e372d1305f1ad923ae11cdf5",
+            "block": 65865242,
+            "publishTime": 1796363421.4
+          },
+          "note": "follows the last signed move (300 s): fell 0.073%, so a short",
+          "follow": {
+            "newest": {
+              "txHash": "0xb341b9abacf045713332f95e814f5998d0fd0579e372d1305f1ad923ae11cdf5",
+              "block": 65865242,
+              "publishTime": 1796363421.4
+            },
+            "older": {
+              "txHash": "0x03c5e2bee15fcb1a0078f7ef110a621639209ec1712e6fc947095d0485af5020",
+              "block": 65863743,
+              "publishTime": 1796363121.2
+            },
+            "gapSec": 300.2
+          },
+          "closeTx": "0x453a04239148f310cc9a6932af7afa086c1fe14ac822c2b4182bb8b8118534e6",
+          "closeFillTx": "0x2632794cb48accedc331a68e320238f2644e94502fb8ef4ee5890598aa4ffbc5",
+          "closePriceUpdate": {
+            "txHash": "0xc811bd71ef3a27c584427212b692dea2c0c584fec8b3468e6868e32a17bb5fd2",
+            "block": 65866743,
+            "publishTime": 1796363721.4
+          },
+          "exit": 0.05524325,
+          "payout": 10.348032,
+          "pnl": 0.3480319999999999
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 5,
+          "tradeIndex": 0,
+          "collateral": 9.9505,
+          "entry": 0.0554557139,
+          "side": "short",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 10.348032
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          91723,
+          91586,
+          91199,
+          90692
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "roulette",
+      "game": "move-roulette",
+      "requested": [
+        {
+          "sym": "ETH",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65868226,
+      "openPriceUpdate": {
+        "txHash": "0x24f1a3652858c2753f8e5a2466f19b5dcff860d1657e4fab84153bdf266d821f",
+        "block": 65868242,
+        "publishTime": 1796364021.6
+      },
+      "closePriceUpdate": {
+        "txHash": "0x9402e2b8d0e92d0a5aa98a2abcae25e5047e3d465102d643ca8c9fbbcd18a473",
+        "block": 65868283,
+        "publishTime": 1796364030.8
+      },
+      "forkTimestamp": 1796364022,
+      "run": "r3-roulette-1796364175263",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.987621,
+          "market": "ETH/USD",
+          "lev": 11,
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "entry": 1544.7309074949,
+          "openTx": "0x6f9225ce2fb0fcc087feca46da5eef4dce12a2305b27e3a0780d5d814e504d32",
+          "fillTx": "0x584393150382faf87145b8e62faa6419827f27e36fa22d85b89e5dd4dc34fed8",
+          "priceUpdate": {
+            "txHash": "0x24f1a3652858c2753f8e5a2466f19b5dcff860d1657e4fab84153bdf266d821f",
+            "block": 65868242,
+            "publishTime": 1796364021.6
+          },
+          "closeTx": "0xa88b2c6786532a0d66fa2ec499f37658dcd83ef706cc637457047f1619a4c9f8",
+          "closeFillTx": "0x107b7e24985f1856047820f1017a26911f9653f0d8fc2e373e14b87d1eaa8103",
+          "closePriceUpdate": {
+            "txHash": "0x9402e2b8d0e92d0a5aa98a2abcae25e5047e3d465102d643ca8c9fbbcd18a473",
+            "block": 65868283,
+            "publishTime": 1796364030.8
+          },
+          "exit": 1545.951143,
+          "payout": 10.015302,
+          "pnl": 0.015302000000000149
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 9.987621,
+          "entry": 1544.7309074949,
+          "side": "long",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 10.015302
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          93573,
+          93081,
+          93064,
+          93055
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
       "engine": "rewind",
       "game": "meme-rewind",
-      "lineup": [
-        "AAVE",
-        "SUI",
-        "TAO",
-        "EIGEN",
-        "XRP",
-        "TRUMP",
-        "FARTCOIN",
-        "HYPE",
-        "BERA",
-        "KAITO",
-        "PENGU",
-        "VIRTUAL",
-        "PUMP",
-        "AVNT",
-        "ASTER",
-        "XPL",
-        "ZEC",
-        "XMR",
-        "MON",
-        "LIT",
-        "CASHCAT",
-        "PONS",
-        "VVV",
-        "USELESS",
-        "ETH",
-        "BTC",
-        "SOL",
-        "BNB",
-        "ARB",
-        "DOGE",
-        "AVAX",
-        "OP",
-        "POL",
-        "TIA",
-        "SEI",
-        "WIF",
-        "RENDER",
-        "WLD",
-        "PENDLE",
-        "ONDO",
-        "ENA",
-        "AERO",
-        "ETHFI",
-        "JUP",
-        "REZ",
-        "LINK",
-        "LDO",
-        "NEAR",
-        "INJ",
-        "ZRO"
-      ],
       "requested": [
         {
-          "sym": "AAVE",
+          "sym": "TRUMP",
           "side": "short"
         }
       ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65866731,
+      "openPriceUpdate": {
+        "txHash": "0xc811bd71ef3a27c584427212b692dea2c0c584fec8b3468e6868e32a17bb5fd2",
+        "block": 65866743,
+        "publishTime": 1796363722.6
+      },
+      "closePriceUpdate": {
+        "txHash": "0x24f1a3652858c2753f8e5a2466f19b5dcff860d1657e4fab84153bdf266d821f",
+        "block": 65868242,
+        "publishTime": 1796364022.8
+      },
+      "forkTimestamp": 1796363723,
+      "run": "r3-rewind-1796364334480",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
-          "sym": "AAVE",
+          "sym": "TRUMP",
           "side": "short",
-          "setup": "No signed AAVE price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.9505,
+          "market": "TRUMP/USD",
+          "lev": 11,
+          "pairIndex": 60,
+          "tradeIndex": 0,
+          "entry": 0.8130835636,
+          "openTx": "0x6cc59f42b3b8ed3e3860270ecfa794fad0754ea1451379d35ed63c40a193ccdd",
+          "fillTx": "0x5b85151be79ebde8fbdabbda4a7cd337eeb2c2441c0245ef8fc774f19ece163f",
+          "priceUpdate": {
+            "txHash": "0xc811bd71ef3a27c584427212b692dea2c0c584fec8b3468e6868e32a17bb5fd2",
+            "block": 65866743,
+            "publishTime": 1796363722.6
+          },
+          "closeTx": "0x033cbb79c0f9eda97ddd82e318c3762ac3055695b6ac89fa715477b3116058f4",
+          "closeFillTx": "0x2d6a7176f5904733c58b1c2b330527fddbbb91ef898d5c8c741530aec5238a62",
+          "closePriceUpdate": {
+            "txHash": "0x24f1a3652858c2753f8e5a2466f19b5dcff860d1657e4fab84153bdf266d821f",
+            "block": 65868242,
+            "publishTime": 1796364022.8
+          },
+          "exit": 0.81196299,
+          "payout": 10.079385,
+          "pnl": 0.07938500000000026
         }
       ],
-      "refused": [
+      "positions": [
         {
-          "sym": "AAVE",
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 60,
+          "tradeIndex": 0,
+          "collateral": 9.9505,
+          "entry": 0.8130835636,
           "side": "short",
-          "setup": "No signed AAVE price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+          "leverage": 11
         }
       ],
-      "reason": "at least one leg traded (No signed AAVE price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 10.079385
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          95307,
+          95282,
+          95225,
+          95205
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
       "engine": "whochart",
       "game": "chart-detective",
-      "lineup": [
-        "JUP",
-        "REZ",
-        "LDO",
-        "INJ",
-        "ZRO",
-        "EIGEN",
-        "TRUMP",
-        "FARTCOIN",
-        "BERA",
-        "KAITO",
-        "PENGU",
-        "VIRTUAL",
-        "PUMP",
-        "AVNT",
-        "ASTER",
-        "XPL",
-        "XMR",
-        "MON",
-        "LIT",
-        "CASHCAT",
-        "PONS",
-        "VVV",
-        "USELESS",
-        "NVDA",
-        "TSLA",
-        "AAPL",
-        "MSFT",
-        "AMZN",
-        "META",
-        "GOOGL",
-        "MSTR",
-        "SNDK",
-        "SPCX",
-        "ANT",
-        "AMD",
-        "COIN",
-        "HOOD",
-        "PLTR",
-        "NFLX",
-        "AVGO",
-        "MU",
-        "INTC",
-        "GOLD",
-        "SILVER",
-        "WTIOIL",
-        "BRENT",
-        "EURUSD",
-        "GBPUSD",
-        "USDJPY",
-        "BTC",
-        "ETH",
-        "SOL",
-        "HYPE",
-        "SUI",
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR",
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER",
-        "ONDO",
-        "ARB",
-        "OP",
-        "POL",
-        "TIA",
-        "SEI",
-        "WIF",
-        "WLD",
-        "PENDLE",
-        "ETHFI"
-      ],
       "requested": [
         {
-          "sym": "JUP",
+          "sym": "AAPL",
           "side": "follow"
         }
       ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65868271,
+      "openPriceUpdate": {
+        "txHash": "0x9402e2b8d0e92d0a5aa98a2abcae25e5047e3d465102d643ca8c9fbbcd18a473",
+        "block": 65868283,
+        "publishTime": 1796364030
+      },
+      "closePriceUpdate": {
+        "txHash": "0xe10365176586a7d4cb35963fd37205fc6444e319e1a8adb4568c891f76036d35",
+        "block": 65869779,
+        "publishTime": 1796364329
+      },
+      "forkTimestamp": 1796364031,
+      "run": "r3-whochart-1796364488517",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
-          "sym": "JUP",
-          "side": "follow",
-          "setup": "No fresh signed JUP price on Base to follow"
+          "sym": "AAPL",
+          "side": "short",
+          "venue": "veranta",
+          "usd": 20.4,
+          "collateral": 20.4,
+          "market": "AAPL/USD",
+          "lev": 5,
+          "pairIndex": 82,
+          "tradeIndex": 0,
+          "entry": 344.66553,
+          "openTx": "0x6a1eabc11498b93f169f68811a93ab18ce0fb6c830e917ab7f2a5917dd09705a",
+          "fillTx": "0x6d838155f46dd62010ccb8878988d52ef80a2c695dffa9ad3dd6dcd1a9aebbae",
+          "priceUpdate": {
+            "txHash": "0x9402e2b8d0e92d0a5aa98a2abcae25e5047e3d465102d643ca8c9fbbcd18a473",
+            "block": 65868283,
+            "publishTime": 1796364030
+          },
+          "note": "follows the last signed move (300 s): fell 0.084%, so a short",
+          "follow": {
+            "newest": {
+              "txHash": "0x9402e2b8d0e92d0a5aa98a2abcae25e5047e3d465102d643ca8c9fbbcd18a473",
+              "block": 65868283,
+              "publishTime": 1796364030
+            },
+            "older": {
+              "txHash": "0x7ff678e1e594f99c3a4ed52205e0f40af6a96577caa150e1c8e19d4254655cad",
+              "block": 65866793,
+              "publishTime": 1796363729.8
+            },
+            "gapSec": 300.2
+          },
+          "closeTx": "0xa67a1b48feb31888ed8aa2d984d84d958269f8d8003cd2ef4099680b4b05b1d4",
+          "closeFillTx": "0xa55cb012e18172a90b82cef60d0bb01b277a99ce020f3f5db321c8d139d9205e",
+          "closePriceUpdate": {
+            "txHash": "0xe10365176586a7d4cb35963fd37205fc6444e319e1a8adb4568c891f76036d35",
+            "block": 65869779,
+            "publishTime": 1796364329
+          },
+          "exit": 344.82500000000005,
+          "payout": 20.34265,
+          "pnl": -0.05734999999999957
         }
       ],
-      "refused": [
+      "positions": [
         {
-          "sym": "JUP",
-          "side": "follow",
-          "setup": "No fresh signed JUP price on Base to follow"
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 82,
+          "tradeIndex": 0,
+          "collateral": 20.4,
+          "entry": 344.66553,
+          "side": "short",
+          "leverage": 5
         }
       ],
-      "reason": "at least one leg traded (No fresh signed JUP price on Base to follow)"
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 20.34265
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          97551,
+          97519,
+          96964,
+          96958
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
       "engine": "candle",
       "game": "body-or-wick",
-      "lineup": [
-        "SPCX",
-        "ANT",
-        "AMD",
-        "COIN",
-        "HOOD",
-        "PLTR",
-        "NFLX",
-        "AVGO",
-        "MU",
-        "INTC",
-        "NVDA",
-        "TSLA",
-        "AAPL",
-        "MSFT",
-        "AMZN",
-        "META",
-        "GOOGL",
-        "MSTR",
-        "SNDK"
-      ],
       "requested": [
         {
           "sym": "SPCX",
           "side": "follow"
         }
       ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 66024281,
+      "openPriceUpdate": {
+        "txHash": "0x8466bd3c362b36103ec65e5f3efa2f6cb4cb3997edf565843ed40b1013d42799",
+        "block": 66024292,
+        "publishTime": 1796395232
+      },
+      "closePriceUpdate": {
+        "txHash": "0x33fa5f85fdb536d6b2c1f41a50ff6dc5868cdcfcbe1089f8c8981d9941c1ee15",
+        "block": 66025796,
+        "publishTime": 1796395532.6
+      },
+      "forkTimestamp": 1796395233,
+      "run": "r3-candle-1796395726642",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
           "sym": "SPCX",
-          "side": "follow",
-          "setup": "No fresh signed SPCX price on Base to follow"
+          "side": "short",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 10,
+          "market": "SPCX/USD",
+          "lev": 2,
+          "pairIndex": 105,
+          "tradeIndex": 0,
+          "entry": 135.458872758,
+          "openTx": "0x1814ea1debfc1795348b98d08273803a6f3f16cbe9bc260de6cb19abb299a6f4",
+          "fillTx": "0x51d6d83c7084e9ac6d76e6b64e7e2283fb564e01a768a82a497c03d0881179c7",
+          "priceUpdate": {
+            "txHash": "0x8466bd3c362b36103ec65e5f3efa2f6cb4cb3997edf565843ed40b1013d42799",
+            "block": 66024292,
+            "publishTime": 1796395232
+          },
+          "note": "follows the last signed move (300 s): fell 0.483%, so a short",
+          "follow": {
+            "newest": {
+              "txHash": "0x8466bd3c362b36103ec65e5f3efa2f6cb4cb3997edf565843ed40b1013d42799",
+              "block": 66024292,
+              "publishTime": 1796395232
+            },
+            "older": {
+              "txHash": "0x7b235115adf7fd473140340c2a1108fbe319b45fe3b9879b791e83f096bb4df2",
+              "block": 66022803,
+              "publishTime": 1796394932.4
+            },
+            "gapSec": 299.6
+          },
+          "closeTx": "0x778eb8dbf1be3a297a1557aaa4cb03ed92648d2fece2a510701b4030af1e5e93",
+          "closeFillTx": "0x8a939650540307de8384540bc0da5c7a3e9cd3b89045744f3992282d56c43932",
+          "closePriceUpdate": {
+            "txHash": "0x33fa5f85fdb536d6b2c1f41a50ff6dc5868cdcfcbe1089f8c8981d9941c1ee15",
+            "block": 66025796,
+            "publishTime": 1796395532.6
+          },
+          "exit": 134.6446,
+          "payout": 10.118236,
+          "pnl": 0.11823599999999956
         }
       ],
-      "refused": [
+      "positions": [
         {
-          "sym": "SPCX",
-          "side": "follow",
-          "setup": "No fresh signed SPCX price on Base to follow"
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 105,
+          "tradeIndex": 0,
+          "collateral": 10,
+          "entry": 135.458872758,
+          "side": "short",
+          "leverage": 2
         }
       ],
-      "reason": "at least one leg traded (No fresh signed SPCX price on Base to follow)"
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 10.118236
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          38254,
+          37654,
+          37609,
+          37598
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      },
+      "rerunOf": "desk-e2e.stocks.json"
     },
     {
       "engine": "path",
       "game": "triple-path",
-      "lineup": [
-        "ONDO",
-        "HYPE",
-        "SUI",
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR",
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER"
-      ],
       "requested": [
         {
           "sym": "ONDO",
           "side": "short"
         }
       ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65868231,
+      "openPriceUpdate": {
+        "txHash": "0x24f1a3652858c2753f8e5a2466f19b5dcff860d1657e4fab84153bdf266d821f",
+        "block": 65868242,
+        "publishTime": 1796364022.4
+      },
+      "closePriceUpdate": {
+        "txHash": "0x8416fb293b67d10919f349e4ec3d7bc9874a7b669ad781846f86476c1335f5d4",
+        "block": 65869738,
+        "publishTime": 1796364321.4
+      },
+      "forkTimestamp": 1796364023,
+      "run": "r3-path-1796364676409",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
           "sym": "ONDO",
           "side": "short",
-          "setup": "No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+          "venue": "veranta",
+          "usd": 10.2,
+          "collateral": 10.154165,
+          "market": "ONDO/USD",
+          "lev": 10,
+          "pairIndex": 31,
+          "tradeIndex": 0,
+          "entry": 0.2592861688,
+          "openTx": "0xedb45e1d62b5e98d3bc3fe1436193013f8b67c7188716e678aa7f3f5c79439f2",
+          "fillTx": "0x99b3170ec977079284110beb03f71abed39b6cfc20820638c7009b08c2a314b1",
+          "priceUpdate": {
+            "txHash": "0x24f1a3652858c2753f8e5a2466f19b5dcff860d1657e4fab84153bdf266d821f",
+            "block": 65868242,
+            "publishTime": 1796364022.4
+          },
+          "closeTx": "0x2501e52bf741f589b66c25cd06e0303889feb716f85290ceaaa31168ba29a4bc",
+          "closeFillTx": "0x40bb45f8cff10512db784a8342acaedf9f31e368b7769a94f3cbfed889e80238",
+          "closePriceUpdate": {
+            "txHash": "0x8416fb293b67d10919f349e4ec3d7bc9874a7b669ad781846f86476c1335f5d4",
+            "block": 65869738,
+            "publishTime": 1796364321.4
+          },
+          "exit": 0.26060783,
+          "payout": 9.616088,
+          "pnl": -0.5839119999999998
         }
       ],
-      "refused": [
+      "positions": [
         {
-          "sym": "ONDO",
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 31,
+          "tradeIndex": 0,
+          "collateral": 10.154165,
+          "entry": 0.2592861688,
           "side": "short",
-          "setup": "No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+          "leverage": 10
         }
       ],
-      "reason": "at least one leg traded (No signed ONDO price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.616088
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          825,
+          683,
+          99810,
+          99763
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
       "engine": "sync",
       "game": "chip-sync",
-      "lineup": [
-        "NVDA",
-        "AMD"
-      ],
       "requested": [
         {
           "sym": "NVDA",
@@ -1768,79 +2882,525 @@
           "side": "follow"
         }
       ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65869766,
+      "openPriceUpdate": {
+        "txHash": "0xe10365176586a7d4cb35963fd37205fc6444e319e1a8adb4568c891f76036d35",
+        "block": 65869779,
+        "publishTime": 1796364329
+      },
+      "closePriceUpdate": {
+        "txHash": "0xc3994afc11a864d5ef8a20635a2ffdbadd799fbd2679c42f9e014466bed22663",
+        "block": 65871282,
+        "publishTime": 1796364629.2
+      },
+      "forkTimestamp": 1796364330,
+      "run": "r3-sync-1796364820434",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
           "sym": "NVDA",
-          "side": "follow",
-          "setup": "No fresh signed NVDA price on Base to follow"
+          "side": "long",
+          "venue": "veranta",
+          "usd": 20.4,
+          "collateral": 20.4,
+          "market": "NVDA/USD",
+          "lev": 5,
+          "pairIndex": 81,
+          "tradeIndex": 0,
+          "entry": 143.594347999,
+          "openTx": "0x7959866bbdcda70f6686c330eccee1d894dc44af1d6b6d25af8c810a03371241",
+          "fillTx": "0xcb58ee3f9f20a933df98c461f9e0f8161d5c1da5eb4f3fc203773d978ca542d0",
+          "priceUpdate": {
+            "txHash": "0xe10365176586a7d4cb35963fd37205fc6444e319e1a8adb4568c891f76036d35",
+            "block": 65869779,
+            "publishTime": 1796364329
+          },
+          "note": "follows the last signed move (299 s): rose 0.476%, so a long",
+          "follow": {
+            "newest": {
+              "txHash": "0xe10365176586a7d4cb35963fd37205fc6444e319e1a8adb4568c891f76036d35",
+              "block": 65869779,
+              "publishTime": 1796364329
+            },
+            "older": {
+              "txHash": "0x9402e2b8d0e92d0a5aa98a2abcae25e5047e3d465102d643ca8c9fbbcd18a473",
+              "block": 65868283,
+              "publishTime": 1796364029.6
+            },
+            "gapSec": 299.4
+          },
+          "closeTx": "0x244be8de06727f44ae051c42a62005246c4a797621309d6c0ea0c465a033d1c3",
+          "closeFillTx": "0xf19de5b875da1ae337e44633ce1931b9e7075c53763e390dc8b28291a81ac671",
+          "closePriceUpdate": {
+            "txHash": "0xc3994afc11a864d5ef8a20635a2ffdbadd799fbd2679c42f9e014466bed22663",
+            "block": 65871282,
+            "publishTime": 1796364629.2
+          },
+          "exit": 143.61,
+          "payout": 20.400864,
+          "pnl": 0.0008639999999999759
         },
         {
           "sym": "AMD",
-          "side": "follow",
-          "setup": "No fresh signed AMD price on Base to follow"
+          "side": "long",
+          "setup": "Veranta's AMD/USD market is closed right now"
         }
       ],
-      "refused": [
+      "positions": [
         {
-          "sym": "NVDA",
-          "side": "follow",
-          "setup": "No fresh signed NVDA price on Base to follow"
-        },
-        {
-          "sym": "AMD",
-          "side": "follow",
-          "setup": "No fresh signed AMD price on Base to follow"
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 81,
+          "tradeIndex": 0,
+          "collateral": 20.4,
+          "entry": 143.594347999,
+          "side": "long",
+          "leverage": 5
         }
       ],
-      "reason": "at least one leg traded (No fresh signed NVDA price on Base to follow; No fresh signed AMD price on Base to follow)"
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 20.400864
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          3374,
+          3250,
+          3168,
+          3134
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     },
     {
       "engine": "timer",
       "game": "time-bomb",
-      "lineup": [
-        "SUI",
-        "XRP",
-        "DOGE",
-        "BNB",
-        "AVAX",
-        "LINK",
-        "NEAR",
-        "TAO",
-        "ZEC",
-        "AERO",
-        "ENA",
-        "AAVE",
-        "RENDER",
-        "ONDO",
-        "HYPE"
-      ],
       "requested": [
         {
           "sym": "SUI",
           "side": "long"
         }
       ],
-      "opened": false,
-      "readBack": false,
-      "closed": false,
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65869726,
+      "openPriceUpdate": {
+        "txHash": "0x8416fb293b67d10919f349e4ec3d7bc9874a7b669ad781846f86476c1335f5d4",
+        "block": 65869738,
+        "publishTime": 1796364321.8
+      },
+      "closePriceUpdate": {
+        "txHash": "0x42026cbc85b7db4a6117c5d86b79d97c02da31e1532f79459374e42b9357a17c",
+        "block": 65871239,
+        "publishTime": 1796364622.2
+      },
+      "forkTimestamp": 1796364322,
+      "run": "r3-timer-1796364975636",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
       "legs": [
         {
           "sym": "SUI",
           "side": "long",
-          "setup": "No signed SUI price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.955477,
+          "market": "SUI/USD",
+          "lev": 11,
+          "pairIndex": 49,
+          "tradeIndex": 0,
+          "entry": 0.6357496786,
+          "openTx": "0x9b3df8f23df04d1ddbbb727c8e0944909beb8fb5252c72e08f410e48f77271a5",
+          "fillTx": "0x611a7cebbf34c18c0371ca874424ffe6040fb6754107017a08287c9a19460fc4",
+          "priceUpdate": {
+            "txHash": "0x8416fb293b67d10919f349e4ec3d7bc9874a7b669ad781846f86476c1335f5d4",
+            "block": 65869738,
+            "publishTime": 1796364321.8
+          },
+          "closeTx": "0xf8aa710db40b3afd1b8d8ccdac507e113625d8ec9ba91458a5407f3db8498508",
+          "closeFillTx": "0xf731f3a5e6e2b8e4ece7eb3a0f90c260007ceb1c043f13717adc5180006bac06",
+          "closePriceUpdate": {
+            "txHash": "0x42026cbc85b7db4a6117c5d86b79d97c02da31e1532f79459374e42b9357a17c",
+            "block": 65871239,
+            "publishTime": 1796364622.2
+          },
+          "exit": 0.63419543,
+          "payout": 9.661034,
+          "pnl": -0.3389659999999992
         }
       ],
-      "refused": [
+      "positions": [
         {
-          "sym": "SUI",
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 49,
+          "tradeIndex": 0,
+          "collateral": 9.955477,
+          "entry": 0.6357496786,
           "side": "long",
-          "setup": "No signed SUI price on Base in the last 10 s (waited 20 s), so Veranta can't fill"
+          "leverage": 11
         }
       ],
-      "reason": "at least one leg traded (No signed SUI price on Base in the last 10 s (waited 20 s), so Veranta can't fill)"
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 9.661034
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          5472,
+          5432,
+          4877,
+          4849
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "mirror-duel",
+      "game": "mirror-duel",
+      "requested": [
+        {
+          "sym": "ETH",
+          "side": "long"
+        },
+        {
+          "sym": "ETH",
+          "side": "short"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65881371,
+      "openPriceUpdate": {
+        "txHash": "0xf0ed24357c71e7d010519b4bdf9b117804e23b36c417170b68e254343302a90b",
+        "block": 65881375,
+        "publishTime": 1796366650
+      },
+      "closePriceUpdate": {
+        "txHash": "0xc4a6a6e95d8c63363fdc14bd14ca9b6b81b081a7aa814f817346543e1e36a110",
+        "block": 65881782,
+        "publishTime": 1796366730
+      },
+      "settlePriceUpdate": {
+        "txHash": "0x5d69594351a90fbf2289fc150b55fe125422a64d38361c977de20643fada4801",
+        "block": 65882445,
+        "publishTime": 1796366864
+      },
+      "forkTimestamp": 1796366649,
+      "run": "duel-31337-1",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 5,
+          "collateral": 4.9895,
+          "market": "ETH/USD",
+          "lev": 21,
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "entry": 1571.4864096776,
+          "openTx": "0x6baf9c3feaec019b6184d31ff41efc6f20c9c1264e643bd262c32180bb10d9d2",
+          "fillTx": "0xb4d5045b1f02ad600751a86613e5121622e2caa58dfc6fd89149eed439390adc",
+          "priceUpdate": {
+            "txHash": "0xf0ed24357c71e7d010519b4bdf9b117804e23b36c417170b68e254343302a90b",
+            "block": 65881375,
+            "publishTime": 1796366650
+          },
+          "closeTx": "0x4b56fc46edfc0fec83e55fbebd80533d43ea042dafc9153bc289dc2f77cd83ab",
+          "closeFillTx": "0x9485dc23e9de35d9f5cb0f553b806f00e733f6a6576cf9375a83ffd49b6590f0",
+          "closePriceUpdate": {
+            "txHash": "0x5d69594351a90fbf2289fc150b55fe125422a64d38361c977de20643fada4801",
+            "block": 65882445,
+            "publishTime": 1796366864
+          },
+          "exit": 1566.10415207,
+          "payout": 4.572982,
+          "pnl": -0.42701800000000034
+        },
+        {
+          "sym": "ETH",
+          "side": "short",
+          "venue": "veranta",
+          "usd": 5,
+          "collateral": 4.95275,
+          "market": "ETH/USD",
+          "lev": 21,
+          "pairIndex": 0,
+          "tradeIndex": 1,
+          "entry": 1571.1721438224,
+          "openTx": "0x4dd4922a49e2ef313429f85498dd237d99b52d59eabc55ce3161a31702e24bfa",
+          "fillTx": "0x7050fc85bb0f56c3a6ed004780391267e845f289089674f83f1401d05b9b92b3",
+          "priceUpdate": {
+            "txHash": "0xf0ed24357c71e7d010519b4bdf9b117804e23b36c417170b68e254343302a90b",
+            "block": 65881375,
+            "publishTime": 1796366650
+          },
+          "closeTx": "0x5c77b3a5c1d18d1a31c2939297ac43931abd0ff3b8ef97f1f0c2ed9ade8a3da3",
+          "closeFillTx": "0x0a51a19a9bab48dc648caf532cda17a8f1b6caf13d884618fcfe721d67ed6d29",
+          "closePriceUpdate": {
+            "txHash": "0x5d69594351a90fbf2289fc150b55fe125422a64d38361c977de20643fada4801",
+            "block": 65882445,
+            "publishTime": 1796366864
+          },
+          "exit": 1566.10415207,
+          "payout": 5.267532,
+          "pnl": 0.2675320000000001
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 4.9895,
+          "entry": 1571.4864096776,
+          "side": "long",
+          "leverage": 21
+        },
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 0,
+          "tradeIndex": 1,
+          "collateral": 4.95275,
+          "entry": 1571.1721438224,
+          "side": "short",
+          "leverage": 21
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 4.572982
+        },
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 5.267532
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          38155,
+          38122,
+          38054,
+          37564
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      },
+      "rerunOf": "desk-e2e.duel4.json"
+    },
+    {
+      "engine": "mirror-royale",
+      "game": "mirror-royale",
+      "requested": [
+        {
+          "sym": "ETH",
+          "side": "follow"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65872931,
+      "openPriceUpdate": {
+        "txHash": "0xc55bd58ab097dcf690cdc57946d64c1026d95660fdad4dd6384c453eba064a1d",
+        "block": 65872944,
+        "publishTime": 1796364962.6
+      },
+      "closePriceUpdate": {
+        "txHash": "0x7bb134cd6bd3c2f172f1246c6e0f3fcedd9f89be7064a58063785bed8461a29f",
+        "block": 65874280,
+        "publishTime": 1796365230.2
+      },
+      "forkTimestamp": 1796364963,
+      "run": "royale-31337-1",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 8,
+          "collateral": 7.9896,
+          "market": "ETH/USD",
+          "lev": 13,
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "entry": 1556.5458203281,
+          "openTx": "0x9c5441015a6d1f8dc46881f7d08d9bfd3e634ce1c26acea272abd63c49953794",
+          "fillTx": "0xd803d5f2491d8089237a13ca675864d111e7925635b1f80b7df9ea24f8e2f698",
+          "priceUpdate": {
+            "txHash": "0xc55bd58ab097dcf690cdc57946d64c1026d95660fdad4dd6384c453eba064a1d",
+            "block": 65872944,
+            "publishTime": 1796364962.6
+          },
+          "note": "follows the last signed move (333 s): rose 0.396%, so a long",
+          "follow": {
+            "newest": {
+              "txHash": "0xc55bd58ab097dcf690cdc57946d64c1026d95660fdad4dd6384c453eba064a1d",
+              "block": 65872944,
+              "publishTime": 1796364962.6
+            },
+            "older": {
+              "txHash": "0xc3994afc11a864d5ef8a20635a2ffdbadd799fbd2679c42f9e014466bed22663",
+              "block": 65871282,
+              "publishTime": 1796364630
+            },
+            "gapSec": 332.6
+          },
+          "closeTx": "0x8d4f984020883f5784e4d6865392b9fffda327494d4f1612f34fb78cbf40a141",
+          "closeFillTx": "0xd555c6d0750402f942a49443d37715b67a8a1d24ba23d5aefb7aea3bcbd8a764",
+          "closePriceUpdate": {
+            "txHash": "0x7bb134cd6bd3c2f172f1246c6e0f3fcedd9f89be7064a58063785bed8461a29f",
+            "block": 65874280,
+            "publishTime": 1796365230.2
+          },
+          "exit": 1555.51751199,
+          "payout": 7.863773,
+          "pnl": -0.13622699999999988
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 7.9896,
+          "entry": 1556.5458203281,
+          "side": "long",
+          "leverage": 13
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 7.863773
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          13969,
+          13923,
+          13795,
+          13770
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
+    },
+    {
+      "engine": "mirror-squad",
+      "game": "mirror-squad",
+      "requested": [
+        {
+          "sym": "ETH",
+          "side": "long"
+        }
+      ],
+      "opened": true,
+      "readBack": true,
+      "closed": true,
+      "pinnedBlock": 65874271,
+      "openPriceUpdate": {
+        "txHash": "0x7bb134cd6bd3c2f172f1246c6e0f3fcedd9f89be7064a58063785bed8461a29f",
+        "block": 65874280,
+        "publishTime": 1796365230.2
+      },
+      "closePriceUpdate": {
+        "txHash": "0x1c08580606366eecfb3bc15714b74f2446318a78d2a9901b80c753dd789fa559",
+        "block": 65874892,
+        "publishTime": 1796365353.2
+      },
+      "forkTimestamp": 1796365231,
+      "run": "squad-31337-2-0",
+      "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+      "legs": [
+        {
+          "sym": "ETH",
+          "side": "long",
+          "venue": "veranta",
+          "usd": 10,
+          "collateral": 9.987883,
+          "market": "ETH/USD",
+          "lev": 11,
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "entry": 1555.6730637411,
+          "openTx": "0x70ceee87ba3cafdd3fc819a7c965f8852fe7e378c1c08534af28b5e547615fd8",
+          "fillTx": "0x27bfee0ff43c33ae99e3ea0d3139fd75e7b414e670a7dc9c9456d9d2f98a4057",
+          "priceUpdate": {
+            "txHash": "0x7bb134cd6bd3c2f172f1246c6e0f3fcedd9f89be7064a58063785bed8461a29f",
+            "block": 65874280,
+            "publishTime": 1796365230.2
+          },
+          "closeTx": "0x2c9aac770055eff25f1cc9d23a43debb2794eeb6945331956e1849c6ba720e93",
+          "closeFillTx": "0x089a6834daa4ad456c5eafa1af6a93fd6f0ce40ed62026c085840e0536dc30f1",
+          "closePriceUpdate": {
+            "txHash": "0x1c08580606366eecfb3bc15714b74f2446318a78d2a9901b80c753dd789fa559",
+            "block": 65874892,
+            "publishTime": 1796365353.2
+          },
+          "exit": 1558.729614,
+          "payout": 10.144324,
+          "pnl": 0.14432399999999923
+        }
+      ],
+      "positions": [
+        {
+          "trader": "0x950350C56f097dc540D4fB39ECa5Ac9db77B69B4",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 9.987883,
+          "entry": 1555.6730637411,
+          "side": "long",
+          "leverage": 11
+        }
+      ],
+      "closedPositions": [
+        {
+          "trader": "0x0000000000000000000000000000000000000000",
+          "pairIndex": 0,
+          "tradeIndex": 0,
+          "collateral": 0,
+          "payout": 10.144324
+        }
+      ],
+      "cleanup": {
+        "stoppedPids": [
+          16903,
+          16900,
+          16885,
+          16879
+        ],
+        "forkStopped": true,
+        "lockReleased": true
+      }
     }
-  ]
+  ],
+  "runs": "One full run (all 35 cases), then failed cases rerun alone after harness fixes; a rerun record replaces its case only when it passed (rerunOf names the file)."
 }
