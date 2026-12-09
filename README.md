@@ -31,7 +31,7 @@ Video: _slot for the demo film (Nick records and posts it on X, tagging @buildon
 | Test counts and commands | [TESTING.md](TESTING.md) |
 | Self-judging on the event's rubric | [docs/JUDGE.md](docs/JUDGE.md) |
 
-## Status (Dec 1 2026)
+## Status (Dec 9 2026)
 
 - **Everything runs on a local fork of Base mainnet.** It uses real USDC, the real Pyth Pro verifier, real signed prices
   read from Base mainnet, the real Pyth Entropy contract, and real Uniswap pools for Coinbase's tokenized stocks.
@@ -45,9 +45,18 @@ Video: _slot for the demo film (Nick records and posts it on X, tagging @buildon
   (`node packages/relay/src/rehearse.ts`): the launch, the relay in mainnet mode, a settled coin clash, the squad pot,
   a background-trade round on each venue, and the sweep. [docs/MAINNET.md](docs/MAINNET.md) has every step;
   [docs/NICK.md](docs/NICK.md) is the short list of Nick's steps.
-- **Tests:** 34/34 contract tests on the fork (the squad pot included), 4/4 relay tests against the running stack (end to end plus the US
-  geofence), 37/37 background-trade tests in the Nov 29 run (one round per engine, read back from chain), and 4/4 social server tests.
-  [TESTING.md](TESTING.md) has the real counts and commands.
+- **Every game takes a real perp, proven per engine (Dec 4).**
+  - **Pinned forks:** each of the 32 engines' games opened a Veranta perp on its own market, read it back from Veranta's
+    TradingStorage and closed it, on a Base fork pinned at a genuine signed Pyth Pro update. So did the 1v1 clash,
+    Royale and squad-war mirrors: 32/32 engines and 3/3 mirrors ([docs/proof/desk-e2e.json](docs/proof/desk-e2e.json)).
+  - **Unsigned simulation:** all 153 games against Base mainnet archive state, in US market hours. 151/153 completed
+    the open, close and payout; the other 2 met Veranta's API answering 503 at that moment
+    ([docs/proof/mainnet-sim.json](docs/proof/mainnet-sim.json)).
+  - **Nick's run sheet:** each mainnet trade's button, cost and BaseScan landing place
+    ([docs/MAINNET-RUN.md](docs/MAINNET-RUN.md)).
+- **Tests:** 34/34 contract tests on the fork (the squad pot included), the relay suites against the running stack, and
+  4/4 social server tests. [TESTING.md](TESTING.md) has the dated counts, the commands, and the live-head tests that
+  fail when other apps' signed prices on Base pause.
 - **US players are blocked** from anything with real money (the event's rule). The relay refuses every money move
   from the US and its territories (HTTP 451), going by the proxy's country header (Cloudflare's CF-IPCountry). On
   mainnet it fails closed when no country is present. `/geo` tells the app, which shows why. The game copy and the
@@ -69,8 +78,9 @@ Each game sends its call to Clashy's trade router. On Base mainnet with `CLASHY_
 
 - **How it's wired:** the game kit's `begin(endsAt, legs)` (`app/src/games/kit/trade.ts`) for practice games; the
   keeper (`packages/relay/src/keeper.ts`) for on-chain games; the desk is `packages/relay/src/desk.ts`.
-- **Tests (Nov 29, on the Docker stack):** one round per engine, all 32 engines, each read back from chain; a duel and
-  a Royale mirrored by real Veranta perps ([TESTING.md](TESTING.md)).
+- **Proof (Dec 4):** each engine's game, on its own market, on a fork pinned at a genuine signed price: 32/32 engines and
+  3/3 on-chain mirrors opened, read back and closed ([docs/proof/desk-e2e.json](docs/proof/desk-e2e.json)). Per-engine
+  scores with stills are in [docs/JUDGE-DEC3.md](docs/JUDGE-DEC3.md).
 - **On the fork:** Veranta's operator doesn't fill orders on a fork, so the desk sends the operator's own fill with a
   real signed Pyth price posted on Base seconds earlier. On mainnet it waits for Veranta's operator.
 - **Mainnet player mode:** no desk key is needed. Contracts must be deployed and Nick must connect a funded Base wallet; every open and close needs his signature. See [the generated run sheet](docs/MAINNET-RUN.md) and [unsigned live proof](docs/proof/mainnet-sim.json). The legacy live desk remains BLOCKED on its funded wallet and Nick's go. Each leg takes its even share of the $10 base budget or its market minimum, whichever is larger, within `CLASHY_DESK_MAX_USD` (default $25) per round and $100 per wallet per day. Legs beyond the hard maximum are explicitly not traded. Collateral returns at close with P&L and fees applied.
