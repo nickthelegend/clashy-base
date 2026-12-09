@@ -90,7 +90,9 @@ Each game sends its call to Clashy's trade router. On Base mainnet with `CLASHY_
 - **Mainnet player mode:** no desk key is needed. Contracts must be deployed and Nick must connect a funded Base wallet; every open and close needs his signature. See [the generated run sheet](docs/MAINNET-RUN.md) and [unsigned live proof](docs/proof/mainnet-sim.json). The legacy live desk remains BLOCKED on its funded wallet and Nick's go. Each leg takes its even share of the $10 base budget or its market minimum, whichever is larger, within `CLASHY_DESK_MAX_USD` (default $25) per round and $100 per wallet per day. Legs beyond the hard maximum are explicitly not traded. Collateral returns at close with P&L and fees applied.
 - **Not used: Limitless.** Its questions run for hours or days, so none settles with a round.
 
-## Built on Base (Nov 29)
+## Built on Base (re-checked Dec 9)
+
+`base.test.ts` (Builder Code suffix, x402, Basenames) and `base-account.test.ts` pass 2/2 each on the Dec 9 fork run ([TESTING.md](TESTING.md)).
 
 | Base piece | What Clashy does with it | Where | Status |
 |---|---|---|---|
