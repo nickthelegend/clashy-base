@@ -1,0 +1,498 @@
+[
+ {
+  "path": "/games/hot-streak",
+  "file": "g-streak-hot-streak",
+  "url": "http://127.0.0.1:8082/games/hot-streak",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/meme-sprint",
+  "file": "g-race-meme-sprint",
+  "url": "http://127.0.0.1:8082/games/meme-sprint",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/rug-radar",
+  "file": "g-cashout-rug-radar",
+  "url": "http://127.0.0.1:8082/games/rug-radar",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/peak-tap",
+  "file": "g-snipe-peak-tap",
+  "url": "http://127.0.0.1:8082/games/peak-tap",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/meme-mix",
+  "file": "g-draft-meme-mix",
+  "url": "http://127.0.0.1:8082/games/meme-mix",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/meme-podium",
+  "file": "g-podium-meme-podium",
+  "url": "http://127.0.0.1:8082/games/meme-podium",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/vol-volley",
+  "file": "g-range-vol-volley",
+  "url": "http://127.0.0.1:8082/games/vol-volley",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/cap-clash",
+  "file": "g-compare-cap-clash",
+  "url": "http://127.0.0.1:8082/games/cap-clash",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/cap-or-no-cap",
+  "file": "g-capguess-cap-or-no-cap",
+  "url": "http://127.0.0.1:8082/games/cap-or-no-cap",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/pump-or-dump",
+  "file": "g-updown-pump-or-dump",
+  "url": "http://127.0.0.1:8082/games/pump-or-dump",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/moon-touch",
+  "file": "g-touch-moon-touch",
+  "url": "http://127.0.0.1:8082/games/moon-touch",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/dump-dodge",
+  "file": "g-survive-dump-dodge",
+  "url": "http://127.0.0.1:8082/games/dump-dodge",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/meme-madness",
+  "file": "g-bracket-meme-madness",
+  "url": "http://127.0.0.1:8082/games/meme-madness",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/last-meme",
+  "file": "g-elim-last-meme",
+  "url": "http://127.0.0.1:8082/games/last-meme",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/knockout",
+  "file": "g-ko-knockout",
+  "url": "http://127.0.0.1:8082/games/knockout",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/pyramid",
+  "file": "g-addonce-pyramid",
+  "url": "http://127.0.0.1:8082/games/pyramid",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/flip",
+  "file": "g-flip-flip",
+  "url": "http://127.0.0.1:8082/games/flip",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/leader-lag",
+  "file": "g-leader-leader-lag",
+  "url": "http://127.0.0.1:8082/games/leader-lag",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/close-auction",
+  "file": "g-guess-close-auction",
+  "url": "http://127.0.0.1:8082/games/close-auction",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/big-tech-royale",
+  "file": "g-royale-big-tech-royale",
+  "url": "http://127.0.0.1:8082/games/big-tech-royale",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/price-bingo",
+  "file": "g-bingo-price-bingo",
+  "url": "http://127.0.0.1:8082/games/price-bingo",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/tap-grid",
+  "file": "g-tapgrid-tap-grid",
+  "url": "http://127.0.0.1:8082/games/tap-grid",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/more-or-less",
+  "file": "g-picks-more-or-less",
+  "url": "http://127.0.0.1:8082/games/more-or-less",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/price-tower",
+  "file": "g-tower-price-tower",
+  "url": "http://127.0.0.1:8082/games/price-tower",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/move-roulette",
+  "file": "g-roulette-move-roulette",
+  "url": "http://127.0.0.1:8082/games/move-roulette",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/rewind",
+  "file": "g-rewind-rewind",
+  "url": "http://127.0.0.1:8082/games/rewind",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/meme-lineup",
+  "file": "g-whochart-meme-lineup",
+  "url": "http://127.0.0.1:8082/games/meme-lineup",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/candle-call",
+  "file": "g-candle-candle-call",
+  "url": "http://127.0.0.1:8082/games/candle-call",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/path-pick",
+  "file": "g-path-path-pick",
+  "url": "http://127.0.0.1:8082/games/path-pick",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/in-sync",
+  "file": "g-sync-in-sync",
+  "url": "http://127.0.0.1:8082/games/in-sync",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/meme-timer",
+  "file": "g-timer-meme-timer",
+  "url": "http://127.0.0.1:8082/games/meme-timer",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games/red-mines",
+  "file": "g-mines-red-mines",
+  "url": "http://127.0.0.1:8082/games/red-mines",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/",
+  "file": "s375_",
+  "url": "http://127.0.0.1:8082/welcome?step=name",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/arena",
+  "file": "s375_arena",
+  "url": "http://127.0.0.1:8082/arena",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/clans",
+  "file": "s375_clans",
+  "url": "http://127.0.0.1:8082/clans",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/chats",
+  "file": "s375_chats",
+  "url": "http://127.0.0.1:8082/chats",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/profile",
+  "file": "s375_profile",
+  "url": "http://127.0.0.1:8082/profile",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games",
+  "file": "s375_games",
+  "url": "http://127.0.0.1:8082/games",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/practice",
+  "file": "s375_practice",
+  "url": "http://127.0.0.1:8082/practice",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/leaderboard",
+  "file": "s375_leaderboard",
+  "url": "http://127.0.0.1:8082/leaderboard",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/wallet",
+  "file": "s375_wallet",
+  "url": "http://127.0.0.1:8082/wallet",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/portfolio",
+  "file": "s375_portfolio",
+  "url": "http://127.0.0.1:8082/portfolio",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/onchain",
+  "file": "s375_onchain",
+  "url": "http://127.0.0.1:8082/onchain",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/onchain-royale",
+  "file": "s375_onchain-royale",
+  "url": "http://127.0.0.1:8082/onchain-royale",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/onchain-clan",
+  "file": "s375_onchain-clan",
+  "url": "http://127.0.0.1:8082/onchain-clan",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/stash",
+  "file": "s375_stash",
+  "url": "http://127.0.0.1:8082/stash",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/cup",
+  "file": "s375_cup",
+  "url": "http://127.0.0.1:8082/cup",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/clash",
+  "file": "s375_clash",
+  "url": "http://127.0.0.1:8082/clash",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/squads/discover",
+  "file": "s375_squads_discover",
+  "url": "http://127.0.0.1:8082/squads/discover",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/search",
+  "file": "s375_search",
+  "url": "http://127.0.0.1:8082/search",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/inbox",
+  "file": "s375_inbox",
+  "url": "http://127.0.0.1:8082/inbox",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/settings",
+  "file": "s375_settings",
+  "url": "http://127.0.0.1:8082/settings",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/help",
+  "file": "s375_help",
+  "url": "http://127.0.0.1:8082/help",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/stickers",
+  "file": "s375_stickers",
+  "url": "http://127.0.0.1:8082/stickers",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/edit-profile",
+  "file": "s375_edit-profile",
+  "url": "http://127.0.0.1:8082/edit-profile",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/clan-chat",
+  "file": "s375_clan-chat",
+  "url": "http://127.0.0.1:8082/clan-chat",
+  "overflow": false,
+  "errors": [
+   "AbortError: The play() request was interrupted because the media was removed from the document. https://goo.gl/LdLk22",
+   "AbortError: The play() request was interrupted because the media was removed from the document. https://goo.gl/LdLk22",
+   "AbortError: The play() request was interrupted because the media was removed from the document. https://goo.gl/LdLk22",
+   "AbortError: The play() request was interrupted because the media was removed from the document. https://goo.gl/LdLk22",
+   "AbortError: The play() request was interrupted because the media was removed from the document. https://goo.gl/LdLk22"
+  ]
+ },
+ {
+  "path": "/welcome",
+  "file": "s375_welcome",
+  "url": "http://127.0.0.1:8082/welcome",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/legal/terms",
+  "file": "s375_legal_terms",
+  "url": "http://127.0.0.1:8082/legal/terms",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/",
+  "file": "s1440_",
+  "url": "http://127.0.0.1:8082/welcome?step=name",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/arena",
+  "file": "s1440_arena",
+  "url": "http://127.0.0.1:8082/arena",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/clans",
+  "file": "s1440_clans",
+  "url": "http://127.0.0.1:8082/clans",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/chats",
+  "file": "s1440_chats",
+  "url": "http://127.0.0.1:8082/chats",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/profile",
+  "file": "s1440_profile",
+  "url": "http://127.0.0.1:8082/profile",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/games",
+  "file": "s1440_games",
+  "url": "http://127.0.0.1:8082/games",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/practice",
+  "file": "s1440_practice",
+  "url": "http://127.0.0.1:8082/practice",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/leaderboard",
+  "file": "s1440_leaderboard",
+  "url": "http://127.0.0.1:8082/leaderboard",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/wallet",
+  "file": "s1440_wallet",
+  "url": "http://127.0.0.1:8082/wallet",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/portfolio",
+  "file": "s1440_portfolio",
+  "url": "http://127.0.0.1:8082/portfolio",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/onchain",
+  "file": "s1440_onchain",
+  "url": "http://127.0.0.1:8082/onchain",
+  "overflow": false,
+  "errors": []
+ },
+ {
+  "path": "/onchain-royale",
+  "file": "s1440_onchain-royale",
+  "url": "http://127.0.0.1:8082/onchain-royale",
+  "overflow": false,
+  "errors": []
+ }
+]
