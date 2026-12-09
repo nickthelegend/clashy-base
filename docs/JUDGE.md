@@ -16,6 +16,22 @@ Base's own announcement (X thread, Nov 5 2026: x.com/base/status/211828238443702
 The Official Rules (§7) weight criteria equally unless the Quest Page sets other weights. The Quest Page doesn't list
 them, so the 50/25/25 split is Base's announcement, not rule text. §13: manipulating traction metrics disqualifies.
 
+## Score on Dec 9 (still before mainnet)
+
+| Criterion | Score | Why |
+|---|---|---|
+| Traction (50%) | **0/10** | Still no mainnet deploy, so there is no on-chain usage to verify. It waits on one funded address (0.015 ETH + 50 USDC) and Nick's go; `golive.ts check` reads 9 pass, 2 warn, 7 blocked (keys and treasury), 0 fail at Base block 68,261,769 |
+| Product (25%) | **8.5/10** | Up from 8. Every one of the 32 engines' games is now proven to open, read back and close a real Veranta perp on its own market, on forks pinned at genuine signed prices (32/32, plus the 3 on-chain mirrors). All 153 games were simulated unsigned against Base mainnet (151/153; 2 hit a Veranta API 503). Every engine and screen was judged with a still and fixed to 8 or more except Stash (7.5). See [JUDGE-DEC3.md](JUDGE-DEC3.md) |
+| Build in public (25%) | **3/10** | The public repo has dated commits. The Dec 10–12 posts are drafted with a proof file each ([X-POSTS.md](X-POSTS.md)), but nothing is posted; posting is Nick's |
+| **Weighted** | **~2.9/10** | Traction is half the score and starts at the deploy. Product is near its ceiling before mainnet |
+
+**What moves it, in order:**
+1. **Nick funds the deployer and says go (traction).** Then `golive.ts deploy` and the hosted app. Even a few days of
+   real clashes are verifiable on chain through `/stats`.
+2. **Nick posts the three drafts and the film (build in public).** Each post carries a real still or proof.
+3. **Product, the last half point:** sign one perp per engine family on mainnet from `MAINNET-RUN.md`, so the film
+   shows BaseScan links rather than fork blocks.
+
 ## Score today (Dec 1, before mainnet)
 
 | Criterion | Score | Why |
