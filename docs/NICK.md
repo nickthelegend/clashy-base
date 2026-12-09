@@ -53,6 +53,7 @@ the repo root.
 8. **Real-money play** (your go): set `CLASHY_REAL_MONEY=1` in the VM’s `.env` and rerun the Compose command in step 6, then play the first $1 clash with a
    friend from outside the US.
 9. **Submit by Dec 12, 23:59 UTC:**
+   - post the drafts in [X-POSTS.md](X-POSTS.md) on Dec 10, 11 and 12, each with its still (build in public is 25% of the score);
    - post the demo video on X tagging **@buildonbase**;
    - fill in the form with the X post link and the track (draft: `HACKATHON_SUBMISSION_FORM.md`).
 10. **Sign the proof trades** (optional, for real BaseScan links in the film): [docs/MAINNET-RUN.md](MAINNET-RUN.md)
