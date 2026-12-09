@@ -28,6 +28,10 @@ Video: _slot for the demo film (Nick records and posts it on X, tagging @buildon
 | Every launch transaction (deploy, hand-out, sweep) | `docs/proof/mainnet.json`, written by the launch command |
 | The launch, dry-run on a fork of Base mainnet answering as chain 8453 | [docs/proof/mainnet-dryrun.json](docs/proof/mainnet-dryrun.json) |
 | The read-only preflight against Base mainnet (Nov 29) | [docs/proof/mainnet-preflight.txt](docs/proof/mainnet-preflight.txt) |
+| A real perp behind every engine's game: opened, read back and closed on forks pinned at genuine signed prices (32/32 + 3 mirrors) | [docs/proof/desk-e2e.json](docs/proof/desk-e2e.json) |
+| All 153 games simulated unsigned against Base mainnet state (151/153) | [docs/proof/mainnet-sim.json](docs/proof/mainnet-sim.json) |
+| Nick's player-signed mainnet run: button, cost and BaseScan landing per trade | [docs/MAINNET-RUN.md](docs/MAINNET-RUN.md) |
+| Every engine and screen judged with a still | [docs/JUDGE-DEC3.md](docs/JUDGE-DEC3.md), stills in `docs/judge/dec4/` |
 | Test counts and commands | [TESTING.md](TESTING.md) |
 | Self-judging on the event's rubric | [docs/JUDGE.md](docs/JUDGE.md) |
 
