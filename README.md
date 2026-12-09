@@ -215,6 +215,7 @@ Each price carries its source. A market with no real book on Base says so, and C
 | Pyth Pro API key (free Pyth Terminal account) | The relay fetches its own signed prices every second. Without one, games wait on prices other Base apps post; those usually come several a second but pause at times (the rehearsal waited 123 s), and a 15 s window that falls in a gap refunds the game. Also opens coins beyond those posted on Base (TSLA, Base memes) |
 | Privy app id and origins | Email/Google sign-in. Until then: a browser wallet on Base (Coinbase Wallet, MetaMask), or the device test wallet on the fork |
 | A server and DNS | Hosting the relay, keeper and social server |
+| A Base archive RPC with a key (`BASE_RPC_URL`) | Forks and the pinned-fork proofs: the free public node began refusing archive reads without a personal token on Dec 9. Mainnet itself doesn't need archive reads |
 | A Builder Code (Base Dashboard) | `CLASHY_BUILDER_CODE` / `EXPO_PUBLIC_CLASHY_BUILDER_CODE`: attribution on every transaction |
 | A CDP Paymaster URL (CDP account) | `EXPO_PUBLIC_CDP_PAYMASTER_URL`: gasless play for Base Account players |
 | Nick's go | Mainnet (`CLASHY_MAINNET=1`), background trades on mainnet (`CLASHY_DESK_LIVE=1`), real-money play (geofenced), any token |
