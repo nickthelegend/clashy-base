@@ -9,8 +9,9 @@ clients, stub RPCs or fake prices:
 
 ## Dec 9 2026 · round 3
 
-Every count below is from a run on Dec 9, except the rows marked Dec 4. Chain tests used a live-head Base fork, under
-the machine's chain lock; the lock was freed afterwards.
+Every count below is from a run on Dec 9, except the desk-on-pinned-forks row (Dec 4). Chain tests used a live-head
+Base fork under the machine's chain lock, in two windows (19:04–20:08 and 20:29–21:03 UTC), and the lock was freed
+after each.
 
 **The headline proofs:**
 - **Every engine's game takes a real perp (Dec 4).** 32/32 engines and 3/3 on-chain mirrors opened a Veranta perp,
@@ -42,10 +43,11 @@ the machine's chain lock; the lock was freed afterwards.
 | `trade-status.test.ts` | 2 | 0 | Dec 9 | |
 | `base-account.test.ts` | 2 | 0 | Dec 9 | |
 | `base.test.ts` | 2 | 0 | Dec 9 | x402 with a placeholder Builder Code on the fork; Basenames from Base mainnet records |
-| `desk-policy.test.ts` | 3 | 1 | Dec 9 | The stock-long test failed after 176 s. On Dec 4 it failed because AAPL had no fresh signed price; on Dec 9 the run was stopped to free the chain lock before its error was printed |
-| `follow`, `geo`, `mkt`, `operator`, `play-access` | 10 | 0 | Dec 4 | Not rerun on Dec 9 (the chain lock was needed by other projects) |
-| `player-desk.test.ts` | 3 | 1 | Dec 4 | ETH's signed price was too old |
-| `e2e.test.ts` | 0 | 3 | Dec 4 | ETH updates came 30–220 s apart |
+| `desk-policy.test.ts` | 3 | 1 | Dec 9 | The stock long: "No signed AAPL price on Base in the last 10 s (waited 75 s), so Veranta can't fill" |
+| `e2e.test.ts` | 3 | 0 | Dec 9 | Was 0/3 on Dec 4, when ETH's signed updates came 30–220 s apart |
+| `follow`, `geo`, `operator`, `play-access` | 7 | 0 | Dec 9 | |
+| `mkt.test.ts` | 2 | 1 | Dec 9 | CASHCAT's price: DexScreener itself answered 502 through the cache |
+| `player-desk.test.ts` | 3 | 1 | Dec 9 | The fork's upstream (`base-rpc.publicnode.com`) began refusing archive reads ("Archive requests require a personal token"), so a receipt lookup on the fork failed. The fork needs an archive RPC with a key; see below |
 
 **Why the live-head failures happen:**
 - The live-head tests that fail need an ETH or AAPL price signed less than 10 s earlier.
@@ -53,6 +55,18 @@ the machine's chain lock; the lock was freed afterwards.
   post on Base.
 - On Dec 9 most feeds on that tape were about 4 minutes old.
 - The pinned-fork proofs above don't depend on this: each is pinned at a block with a genuine update.
+
+**Two outside services limited the Dec 9 run:**
+- **The fork's upstream RPC:** `base-rpc.publicnode.com` started requiring a personal token for archive reads during
+  the run.
+  - A live-head fork reads recent state, which mostly still works. Pinned forks and older receipts need archive reads.
+  - Before the next pinned-fork run or the film, set `BASE_RPC_URL` to an archive RPC with a key. That key is
+    BLOCKED on Nick.
+- **GeckoTerminal's free API:** it rate-limits by IP. On Dec 9 this machine's IP was shared with other projects' apps,
+  and GeckoTerminal answered 429 after a handful of calls.
+  - So the candle-replay games (Tape Rewind, Ticker Detective) showed their honest "rate limiting" error instead of a
+    round.
+  - The relay caches and budgets these reads (25 a minute) and backs off on a 429. A hosted server has its own IP.
 
 **Commands:**
 - Pinned forks: `node --test packages/relay/test/desk.test.ts`.
