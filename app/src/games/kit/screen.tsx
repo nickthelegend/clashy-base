@@ -2,7 +2,7 @@
 // grid card, badges, the practice balance pill, category chips, the "jump back in" chip, a game's hero, the
 // market-closed banner, the How to play sheet and the result card with its receipt. A new games screen (a weekly cup,
 // a squad games page) is put together from these.
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
@@ -180,6 +180,27 @@ export function MarketClosedBanner({ def, style }: { def: Pick<GameDef, 'pool'>;
   const f = useFeed();
   if (!isStocky(def, f.markets) || usMarketOpen()) return null;
   return <View style={style}><WarnBanner text="The US market is closed. Stocks barely move until it opens at 9:30 New York time." /></View>;
+}
+
+/** Shown when fewer of a game's markets have a fresh price than one round needs, for a while, so a game that waits says why it waits
+ *  (without Clashy's own Pyth Pro feed, gold, oil and FX arrive only when other apps post them on Base). */
+export function StalePricesBanner({ def, style }: { def: Pick<GameDef, 'pool' | 'p'>; style?: StyleProp<ViewStyle> }) {
+  const f = useFeed();
+  const pool = poolOf(def.pool as PoolKey | readonly string[], f.markets);
+  // the markets one round needs: the engine's n where it has one, else one
+  const need = Math.min(pool.length, typeof def.p?.n === 'number' ? def.p.n : 1);
+  const short = pool.length > 0 && pool.filter((s) => f.fresh(s)).length < need;
+  const since = useRef<number | null>(null);
+  const [, tick] = useState(0);
+  if (!short) since.current = null; else if (since.current === null) since.current = Date.now();
+  const waited = since.current !== null && Date.now() - since.current >= 15_000;
+  useEffect(() => {
+    if (!short || waited) return;
+    const t = setTimeout(() => tick((n) => n + 1), 15_000 - (Date.now() - (since.current ?? Date.now())));
+    return () => clearTimeout(t);
+  }, [short, waited]);
+  if (!waited || (isStocky(def, f.markets) && !usMarketOpen())) return null;
+  return <View style={style}><WarnBanner text="This game's markets have no fresh price right now (Clashy only plays on prices under 8 seconds old). It starts the moment they're back." /></View>;
 }
 
 /** How to play: the three numbered lines from the catalog and who you're up against. */

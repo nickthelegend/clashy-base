@@ -15,7 +15,7 @@ import { deskClose, deskOpen, type DeskRun } from '@/chain/desk';
 import { GAMES } from '@/games/catalog';
 import { ENGINES } from '@/games/engines';
 import { useFeed, useInfo } from '@/games/feed';
-import { GameHero, MarketClosedBanner, NO_TRADE, ResultCard, RulesSheet, StakeRow, TradeCard, type GameApi, type Leg, type Line, type Phase, type TradeState } from '@/games/kit';
+import { GameHero, MarketClosedBanner, NO_TRADE, StalePricesBanner, ResultCard, RulesSheet, StakeRow, TradeCard, type GameApi, type Leg, type Line, type Phase, type TradeState } from '@/games/kit';
 import { TourScroll, TourTarget, useScreenTour, useTourScroll } from '@/tour';
 import { BackBtn, ErrorLine, Pending, Row, Txt } from '@/ui/kit';
 import { useDeskColumn } from '@/ui/layout';
@@ -159,6 +159,7 @@ export default function GameScreen() {
         </TourTarget>
 
         <MarketClosedBanner def={def} style={{ marginTop: 10 }} />
+        {phase === 'setup' ? <StalePricesBanner def={def} style={{ marginTop: 10 }} /> : null}
         <View style={{ marginTop: 16 }}>
           {!pr.ready ? <Txt v="small">Loading your practice balance…</Txt> : <Engine key={round} g={api} />}
         </View>
