@@ -20,7 +20,7 @@ import { ErrorLine, Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
 import { TourTarget } from '@/tour';
 import {
-  BotSays, CandleChart, Choice, GT, Go, Logo, Note, Panel, Pill, PotBar, Sides, Slider, Waiting, candleSyms, candleTime, clampInt, fmtX, mktLine,
+  BotSays, CandleChart, Choice, GT, Go, Logo, Note, Panel, Pill, PotBar, Sides, Slider, Waiting, candleSyms, candleTime, hasCandles, clampInt, fmtX, mktLine,
   nameOf, pNum, pStr, pick, poolList, tickerOf, useGameCandles, type CandleTf, type GCandle, type GameApi, type Line, type Window,
 } from '../kit';
 
@@ -76,7 +76,7 @@ function windowsOf(data: Record<string, GCandle[]>, syms: string[], tf: CandleTf
 
 /** The candidate markets and their candles; `more` loads markets the round hasn't tried yet. */
 function useCandidates(g: GameApi, tf: CandleTf, k: number) {
-  const pool = poolList(g.def.pool, g.feed.markets);
+  const pool = poolList(g.def.pool, g.feed.markets).filter(hasCandles);
   const [syms, setSyms] = useState<string[]>(() => candleSyms(pool, k).sort());
   const tried = useRef<Set<string>>(new Set(syms));
   // Veranta's catalog arrives after the first render: deal the first set once the pool has markets

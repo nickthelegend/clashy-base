@@ -14,7 +14,7 @@ import { ErrorLine, Row, Txt } from '@/ui/kit';
 import { C, FONT } from '@/ui/tokens';
 import { TourTarget } from '@/tour';
 import {
-  CandleChart, GS, GT, Logo, Panel, Pill, PotBar, Waiting, clampInt, fmtX, mktLine, nameOf, pNum, pStr, pick, poolList, sample, tickerOf,
+  CandleChart, GS, GT, Logo, Panel, Pill, PotBar, Waiting, clampInt, fmtX, hasCandles, mktLine, nameOf, pNum, pStr, pick, poolList, sample, tickerOf,
   useGameCandles, type CandleTf, type GCandle, type GameApi, type Line,
 } from '../kit';
 
@@ -34,7 +34,7 @@ export default function WhoChart({ g }: { g: GameApi }) {
   const choices = clampInt(def.p?.choices, 2, 6, 4);
   const n = clampInt(def.p?.candles, 20, 120, 60);
   const step = pNum(g, 'step', 2.5) > 1 ? pNum(g, 'step', 2.5) : 2.5;
-  const pool = poolList(def.pool, g.feed.markets);
+  const pool = poolList(def.pool, g.feed.markets).filter(hasCandles);
   const load = Math.min(pool.length, choices + 2); // a couple spare, in case some don't load or sit flat
   const recent = useRef<string[]>([]);
   /** A new set of markets: ones not in the last set first, then the rest, recent answers last. */

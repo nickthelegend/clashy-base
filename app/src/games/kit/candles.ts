@@ -75,6 +75,8 @@ export function useGameCandles(syms: readonly string[] | null, tf: CandleTf, n =
 }
 
 /** `k` random symbols from a pool, for a candle game that needs a few markets. */
-export const candleSyms = (pool: readonly string[], k: number) => sample(pool, Math.min(k, pool.length));
+/** Stocks, indexes, commodities and FX have candles only as a Coinbase stock token on Base; coins have Coinbase's. */
+export const hasCandles = (sym: string) => !NOT_COIN.has(sym) || !!stockToken(sym);
+export const candleSyms = (pool: readonly string[], k: number) => { const ok = pool.filter(hasCandles); return sample(ok, Math.min(k, ok.length)); };
 /** A candle's time as "2:41 PM". */
 export const candleTime = (t: number) => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
