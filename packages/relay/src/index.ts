@@ -258,8 +258,10 @@ async function x402Tape(req: IncomingMessage, res: ServerResponse) {
 }
 
 // ------------------------------------------------------------------ http
+/** Marks this process's answers, so the start-up check below can tell it apart from another server on the same port. */
+const INSTANCE = `${process.pid}-${Date.now()}`;
 function send(res: ServerResponse, status: number, body: unknown, type = 'application/json') {
-  res.writeHead(status, { 'content-type': type, 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization, x-payment' });
+  res.writeHead(status, { 'content-type': type, 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type, authorization, x-payment', 'x-clashy-relay': INSTANCE });
   res.end(typeof body === 'string' ? body : JSON.stringify(body, (_, v) => (typeof v === 'bigint' ? v.toString() : v)));
 }
 async function readBody(req: IncomingMessage) {
@@ -331,7 +333,16 @@ createServer(async (req, res) => {
     if (status >= 500) log(`error ${url.pathname}: ${(e as Error).message.split('\n')[0]}`);
     send(res, status, { error: (e as Error).message.split('\n')[0] });
   }
-}).listen(PORT, () => log(`Clashy relay on :${PORT} · ${IS_FORK ? 'Base mainnet fork' : 'Base mainnet'} ${RPC} · tape from ${UPSTREAM}`));
+}).listen(PORT, () => {
+  log(`Clashy relay on :${PORT} · ${IS_FORK ? 'Base mainnet fork' : 'Base mainnet'} ${RPC} · tape from ${UPSTREAM}`);
+  // Listening on every address can succeed while another process holds 127.0.0.1 on the same port (macOS allows both),
+  // and then the app on this machine quietly talks to that other server. Check that loopback reaches this process.
+  fetch(`http://127.0.0.1:${PORT}/geo`).then((r) => {
+    if (r.headers.get('x-clashy-relay') === INSTANCE) return;
+    log(`Port ${PORT} on 127.0.0.1 belongs to another process, so local apps would reach it instead of this relay. Stop it, or set CLASHY_RELAY_PORT.`);
+    process.exit(1);
+  }).catch(() => {});
+});
 
 runTape(UPSTREAM, { log, forkRpc: IS_FORK ? RPC : undefined });
 // With a Pyth Pro API key, the relay also fetches its own signed updates (no waiting on other Base apps to post one)
