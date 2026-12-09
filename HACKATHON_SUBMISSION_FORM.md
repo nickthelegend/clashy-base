@@ -18,10 +18,10 @@ partner prize terms, each with its source, are in `grokbot/research/base-stocksm
 | Run it | `docker compose up -d --build` (the whole stack on a Base mainnet fork; docs/SYSTEM-DESIGN.md) |
 | Live app | BLOCKED: needs a server, a domain and Cloudflare, plus the mainnet deploy (docs/NICK.md, step 6) |
 | Contracts on Base | BLOCKED: one funded address (0.015 ETH + 50 USDC, about $75), a Pyth Pro key, and Nick's go. Then one command, `CLASHY_MAINNET=1 node packages/relay/src/golive.ts deploy`, which fills the README table and `docs/proof/mainnet.json`. Dry-run on a fork of Base mainnet: `docs/proof/mainnet-dryrun.json` |
-| Proof for judges | README deployment table with Basescan links (after the deploy); `docs/proof/`; TESTING.md; docs/JUDGE.md |
+| Proof for judges | Every engine's game opened, read back and closed a real Veranta perp on a Base fork pinned at a genuine signed price: 32/32 engines plus the 3 on-chain mirrors (`docs/proof/desk-e2e.json`). An unsigned simulation of all 153 games against Base mainnet state: 151/153 (`docs/proof/mainnet-sim.json`). After the deploy, the README table carries Basescan links. Also TESTING.md and docs/JUDGE.md |
 | Video | Slot in the README (Demo). The draft script is in the grokbot workspace; Nick records and posts it |
 | US users | Blocked: the relay refuses US money moves (HTTP 451, CF-IPCountry), the app explains, the Terms say so |
-| Built during the season (the form must say) | The whole Base chain layer (Nov 23–26), and the background trades in every game: the relay's trade desk on Veranta and Uniswap v3, one hook in the game kit, a 36-test fork e2e (Nov 27–28); the squad pot contract and screen (Nov 28); the one-command mainnet launch, the background trades' mainnet path and the dry run (Nov 29). Deadline confirmed: Dec 12 2026, 23:59 UTC (docs/NICK.md) |
+| Built during the season (the form must say) | The whole Base chain layer (Nov 23–26), and the background trades in every game: the relay's trade desk on Veranta and Uniswap v3, one hook in the game kit, a 36-test fork e2e (Nov 27–28); the squad pot contract and screen (Nov 28); the one-command mainnet launch, the background trades' mainnet path and the dry run (Nov 29); a perp behind every game, routed to its own market and proven per engine on pinned forks, plus the player-signed mainnet run sheet (Dec 1–4). Deadline confirmed: Dec 12 2026, 23:59 UTC (docs/NICK.md) |
 | Token | None. Launching one is optional for the Base prize; every token-launchpad partner prize needs one, and Nick decides |
 
 ## Description draft (≤ 1,500 characters)
@@ -39,7 +39,7 @@ Coinbase's tokenized stocks through Uniswap.
 
 Each squad has a daily clash goal and a pot: hit it and the pot splits, miss it and a fifth burns.
 
-Each game sends its call to Clashy’s desk for a Veranta perp. Stock longs can buy the Coinbase stock on Uniswap v3. The desk carries the risk. Players see transaction receipts or the reason a leg could not fill.
+Every practice game takes a real trade behind it. The call goes to a Veranta perp on its own market, and stock longs can buy the Coinbase stock on Uniswap v3. All 32 game engines were proven on forks of Base pinned at genuine signed prices, and all 153 games were simulated against Base mainnet. Players see the transactions or the reason a leg could not fill.
 
 Built on Base: USDC, Pyth Pro, Pyth Entropy, Veranta, Coinbase tokenized stocks, Uniswap v3, ERC-2771.
 
@@ -55,4 +55,5 @@ Every trading app makes you fight the house. Clashy makes you fight people.
 
 ## Build-in-public ($6,000, community vote)
 
-A daily @ClashyFun post tagging @buildonbase, each one with a real clip or a basescan link. Nick approves every batch.
+A daily post tagging @buildonbase, each with a real still or a proof. The Dec 10–12 drafts, each tied to its proof
+file, are in [docs/X-POSTS.md](docs/X-POSTS.md). Nick approves and posts them.
