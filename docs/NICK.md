@@ -55,7 +55,11 @@ the repo root.
 9. **Submit by Dec 12, 23:59 UTC:**
    - post the demo video on X tagging **@buildonbase**;
    - fill in the form with the X post link and the track (draft: `HACKATHON_SUBMISSION_FORM.md`).
-10. **Push the repo, and make it public** if you want judges to read it. That's yours, as always.
+10. **Sign the proof trades** (optional, for real BaseScan links in the film): [docs/MAINNET-RUN.md](MAINNET-RUN.md)
+    lists each game's trade, the button you press (**Sign the perp**, then **Sign the close** at the bell), its cost at
+    measured gas, and where the BaseScan link lands. Agents never sign on Base.
+
+The repo has been public since Nov 29, and each commit is pushed as it lands (you authorised that on Dec 9).
 
 To get everything back later (it prints what it would send without `CLASHY_SWEEP=1`):
 
