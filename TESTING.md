@@ -44,10 +44,10 @@ after each.
 | `base-account.test.ts` | 2 | 0 | Dec 9 | |
 | `base.test.ts` | 2 | 0 | Dec 9 | x402 with a placeholder Builder Code on the fork; Basenames from Base mainnet records |
 | `desk-policy.test.ts` | 3 | 1 | Dec 9 | The stock long: "No signed AAPL price on Base in the last 10 s (waited 75 s), so Veranta can't fill" |
-| `e2e.test.ts` | 3 | 0 | Dec 9 | Was 0/3 on Dec 4, when ETH's signed updates came 30–220 s apart |
-| `follow`, `geo`, `operator`, `play-access` | 7 | 0 | Dec 9 | |
-| `mkt.test.ts` | 2 | 1 | Dec 9 | CASHCAT's price: DexScreener itself answered 502 through the cache |
-| `player-desk.test.ts` | 3 | 1 | Dec 9 | The fork's upstream (`base-rpc.publicnode.com`) began refusing archive reads ("Archive requests require a personal token"), so a receipt lookup on the fork failed. The fork needs an archive RPC with a key; see below |
+| `e2e.test.ts` | 1 | 2 | Dec 10 | 3/3 on Dec 9. On Dec 10 the fork's upstream refused archive reads (publicnode: "Archive requests require a personal token"); a rerun forked from `mainnet.base.org` timed out instead (0/3). Needs an archive RPC with a key |
+| `follow`, `geo`, `operator`, `play-access` | 7 | 0 | Dec 10 | Also 7/7 on Dec 9 |
+| `mkt.test.ts` | 3 | 0 | Dec 10 | 2/1 on Dec 9, when DexScreener answered 502 for CASHCAT's price |
+| `player-desk.test.ts` | 3 | 1 | Dec 9, Dec 10 | The fork's upstream (`base-rpc.publicnode.com`) began refusing archive reads ("Archive requests require a personal token"), so a receipt lookup on the fork failed. The fork needs an archive RPC with a key; see below |
 
 **Why the live-head failures happen:**
 - The live-head tests that fail need an ETH or AAPL price signed less than 10 s earlier.
